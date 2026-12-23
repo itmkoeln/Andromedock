@@ -324,6 +324,8 @@ Test("Ablauf mit nachgebautem Emulator: starten, installieren, messen, beenden",
     string adb = File.ReadAllText(Path.Combine(log, "adb.log"));
     True(adb.Contains("-s emulator-5580 install -r") && adb.Contains("am start -W -n 'de.beispiel.app/de.beispiel.app.Start'") && adb.Contains("wm density 240"));
     True(adb.LastIndexOf("am force-stop de.beispiel.app") is var closed && closed > adb.LastIndexOf("am start") && closed < adb.LastIndexOf("emu kill"));
+    // Erst schließen, dann alles auf die Platte, dann beenden. Sonst fehlten in Sicherungen die letzten Sekunden.
+    True(adb.LastIndexOf("shell sync") is var flushed && flushed > adb.LastIndexOf("am force-stop") && flushed < adb.LastIndexOf("emu kill"));
     True(File.ReadAllText(Path.Combine(log, "emu.log")).Contains("-avd andromedock-34 -port 5580 -gpu host"));
     True(File.ReadAllText(Path.Combine(log, "emu.log")).Contains("-audio dsound") && File.ReadAllText(Path.Combine(log, "env.log")).Trim() == "60");
 });
