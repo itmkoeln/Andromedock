@@ -11,10 +11,10 @@ namespace Andromedock.App;
 public partial class ControlsWindow : Window
 {
     private const double Circle = 52;
-    private readonly List<InputBinding> _bindings;
+    private readonly List<TouchBinding> _bindings;
     private Point? _waiting; // angeklickte Stelle von 0 bis 1, die noch keine Taste hat
 
-    public ControlsWindow(IReadOnlyList<InputBinding> bindings, PixelRect screen)
+    public ControlsWindow(IReadOnlyList<TouchBinding> bindings, PixelRect screen)
     {
         InitializeComponent();
         _bindings = [.. bindings];
@@ -23,7 +23,7 @@ public partial class ControlsWindow : Window
         Draw();
     }
 
-    public IReadOnlyList<InputBinding> Bindings => _bindings;
+    public IReadOnlyList<TouchBinding> Bindings => _bindings;
 
     /// <param name="x">Lage von 0 bis 1.</param>
     public void Place(double x, double y)
@@ -36,7 +36,7 @@ public partial class ControlsWindow : Window
     {
         if (_waiting is not { } at) return;
         _bindings.RemoveAll(b => b.Input == input); // eine Taste hat nur eine Stelle
-        _bindings.Add(new InputBinding(input, at.X, at.Y));
+        _bindings.Add(new TouchBinding(input, at.X, at.Y));
         _waiting = null;
         Draw();
     }
@@ -50,7 +50,7 @@ public partial class ControlsWindow : Window
         if (_waiting is { } at) Add(at.X, at.Y, "?", null);
     }
 
-    private void Add(double x, double y, string name, InputBinding? binding)
+    private void Add(double x, double y, string name, TouchBinding? binding)
     {
         var text = new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         text.SetResourceReference(TextBlock.ForegroundProperty, binding is null ? "Ink" : "OnAccent");

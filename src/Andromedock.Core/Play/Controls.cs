@@ -6,7 +6,7 @@ namespace Andromedock.Core.Play;
 
 /// <param name="Input">"Key:" und der Tastencode von Windows oder "Pad:" und der Name des Knopfs.</param>
 /// <param name="X">Lage auf dem Android-Bildschirm von 0 bis 1, damit sie bei jeder Auflösung stimmt.</param>
-public sealed record InputBinding(string Input, double X, double Y);
+public sealed record TouchBinding(string Input, double X, double Y);
 
 /// <summary>Belegung je Spiel. Liegt neben der Bibliothek, übersteht aber das Entfernen daraus.</summary>
 public sealed partial class ControlStore(string directory)
@@ -16,18 +16,18 @@ public sealed partial class ControlStore(string directory)
 
     private string FileOf(string package) => Path.Combine(directory, $"{package}.json");
 
-    public IReadOnlyList<InputBinding> Load(string package)
+    public IReadOnlyList<TouchBinding> Load(string package)
     {
         if (!ApkReader.IsValidPackageName(package)) return [];
         try
         {
-            var read = JsonSerializer.Deserialize<List<InputBinding?>>(File.ReadAllText(FileOf(package))) ?? [];
-            return [.. read.OfType<InputBinding>().Where(IsValid).DistinctBy(b => b.Input).Take(Limit)];
+            var read = JsonSerializer.Deserialize<List<TouchBinding?>>(File.ReadAllText(FileOf(package))) ?? [];
+            return [.. read.OfType<TouchBinding>().Where(IsValid).DistinctBy(b => b.Input).Take(Limit)];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return []; }
     }
 
-    public bool TrySave(string package, IReadOnlyList<InputBinding> bindings)
+    public bool TrySave(string package, IReadOnlyList<TouchBinding> bindings)
     {
         if (!ApkReader.IsValidPackageName(package)) return false;
         try
@@ -43,35 +43,35 @@ public sealed partial class ControlStore(string directory)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    private static bool IsValid(InputBinding b) => b.Input is not null && InputName().IsMatch(b.Input) && b.X is >= 0 and <= 1 && b.Y is >= 0 and <= 1;
+    private static bool IsValid(TouchBinding b) => b.Input is not null && InputName().IsMatch(b.Input) && b.X is >= 0 and <= 1 && b.Y is >= 0 and <= 1;
 
     [GeneratedRegex(@"\A(Key:\d{1,3}|Pad:[A-Za-z]{1,12})\z")]
     private static partial Regex InputName();
 }
 
 /// <summary>Macht aus gedrückten Tasten Finger auf dem Bildschirm. Jede Taste bekommt ihren eigenen, so gehen mehrere zugleich.</summary>
-public sealed class TouchMapper(IReadOnlyList<InputBinding> bindings, int width, int height)
+public sealed class TouchMapper(IReadOnlyList<TouchBinding> bindings, int width, int height)
 {
     private const int FirstFinger = 1; // 0 gehört der Maus
-    private readonly Dictionary<string, Touch> _down = [];
+    private readonly Dictionary<string, Contact> _down = [];
 
     public bool IsAnyDown => _down.Count > 0;
 
     /// <returns>null, wenn die Taste nicht belegt ist oder sich nichts ändert, etwa bei der Tastenwiederholung.</returns>
-    public Touch? Change(string input, bool down)
+    public Contact? Change(string input, bool down)
     {
         if (!down) return _down.Remove(input, out var held) ? held with { Down = false } : null;
         if (_down.ContainsKey(input) || bindings.FirstOrDefault(b => b.Input == input) is not { } binding) return null;
         int finger = FirstFinger;
         while (_down.Values.Any(t => t.Finger == finger)) finger++;
-        return _down[input] = new Touch(Scale(binding.X, width), Scale(binding.Y, height), finger, true);
+        return _down[input] = new Contact(Scale(binding.X, width), Scale(binding.Y, height), finger, true);
 
         static int Scale(double part, int size) => Math.Clamp((int)Math.Round(part * size), 0, Math.Max(0, size - 1));
     }
 
-    public Touch[] ReleaseAll()
+    public Contact[] ReleaseAll()
     {
-        Touch[] lifted = [.. _down.Values.Select(t => t with { Down = false })];
+        Contact[] lifted = [.. _down.Values.Select(t => t with { Down = false })];
         _down.Clear();
         return lifted;
     }

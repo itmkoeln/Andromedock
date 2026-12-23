@@ -375,7 +375,7 @@ Test("Bibliothek: installierte Apps aufnehmen, aktualisieren, ausblenden, entfer
 Test("Steuerung: Belegung speichern, Finger verteilen, Zeiger bewegen, Nachricht kodieren", () =>
 {
     var store = new ControlStore(Path.Combine(temp, Path.GetRandomFileName()));
-    InputBinding one = new("Key:49", 0.25, 0.5), pad = new("Pad:X", 1, 1);
+    TouchBinding one = new("Key:49", 0.25, 0.5), pad = new("Pad:X", 1, 1);
     Equal(0, store.Load("a.b").Count);
     True(store.TrySave("a.b", []) && !store.TrySave("../x", [one]));
     True(store.TrySave("a.b", [one, one with { X = 0.3 }, pad, new("Key:x", 0, 0), new("Key:50", 1.5, 0)]));
@@ -383,10 +383,10 @@ Test("Steuerung: Belegung speichern, Finger verteilen, Zeiger bewegen, Nachricht
     True(store.TrySave("a.b", []) && store.Load("a.b").Count == 0);
 
     var mapper = new TouchMapper([one, pad], 1920, 1080);
-    Equal(new Touch(480, 540, 1, true), mapper.Change("Key:49", true)!.Value);
+    Equal(new Contact(480, 540, 1, true), mapper.Change("Key:49", true)!.Value);
     True(mapper.Change("Key:49", true) is null && mapper.Change("Key:50", true) is null);
-    Equal(new Touch(1919, 1079, 2, true), mapper.Change("Pad:X", true)!.Value);
-    Equal(new Touch(480, 540, 1, false), mapper.Change("Key:49", false)!.Value);
+    Equal(new Contact(1919, 1079, 2, true), mapper.Change("Pad:X", true)!.Value);
+    Equal(new Contact(480, 540, 1, false), mapper.Change("Key:49", false)!.Value);
     Equal(1, mapper.Change("Key:49", true)!.Value.Finger); // frei gewordener Finger wird wiederverwendet
     True(mapper.ReleaseAll() is { Length: 2 } lifted && lifted.All(t => !t.Down) && !mapper.IsAnyDown);
 
@@ -395,7 +395,7 @@ Test("Steuerung: Belegung speichern, Finger verteilen, Zeiger bewegen, Nachricht
     True(StickPointer.Step(1, 0, 0.1, 500, 500, screen) is { X: > 600 and < 640, Y: 500 });
     True(StickPointer.Step(0, 1, 10, 500, 500, screen) is { X: 500, Y: 0 }); // nach oben, höchstens bis zum Rand
 
-    Equal("00-00-00-00-0C-0A-0A-08-80-05-10-05-18-01-20-80-08", BitConverter.ToString(EmulatorTouch.Encode([new Touch(640, 5, 1, true)])));
+    Equal("00-00-00-00-0C-0A-0A-08-80-05-10-05-18-01-20-80-08", BitConverter.ToString(EmulatorTouch.Encode([new Contact(640, 5, 1, true)])));
     string info = Path.Combine(temp, "pid_1.ini");
     File.WriteAllText(info, "grpc.port=8580\ngrpc.token=ab==\n");
     using (var open = EmulatorTouch.Open(info)) True(open is not null);

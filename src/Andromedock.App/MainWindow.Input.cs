@@ -19,7 +19,7 @@ public partial class MainWindow
         UseControls();
     }
 
-    private async Task SendTouchesAsync(Touch[] touches)
+    private async Task SendTouchesAsync(Contact[] touches)
     {
         if (await _session.TouchAsync(touches) is not { } error) return;
         _ = Dispatcher.InvokeAsync(() =>

@@ -25,7 +25,7 @@ public sealed class GameInput : IDisposable
 
     private readonly nint _game;
     private readonly int _width, _height;
-    private readonly Func<Touch[], Task> _send;
+    private readonly Func<Contact[], Task> _send;
     private readonly Channel<(string? Input, bool Down)> _changes = Channel.CreateUnbounded<(string?, bool)>(new() { SingleReader = true });
     private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
     private readonly CancellationTokenSource _stop = new();
@@ -37,7 +37,7 @@ public sealed class GameInput : IDisposable
     private uint _hookThread;
 
     /// <param name="send">Schickt Berührungen an Android.</param>
-    public GameInput(nint game, int width, int height, Func<Touch[], Task> send)
+    public GameInput(nint game, int width, int height, Func<Contact[], Task> send)
     {
         (_game, _width, _height, _send, _callback) = (game, width, height, send, OnKey);
         _mapper = new TouchMapper([], width, height);
@@ -62,7 +62,7 @@ public sealed class GameInput : IDisposable
         }
     }
 
-    public void Use(IReadOnlyList<InputBinding> bindings)
+    public void Use(IReadOnlyList<TouchBinding> bindings)
     {
         _changes.Writer.TryWrite((null, false));
         _mapper = new TouchMapper(bindings, _width, _height);
@@ -106,7 +106,7 @@ public sealed class GameInput : IDisposable
         await foreach (var (input, down) in _changes.Reader.ReadAllAsync())
         {
             var mapper = _mapper;
-            Touch[] touches = input is null ? mapper.ReleaseAll() : mapper.Change(input, down) is { } touch ? [touch] : [];
+            Contact[] touches = input is null ? mapper.ReleaseAll() : mapper.Change(input, down) is { } touch ? [touch] : [];
             if (touches.Length > 0) await _send(touches);
         }
     }

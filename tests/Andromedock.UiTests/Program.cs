@@ -101,7 +101,7 @@ internal static class Program
         editor.Place(0.1, 0.1);
         editor.Assign("Key:49"); // verschiebt die Taste
         Wait(200);
-        Check(editor.Bindings.Count == 2 && editor.Bindings[1] == new Andromedock.Core.Play.InputBinding("Key:49", 0.1, 0.1), "Die Belegung stimmt nicht.");
+        Check(editor.Bindings.Count == 2 && editor.Bindings[1] == new TouchBinding("Key:49", 0.1, 0.1), "Die Belegung stimmt nicht.");
         Check(GameInput.NameOf("Key:49") == "1" && GameInput.NameOf("Key:81") == "Q", $"Falsche Tastennamen: {GameInput.NameOf("Key:49")}, {GameInput.NameOf("Key:81")}");
         var bindings = editor.Bindings;
         editor.Close();
@@ -112,7 +112,7 @@ internal static class Program
         game.Show();
         game.Activate();
         typed.Focus();
-        var touches = new List<Touch>();
+        var touches = new List<Contact>();
         using var input = new GameInput(new WindowInteropHelper(game).Handle, 1000, 500, t => { lock (touches) touches.AddRange(t); return Task.CompletedTask; });
         input.Use(bindings);
         Wait(500);

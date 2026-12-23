@@ -157,7 +157,7 @@ public sealed class GameSession(AndroidSdk sdk)
             ? await (_sync ??= new LibrarySync(library)).RunAsync(adb, profile, cancel) : new([], false);
 
     /// <returns>null bei Erfolg, sonst der Grund.</returns>
-    public async Task<string?> TouchAsync(Touch[] touches)
+    public async Task<string?> TouchAsync(Contact[] touches)
     {
         if (!IsRunning) return null;
         if ((_touch ??= _log.ControlFile is { } file ? EmulatorTouch.Open(file) : null) is not { } touch) return "Der Emulator bietet die Schnittstelle nicht an.";

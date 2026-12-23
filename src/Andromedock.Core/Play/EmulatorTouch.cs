@@ -7,7 +7,7 @@ namespace Andromedock.Core.Play;
 /// <param name="X">Bildpunkt von links auf dem Android-Bildschirm.</param>
 /// <param name="Finger">Kennung des Fingers. Mehrere können gleichzeitig aufliegen.</param>
 /// <param name="Down">false hebt den Finger ab.</param>
-public readonly record struct Touch(int X, int Y, int Finger, bool Down);
+public readonly record struct Contact(int X, int Y, int Finger, bool Down);
 
 /// <summary>
 /// Schickt Berührungen über die gRPC-Schnittstelle des Emulators, nur auf diesem PC. Über adb dauerte jede ein Vielfaches,
@@ -45,7 +45,7 @@ internal sealed class EmulatorTouch : IDisposable
     }
 
     /// <returns>null bei Erfolg, sonst der Grund.</returns>
-    public async Task<string?> SendAsync(params Touch[] touches)
+    public async Task<string?> SendAsync(params Contact[] touches)
     {
         using var content = new ByteArrayContent(Encode(touches));
         content.Headers.ContentType = new MediaTypeHeaderValue("application/grpc");
@@ -62,7 +62,7 @@ internal sealed class EmulatorTouch : IDisposable
     }
 
     /// <summary>gRPC-Rahmen um die Nachricht TouchEvent { repeated Touch touches = 1; }.</summary>
-    internal static byte[] Encode(IEnumerable<Touch> touches)
+    internal static byte[] Encode(IEnumerable<Contact> touches)
     {
         var message = new List<byte>();
         foreach (var touch in touches)
