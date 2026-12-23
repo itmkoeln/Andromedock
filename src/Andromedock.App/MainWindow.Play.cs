@@ -22,10 +22,6 @@ public partial class MainWindow
     private ApkInfo? _current; // was in Android offen ist, unabhängig von der angezeigten Seite
     private Func<Task>? _retry;
     private AndroidProfile? _profile;
-    private RenderResolution _resolution;
-    private Supersampling _supersampling;
-    private bool _matchRefreshRate;
-    private SoundOutput _sound;
     private HostAudioState? _loudest;
     private string _playing = "";
     private string _lastError = "";
@@ -37,29 +33,10 @@ public partial class MainWindow
     private void InitializePlay()
     {
         var settings = AppSettings.Load(AppSettings.DefaultPath);
-        (_resolution, _supersampling, _matchRefreshRate) = (settings.Resolution, settings.Supersampling, settings.MatchRefreshRate);
         RefreshMonitor.Content = F($"Monitor ({HardwareInfo.RefreshRate} Hz)");
-        _sound = settings.Sound == SoundOutput.WinAudio ? SoundOutput.WinAudio : SoundOutput.DirectSound;
-        (_sound switch
-        {
-            SoundOutput.WinAudio => SoundWin,
-            _ => SoundDirect,
-        }).IsChecked = true;
-        (_matchRefreshRate ? RefreshMonitor : Refresh60).IsChecked = true;
-        (_resolution switch
-        {
-            RenderResolution.Fhd => FhdResolution,
-            RenderResolution.Qhd => QhdResolution,
-            RenderResolution.Uhd => UhdResolution,
-            _ => AutoResolution,
-        }).IsChecked = true;
-        (_supersampling switch
-        {
-            Supersampling.X15 => Super15,
-            Supersampling.X2 => Super2,
-            _ => SuperOff,
-        }).IsChecked = true;
-        ShowRenderSize();
+        LimitHardware();
+        _active = OptionsFor(null);
+        ShowOptions();
         InitializeGame(settings);
         RepairDevices();
         InitializeAndroid(settings);
@@ -78,6 +55,7 @@ public partial class MainWindow
             button.IsChecked = profile == best;
         }
         SelectProfile(best);
+        ShowOptions();
         ShowComparison();
     }
 
@@ -90,6 +68,7 @@ public partial class MainWindow
     private void SelectProfile(AndroidProfile? profile)
     {
         _profile = profile;
+        ShowRenderSize();
         PlayButton.Content = profile is null ? T("Nicht spielbar") : F($"Mit {profile.Name} starten");
         PlayButton.IsEnabled = StoreButton.IsEnabled = profile is not null && _starting is null;
     }
@@ -97,58 +76,9 @@ public partial class MainWindow
     private void ShowComparison()
     {
         string text = _app is null ? "" : Comparison.Describe(_runs, _app.PackageName);
+        if (_app is not null && _games.Load(_app.PackageName).Played is { Length: > 0 } played) text = F($"Gespielt: {played}") + (text.Length > 0 ? "\n" + text : "");
         ComparisonText.Text = text;
         ComparisonText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void OnResolutionChecked(object sender, RoutedEventArgs e)
-    {
-        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse(tag, out RenderResolution choice) || choice == _resolution) return;
-        _resolution = choice;
-        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Resolution = choice });
-        ShowRenderSize();
-    }
-
-    private void OnSupersamplingChecked(object sender, RoutedEventArgs e)
-    {
-        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse(tag, out Supersampling choice) || choice == _supersampling) return;
-        _supersampling = choice;
-        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Supersampling = choice });
-        ShowRenderSize();
-    }
-
-    private void OnRefreshRateChecked(object sender, RoutedEventArgs e)
-    {
-        bool match = ReferenceEquals(sender, RefreshMonitor);
-        if (match == _matchRefreshRate) return;
-        _matchRefreshRate = match;
-        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { MatchRefreshRate = match });
-        ShowRenderSize();
-    }
-
-    private void OnSoundChecked(object sender, RoutedEventArgs e)
-    {
-        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse(tag, out SoundOutput choice) || choice == _sound) return;
-        _sound = choice;
-        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Sound = choice });
-        ShowRenderSize();
-    }
-
-    private RenderSettings Render => new(_resolution, _supersampling, Math.Min(HardwareInfo.Display.Width, HardwareInfo.Display.Height),
-        _matchRefreshRate ? HardwareInfo.RefreshRate : 60, _sound);
-
-    private void ShowRenderSize()
-    {
-        var (width, height) = GameSession.PreviewSize(Render, HardwareInfo.RamGb);
-        var display = HardwareInfo.Display;
-        string text = F($"Rendert in {width} × {height}, dein Monitor hat {display.Width} × {display.Height}.");
-        if (_session.IsRunning) text += T(" Gilt nach erneutem Start des Spiels.");
-        else if (height > 2160) text += T(" Das braucht eine sehr starke Grafikkarte.");
-        if (_upscale)
-            text += Math.Min(width, height) < Math.Min(display.Width, display.Height)
-                ? T(" Im Vollbild rechnet FSR das Bild auf die Größe des Monitors hoch.")
-                : T(" Zum Hochskalieren muss die Auflösung unter der des Monitors liegen.");
-        RenderSizeText.Text = text;
     }
 
     private async void OnPlayClick(object sender, RoutedEventArgs e) => await PlayAsync();
@@ -168,7 +98,7 @@ public partial class MainWindow
         _wasFresh = fresh;
         await RunAsync(app, profile, async (progress, cancel) =>
         {
-            await _session.PlayAsync(app, profile, HardwareInfo.RamGb, progress, Render, installed, fresh, cancel);
+            await _session.PlayAsync(app, profile, HardwareInfo.RamGb, progress, ToRender(_active), installed, fresh, cancel);
             Remember(app, profile);
             return _ownWindow ? F($"{app.Label} läuft. Die Bedienleiste erscheint, wenn du mit der Maus oben in die Mitte fährst.") : F($"{app.Label} läuft im Fenster des Emulators.");
         });
@@ -179,7 +109,7 @@ public partial class MainWindow
         if (_app is not { } app || _profile is not { } profile) return;
         await RunAsync(app, profile, async (progress, cancel) =>
         {
-            bool opened = await _session.OpenStoreAsync(app, profile, HardwareInfo.RamGb, progress, () => ConfirmRemoval(app), Render, cancel);
+            bool opened = await _session.OpenStoreAsync(app, profile, HardwareInfo.RamGb, progress, () => ConfirmRemoval(app), ToRender(_active), cancel);
             return opened
                 ? T("Melde dich im Android-Fenster beim Play Store an, installiere das Spiel und öffne es dort. Die Messung läuft dann von selbst.")
                 : null;
@@ -207,6 +137,8 @@ public partial class MainWindow
         _loudest = null;
         _windowInfo = "";
         (_current, _playing, _lastError) = (app, app?.Label ?? profile.Name, "");
+        CountPlaytime(null);
+        _active = OptionsFor(app);
         _stalled = 0;
         _hasDrawn = false;
         FreshButton.Visibility = Visibility.Collapsed;
@@ -224,7 +156,7 @@ public partial class MainWindow
             if (status is null) return;
             if (app is not null)
             {
-                _run = new TestRun(app.PackageName, profile.Name, _session.RenderLabel, _session.Sound ?? _sound);
+                _run = new TestRun(app.PackageName, profile.Name, _session.RenderLabel, _session.Sound ?? _active.Sound);
                 _runs.Add(_run);
             }
             _fpsTimer.Start();
@@ -290,6 +222,7 @@ public partial class MainWindow
     private async Task EndAsync(string message, bool mayBackup = true)
     {
         _fpsTimer.Stop();
+        CountPlaytime(null);
         _current = null;
         PlayButton.IsEnabled = StoreButton.IsEnabled = StopButton.IsEnabled = AndroidBar.IsEnabled = false;
         SetStatus(T("Android wird beendet…"));
@@ -317,6 +250,7 @@ public partial class MainWindow
             if (audio is not null && audio.Peak >= (_loudest?.Peak ?? 0)) _loudest = audio;
             var sample = await _session.MeasureAsync();
             if (!_fpsTimer.IsEnabled || _run is null) return;
+            CountPlaytime(sample is null ? null : _run.Package);
             if (sample is not null) _run?.Add(sample);
             if (sample is not null) (_windowInfo, _upscaling) = (EmulatorWindow.Describe(_session.EmulatorProcessIds), _game?.DescribeUpscaling() ?? T("aus"));
             // Aus dem Play Store: erst merken, wenn das Spiel wirklich installiert ist und läuft.
@@ -349,8 +283,8 @@ public partial class MainWindow
         try { android = await _session.DescribeSoundAsync(); }
         catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { android = T("nicht abfragbar"); }
 
-        string output = _session.Sound is { } used && used != _sound ? F($"{used}, eingestellt ist inzwischen {_sound}")
-            : _session.Sound is null ? F($"{_sound} eingestellt, Android läuft nicht") : $"{_sound}";
+        string output = _session.Sound is { } used && used != _active.Sound ? F($"{used}, eingestellt ist inzwischen {_active.Sound}")
+            : _session.Sound is null ? F($"{_active.Sound} eingestellt, Android läuft nicht") : $"{_active.Sound}";
         var state = _loudest ?? HostAudio.Read(_session.EmulatorProcessIds);
         string windows = state is null ? T("der Emulator hat keine Tonausgabe geöffnet")
             : $"{state.Device}, {(state.Peak > 0.001f ? F($"Signal kommt an (Spitze {state.Peak:0%})") : T("kein Signal"))}, "
@@ -371,6 +305,7 @@ public partial class MainWindow
             App: {_playing} {_app?.VersionName}, {string.Join(", ", _app?.Abis ?? [])}
             PC: {HardwareInfo.Describe()}
             Android: {_session.Setup}
+            {T("Einstellungen")}: {(HasOwnOptions(_current ?? _app) ? T("nur dieses Spiel") : T("alle Spiele"))}
             {T("Startzeit")}: {(_session.BootTime is { } boot ? $"{boot.TotalSeconds:0} s" : T("nicht gestartet"))}
             {T("Messungen")}:
             {(measured.Length > 0 ? measured : T("keine"))}

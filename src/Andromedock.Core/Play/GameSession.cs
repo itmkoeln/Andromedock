@@ -32,6 +32,10 @@ public sealed class GameSession(AndroidSdk sdk)
     public static (int Width, int Height) PreviewSize(RenderSettings render, double hostRamGb)
         => render.Size(HardwarePlan.AutoLines(hostRamGb, Environment.ProcessorCount));
 
+    /// <summary>Was Android mit diesen Einstellungen bekäme.</summary>
+    public static (int RamMb, int Cores) PreviewHardware(RenderSettings render, AndroidProfile profile, double hostRamGb)
+        => HardwarePlan.For(profile.GuestRamMb, AppOrientation.Any, hostRamGb, Environment.ProcessorCount, render) is var plan ? (plan.RamMb, plan.Cores) : default;
+
     public bool IsRunning => _adb is not null;
     public AndroidProfile? Profile => _profile;
     public string ProfileName => _profile?.Name ?? "";

@@ -14,7 +14,7 @@ public partial class MainWindow
 {
     private AndroidProfile _desktop = AndroidProfile.Android14;
     private readonly DispatcherTimer _kioskTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private bool _kiosk, _checkingKiosk;
+    private bool _checkingKiosk;
 
     private void InitializeAndroid(AppSettings settings)
     {
@@ -23,16 +23,15 @@ public partial class MainWindow
             ?? _library.Load().MaxBy(e => e.LastPlayed)?.Profile
             ?? AndroidProfile.All.OrderBy(p => p == AndroidProfile.Android14 ? 0 : 1).FirstOrDefault(AndroidSdk.Default.IsReady) ?? AndroidProfile.Android14;
         DesktopButtons.First(b => b.Profile == _desktop).Button.IsChecked = true;
-        ShowKiosk(settings.Kiosk);
         _kioskTimer.Tick += OnKioskTick;
         _kioskTimer.Start();
     }
 
     private async void OnKioskTick(object? sender, EventArgs e)
     {
-        if (!_kiosk || _checkingKiosk || _starting is not null || _current is null || !_session.IsRunning) return;
+        if (!_active.Kiosk || _checkingKiosk || _starting is not null || _current is null || !_session.IsRunning) return;
         _checkingKiosk = true;
-        await TellAndroidAsync(() => _session.KeepInGameAsync(_kiosk));
+        await TellAndroidAsync(() => _session.KeepInGameAsync(_active.Kiosk));
         _checkingKiosk = false;
     }
 
@@ -47,7 +46,7 @@ public partial class MainWindow
         var profile = _desktop;
         await RunAsync(null, profile, async (progress, cancel) =>
         {
-            await _session.OpenDesktopAsync(profile, HardwareInfo.RamGb, progress, Render, cancel);
+            await _session.OpenDesktopAsync(profile, HardwareInfo.RamGb, progress, ToRender(_active), cancel);
             return F($"{profile.Name} ist offen.");
         });
     }
@@ -57,26 +56,9 @@ public partial class MainWindow
         var profile = _desktop;
         await RunAsync(null, profile, async (progress, cancel) =>
         {
-            await _session.OpenStoreAsync(profile, HardwareInfo.RamGb, progress, Render, cancel);
+            await _session.OpenStoreAsync(profile, HardwareInfo.RamGb, progress, ToRender(_active), cancel);
             return F($"Der Play Store ist in {profile.Name} offen.");
         });
-    }
-
-    private void OnKioskChecked(object sender, RoutedEventArgs e) => SetKiosk(ReferenceEquals(sender, KioskOn));
-
-    private async void SetKiosk(bool kiosk)
-    {
-        if (kiosk == _kiosk) return;
-        ShowKiosk(kiosk);
-        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Kiosk = kiosk });
-        if (_starting is null) await TellAndroidAsync(() => _session.KeepInGameAsync(kiosk));
-    }
-
-    private void ShowKiosk(bool kiosk)
-    {
-        _kiosk = kiosk;
-        (kiosk ? KioskOn : KioskOff).IsChecked = true;
-        ShowBarState();
     }
 
     private GameBar CreateBar(nint emulator)
@@ -85,18 +67,19 @@ public partial class MainWindow
         bar.Back += async () => await TellAndroidAsync(() => _session.GoBackAsync());
         bar.Home += async () => await TellAndroidAsync(() => _session.GoHomeAsync());
         bar.CloseGame += CloseGame;
-        bar.KioskChanged += SetKiosk;
+        bar.KioskChanged += kiosk => ChangeOptions(_current, o => o with { Kiosk = kiosk });
         bar.ControlsClicked += EditControls;
         bar.FullscreenToggled += ToggleFullscreen;
         bar.Exit += () => OnStopClick(this, new RoutedEventArgs());
         return bar;
     }
 
-    private void ShowBarState() => _bar?.Update(_current is not null, _kiosk, _game?.IsFullscreen ?? false);
+    private void ShowBarState() => _bar?.Update(_current is not null, _active.Kiosk, _game?.IsFullscreen ?? false);
 
     private async void CloseGame()
     {
         if (_starting is not null || _current is not { } app) return;
+        CountPlaytime(null);
         (_current, _run) = (null, null);
         UseControls();
         _game?.Show(_session.ProfileName, null);
