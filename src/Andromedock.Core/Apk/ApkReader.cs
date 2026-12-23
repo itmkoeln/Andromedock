@@ -34,6 +34,28 @@ public static partial class ApkReader
         }
     }
 
+    /// <summary>Liest eine in Android installierte App. Ihre Bilder liegen oft in eigenen Teilen je Bildschirmdichte.</summary>
+    internal static ApkInfo ReadInstalled(string main, IReadOnlyList<string> images, IEnumerable<string> splitAbis)
+    {
+        var zips = new List<ZipArchive>();
+        try
+        {
+            zips.Add(ZipFile.OpenRead(main));
+            if (zips[0].GetEntry("AndroidManifest.xml") is null) throw new ApkFormatException("Dem Paket fehlt der Hauptteil der App (base.apk).");
+            var package = new Package(zips[0]);
+            foreach (string file in images)
+            {
+                var zip = ZipFile.OpenRead(file);
+                zips.Add(zip);
+                if (zip.GetEntry("AndroidManifest.xml") is not null) package.Images.Add(new Package(zip));
+            }
+            var app = ReadPackage(package, [CultureInfo.CurrentUICulture.TwoLetterISOLanguageName]);
+            return app with { SizeBytes = new FileInfo(main).Length, Abis = [.. app.Abis.Union(splitAbis).Order(StringComparer.Ordinal)] };
+        }
+        catch (InvalidDataException e) { throw new ApkFormatException("Die installierte App ist nicht lesbar.", e); }
+        finally { foreach (var zip in zips) zip.Dispose(); }
+    }
+
     public static bool IsValidPackageName(string? name) => name is { Length: > 0 and <= 255 } && PackageNamePattern().IsMatch(name);
 
     /// <summary>"" für den Hauptteil, sonst der Split-Name; null, wenn es kein APK ist.</summary>
@@ -91,6 +113,12 @@ public static partial class ApkReader
         public ZipArchive Zip { get; }
         public AxmlElement Manifest { get; }
         public ResourceTable? Resources { get; }
+
+        /// <summary>Teile mit Bildern für bestimmte Bildschirmdichten.</summary>
+        public List<Package> Images { get; } = [];
+
+        /// <summary>Die Teile zuerst: Dort liegen die scharfen Bilder, im Hauptteil oft nur eine Vektorfassung.</summary>
+        public IEnumerable<Package> All => Images.Append(this);
 
         public Package(ZipArchive zip, bool withResources = true)
         {
@@ -211,7 +239,7 @@ public static partial class ApkReader
         foreach (uint id in (ReadOnlySpan<uint>)[AndroidAttr.Icon, AndroidAttr.RoundIcon])
             if (app.Attr(id) is { } icon && IconFrom(package, icon, 0) is { } data) return data;
 
-        var fallback = package.Zip.Entries
+        var fallback = package.All.SelectMany(p => p.Zip.Entries)
             .Where(e => IsBitmap(e.FullName) && LauncherIconName().IsMatch(e.FullName))
             .MaxBy(e => e.Length);
         return fallback is null ? null : TryReadBitmap(fallback);
@@ -220,12 +248,12 @@ public static partial class ApkReader
     private static byte[]? IconFrom(Package package, AxmlAttribute attribute, int depth)
     {
         IEnumerable<string> files = attribute.Reference is { } reference
-            ? package.Resources?.ResolveFiles(reference) ?? []
+            ? package.All.SelectMany(p => p.Resources?.ResolveFiles(reference) ?? [])
             : attribute.Text is { } text ? [text] : [];
 
         foreach (string file in files)
         {
-            if (package.Zip.GetEntry(file) is not { } entry) continue;
+            if (package.All.Select(p => p.Zip.GetEntry(file)).FirstOrDefault(e => e is not null) is not { } entry) continue;
             if (!file.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
             {
                 if (TryReadBitmap(entry) is { } bitmap) return bitmap;

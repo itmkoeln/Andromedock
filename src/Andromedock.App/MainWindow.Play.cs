@@ -61,6 +61,7 @@ public partial class MainWindow
         InitializeGame(settings);
         RepairDevices();
         InitializeAndroid(settings);
+        InitializeSync();
         _fpsTimer.Tick += OnFpsTick;
         Closing += OnClosing;
     }
@@ -278,6 +279,9 @@ public partial class MainWindow
         PlayButton.IsEnabled = StoreButton.IsEnabled = StopButton.IsEnabled = AndroidBar.IsEnabled = false;
         SetStatus("Android wird beendet…");
         StopWatchingWindow();
+        await _sync;
+        await SyncLibraryAsync(); // was kurz vor dem Beenden installiert wurde
+        SetStatus("Android wird beendet…");
         try { await _session.StopAsync(); }
         catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { (message, mayBackup) = (error.Message, false); }
         if (mayBackup && _session.Profile is { } profile) message = await BackUpWeeklyAsync(profile) ?? message;

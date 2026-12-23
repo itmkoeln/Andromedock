@@ -303,6 +303,75 @@ Test("Ablauf mit nachgebautem Emulator: starten, installieren, messen, beenden",
     True(File.ReadAllText(Path.Combine(log, "emu.log")).Contains("-audio dsound") && File.ReadAllText(Path.Combine(log, "env.log")).Trim() == "60");
 });
 
+Test("Bibliothek: installierte Apps aufnehmen, aktualisieren, ausblenden, entfernen", () =>
+{
+    var found = LibrarySync.ParseInstalled("package:a.b versionCode:7\npackage:c.d versionCode:4294967301\nWARNING: x\nok\n");
+    Equal("a.b 7, c.d 5", string.Join(", ", found.Select(f => $"{f.Key} {f.Value}")));
+    Equal(1, LibrarySync.ParsePaths("package:/data/app/~~aB-_1==/a.b-x==/base.apk\npackage:/system/app/x.apk\npackage:/data/app/$(x)/base.apk").Count);
+
+    // Wie aus dem Play Store: im Hauptteil nur ein Vektor-Icon, das echte Bild im Teil für die Bildschirmdichte.
+    byte[] png = [0x89, 0x50, 0x4E, 0x47, 1, 2, 3];
+    string folder = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, main = Path.Combine(folder, "base.apk"), image = Path.Combine(folder, "split.apk");
+    var manifest = Manifest(icon: Ref(IconAttr, 0x7F010000), label: Ref(Label, 0x7F020000));
+    File.WriteAllBytes(main, Zip(("AndroidManifest.xml", Axml(manifest)),
+        ("resources.arsc", Table(new Resource(1, "res/icon.xml", Density: 0xFFFE), new Resource(2, "Mein Spiel"))), ("res/icon.xml", Axml(new Node("vector", [])))));
+    File.WriteAllBytes(image, Zip(("AndroidManifest.xml", Axml(Manifest(split: "config.xxhdpi"))), ("resources.arsc", Table(new Resource(1, "res/icon.png", Density: 480))), ("res/icon.png", png)));
+    Equal(null, ApkReader.ReadInstalled(main, [], []).Icon);
+    var app = ApkReader.ReadInstalled(main, [image], ["arm64-v8a"]);
+    True(app is { Label: "Mein Spiel", LaunchActivity: "de.beispiel.app.Start", Icon: not null } && app.Icon.SequenceEqual(png) && app.Abis.SequenceEqual(["arm64-v8a"]));
+    if (OperatingSystem.IsWindows()) return;
+
+    var sdk = FakeSdk($$"""
+        case "$*" in
+          *"emu avd name"*) [ -f "$D/on" ] && echo andromedock-34 || exit 1;;
+          *ce_available*) echo true;;
+          *boot_completed*) [ -f "$D/on" ] && echo 1 || exit 1;;
+          *"emu kill"*) rm -f "$D/on";;
+          *"list packages -3"*) cat "$D/installed"; echo ok;;
+          *"pm path de.beispiel.app"*) echo "package:/data/app/~~x==/a/base.apk"; echo "package:/data/app/~~x==/a/split_config.arm64_v8a.apk"; echo "package:/data/app/~~x==/a/split_config.xxhdpi.apk";;
+          *"pm path"*) echo;;
+          *pull*base.apk*) echo pull >> "$D/pulls"; cp '{{main}}' "$5";;
+          *pull*xxhdpi*) cp '{{image}}' "$5";;
+          *pull*) exit 1;;
+        esac
+        """, """
+        [ "$1" = "-accel-check" ] && exit 0
+        touch "$D/on"; while [ -f "$D/on" ]; do sleep 0.1; done
+        """, out string log);
+    string list = Path.Combine(log, "installed"), pulls = Path.Combine(log, "pulls");
+    void Installed(string text) => File.WriteAllText(list, text);
+    var library = new LibraryStore(Path.Combine(log, "library"));
+    var session = new GameSession(sdk);
+    Installed("package:de.beispiel.app versionCode:42\npackage:ohne.start versionCode:1\n");
+    session.OpenDesktopAsync(AndroidProfile.Android14, 16, new Progress<string>()).Wait();
+
+    var result = session.SyncLibraryAsync(library).Result;
+    Equal("Mein Spiel", string.Join(",", result.Added));
+    var entry = library.Load().Single();
+    True(entry is { ApiLevel: 34, App: { VersionCode: 42, FilePath: "" } } && entry.App.Icon!.SequenceEqual(png));
+    True(!session.SyncLibraryAsync(library).Result.Changed);
+    Equal(1, File.ReadAllLines(pulls).Length); // Bekanntes wird nicht noch einmal geholt
+
+    library.TrySave(entry with { ShortcutPath = "x.lnk", LastPlayed = new DateTime(2026, 1, 1) });
+    Installed("package:de.beispiel.app versionCode:43\n");
+    True(session.SyncLibraryAsync(library).Result is { Changed: true, Added.Count: 0 });
+    True(library.Load().Single() is { App.VersionCode: 43, ShortcutPath: "x.lnk", LastPlayed.Year: 2026, LastPlayed.Month: 1 });
+
+    library.Remove(library.Load().Single(), hide: true);
+    True(!session.SyncLibraryAsync(library).Result.Changed && library.Load().Count == 0); // ausgeblendet bleibt ausgeblendet
+    Installed("");
+    session.SyncLibraryAsync(library).Wait();
+    Installed("package:de.beispiel.app versionCode:43\n");
+    Equal(1, session.SyncLibraryAsync(library).Result.Added.Count); // neu installiert
+
+    library.TrySave(entry with { App = entry.App with { PackageName = "nur.in.sechzehn" }, ApiLevel = 36 });
+    Installed("");
+    True(session.SyncLibraryAsync(library).Result.Changed);
+    Equal("nur.in.sechzehn", library.Load().Single().App.PackageName); // andere Android-Versionen bleiben unberührt
+    session.StopAsync().Wait();
+    True(!session.SyncLibraryAsync(library).Result.Changed && library.Load().Count == 1);
+});
+
 Test("Sicherung: anlegen, zurückspielen, aufräumen, unterbrochenen Tausch beenden", () =>
 {
     string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;

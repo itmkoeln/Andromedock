@@ -1,4 +1,4 @@
-﻿# Baut Setup und Update-Paket nach Releases/. Läuft auf GitHub und auf dem eigenen PC.
+# Baut Setup und Update-Paket nach Releases/. Läuft auf GitHub und auf dem eigenen PC.
 param([string]$Previous) # Repo mit den bisherigen Versionen, damit Updates klein bleiben
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
@@ -17,7 +17,7 @@ if ($Previous) {
 }
 # Eigene Kennung statt "Andromedock": Der gleichnamige Ordner in LocalAppData gehört Android und den Spielständen
 # und würde sonst bei einer Deinstallation gelöscht.
-vpk pack --packId itmkoeln.Andromedock --packVersion $version --packDir publish --mainExe Andromedock.exe `
+vpk pack --packId itmkoeln.Andromedock --packVersion $version --packDir publish --runtime win-x64 --mainExe Andromedock.exe `
     --packTitle Andromedock --packAuthors 'Thomas Müller (itm)' --icon src/Andromedock.App/Assets/andromedock.ico `
     --releaseNotes NEUIGKEITEN.md
 Assert-Exit 'vpk pack'

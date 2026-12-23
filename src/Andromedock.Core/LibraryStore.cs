@@ -17,6 +17,7 @@ public sealed class LibraryStore(string directory)
 
     public string IconPath(string package) => Path.Combine(directory, $"app-{package}.ico");
     private string EntryPath(string package) => Path.Combine(directory, $"app-{package}.json");
+    private string HiddenPath(string package) => Path.Combine(directory, $"app-{package}.versteckt");
 
     /// <summary>Zuletzt gespielte zuerst.</summary>
     public IReadOnlyList<LibraryEntry> Load()
@@ -35,16 +36,39 @@ public sealed class LibraryStore(string directory)
             string path = EntryPath(entry.App.PackageName), temp = path + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(entry));
             File.Move(temp, path, overwrite: true);
+            File.Delete(HiddenPath(entry.App.PackageName));
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    public void Remove(LibraryEntry entry)
+    /// <param name="hide">Nicht wieder aufnehmen, obwohl das Spiel in Android installiert bleibt.</param>
+    public void Remove(LibraryEntry entry, bool hide = false)
     {
+        if (hide)
+        {
+            try { File.WriteAllText(HiddenPath(entry.App.PackageName), $"{entry.ApiLevel}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
         foreach (string? path in new[] { EntryPath(entry.App.PackageName), IconPath(entry.App.PackageName), entry.ShortcutPath })
         {
             try { if (path is not null) File.Delete(path); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    internal bool IsHidden(string package) => File.Exists(HiddenPath(package));
+
+    /// <summary>Wer ein ausgeblendetes Spiel deinstalliert und neu installiert, will es wieder sehen.</summary>
+    internal void ForgetHidden(int apiLevel, IReadOnlyCollection<string> installed)
+    {
+        if (!Directory.Exists(directory)) return;
+        foreach (string file in Directory.EnumerateFiles(directory, "app-*.versteckt"))
+        {
+            try
+            {
+                if (!installed.Contains(Path.GetFileNameWithoutExtension(file)["app-".Length..]) && File.ReadAllText(file) == $"{apiLevel}") File.Delete(file);
+            }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
     }
