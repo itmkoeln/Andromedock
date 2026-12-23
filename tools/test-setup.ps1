@@ -132,7 +132,20 @@ foreach ($id in 'ScopeOwn', 'KioskOn') { if (-not (Get-Choice $id).Current.IsSel
 # Eine Belegung per Doppelklick: Windows kennt die Endung, Andromedock fragt nach und speichert.
 Set-Content "$PWD\Releases\beispiel.andromap" '{"Format":"andromedock-belegung","Version":1,"Package":"de.beispiel.app","Game":"Beispiel","Bindings":[{"Input":"Key:49","X":0.5,"Y":0.5}]}'
 Start-Process "$PWD\Releases\beispiel.andromap"
-Push-Button '6' # Ja
+$auto = [System.Windows.Automation.AutomationElement]
+$yes = [System.Windows.Automation.AndCondition]::new(
+    [System.Windows.Automation.PropertyCondition]::new($auto::ClassNameProperty, 'Button'),
+    [System.Windows.Automation.PropertyCondition]::new($auto::AutomationIdProperty, '6'))
+$isOurs = [System.Windows.Automation.PropertyCondition]::new($auto::ProcessIdProperty, $process.Id)
+$button = $null
+foreach ($i in 1..30) {
+    foreach ($window in $auto::RootElement.FindAll('Children', $isOurs)) { if (-not $button) { $button = $window.FindFirst('Descendants', $yes) } }
+    if ($button) { break }
+    Start-Sleep 1
+}
+Save-Screen frage
+if (-not $button) { throw 'Andromedock fragt nach dem Doppelklick nicht nach.' }
+$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 Start-Sleep 1
 if (-not (Get-Content "$data\controls\de.beispiel.app.json" -Raw).Contains('Key:49')) { throw 'Die Belegung wurde nicht übernommen.' }
 Push-Button 'MappingsButton'
