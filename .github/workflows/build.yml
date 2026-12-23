@@ -22,8 +22,8 @@ jobs:
       # Eine Störung bei Google soll den Build nicht rot machen.
       - run: dotnet run --project tests/Andromedock.Tests -c Release --no-build -- --check-google
         continue-on-error: true
-      - run: dotnet list src/Andromedock.App package --include-transitive
-      - run: ./tools/pack.ps1
+      # Als Vorschau mit der Nummer 0: So bekommt ein Tester später jede richtige Vorschau und Version als Update.
+      - run: ./tools/pack.ps1 -Version "$(([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version)-preview.0"
         shell: pwsh
       - run: ./tools/test-setup.ps1
         shell: pwsh
