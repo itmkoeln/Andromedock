@@ -27,8 +27,14 @@ public static class CompatibilityAdvisor
             Note(CompatibilityLevel.Blocked, $"Die App ist zu alt: {profile.Name} lehnt Apps unter Ziel-API {profile.MinTargetSdk} ab.");
 
         bool x64 = app.Abis.Contains("x86_64"), arm64 = app.Abis.Contains("arm64-v8a");
+        bool x86 = app.Abis.Contains("x86"), arm32 = app.Abis.Contains("armeabi-v7a") || app.Abis.Contains("armeabi");
         if (app.Abis.Count > 0 && !x64 && !arm64)
-            Note(CompatibilityLevel.Blocked, "Die App enthält nur 32-Bit-Code, das Systemabbild unterstützt nur 64 Bit.");
+        {
+            if (!profile.Runs32BitCode) Note(CompatibilityLevel.Blocked, $"Die App enthält nur 32-Bit-Code, {profile.Name} führt nur 64 Bit aus.");
+            else if (x86) Note(CompatibilityLevel.Good, "Alte 32-Bit-App, läuft direkt.");
+            else if (arm32) Note(CompatibilityLevel.Good, "Alte 32-Bit-ARM-App, läuft über die ARM-Übersetzung.");
+            else Note(CompatibilityLevel.Blocked, "Die App ist für einen Prozessor gebaut, den es nicht mehr gibt.");
+        }
         else if (arm64 && !x64)
             Note(profile.ArmTranslationProven ? CompatibilityLevel.Good : CompatibilityLevel.Risky,
                 profile.ArmTranslationProven

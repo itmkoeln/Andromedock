@@ -28,7 +28,7 @@ public sealed record AppSummary(string Initial, string Title, string Package, IR
             [.. details.Where(d => d.Length > 0)],
             best switch
             {
-                null => "Diese App läuft mit keiner der drei Android-Versionen.",
+                null => "Diese App läuft mit keiner der angebotenen Android-Versionen.",
                 { Level: CompatibilityLevel.Risky } => $"Am ehesten mit {best.Profile.Name}, Probleme sind aber möglich.",
                 _ => $"Empfohlen: {best.Profile.Name}",
             },

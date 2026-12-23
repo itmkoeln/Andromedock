@@ -273,7 +273,8 @@ public sealed class GameSession(AndroidSdk sdk)
 
     private async Task BootAsync(AndroidProfile profile, HardwarePlan plan, string graphics, bool fresh, IProgress<string> progress, CancellationToken cancel)
     {
-        int port = profile.ApiLevel switch { 34 => 5580, 36 => 5582, _ => 5584 };
+        // adb findet Emulatoren von selbst nur auf den Ports 5554 bis 5584.
+        int port = profile.ApiLevel switch { 30 => 5578, 34 => 5580, 36 => 5582, _ => 5584 };
         string avd = AndroidSdk.AvdName(profile);
         var adb = new AdbClient(sdk, $"emulator-{port}");
         long started = Stopwatch.GetTimestamp();

@@ -188,8 +188,13 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
     /// <summary>Hebt die Medienlautstärke an, falls sie auf null steht. Eine gewählte Lautstärke bleibt unverändert.</summary>
     public async Task<string> EnsureAudibleAsync(CancellationToken cancel)
     {
-        const string volume = "cmd media_session volume --stream 3";
+        string volume = "cmd media_session volume --stream 3";
         var current = ParseVolume((await ShellAsync($"{volume} --get", cancel)).Output);
+        if (current is null)
+        {
+            volume = "media volume --stream 3"; // Android 11
+            current = ParseVolume((await ShellAsync($"{volume} --get", cancel)).Output);
+        }
         if (current is not { } found) return "unbekannt";
         if (found.Level > 0) return $"{found.Level} von {found.Max}";
         int level = Math.Max(1, found.Max * 2 / 3);
