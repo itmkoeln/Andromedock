@@ -46,6 +46,7 @@ internal static class Program
         bar.Back += () => calls.Add("Back");
         bar.Home += () => calls.Add("Home");
         bar.CloseGame += () => calls.Add("CloseGame");
+        bar.ControlsClicked += () => calls.Add("Controls");
         bar.FullscreenToggled += () => calls.Add("Fullscreen");
         bar.Exit += () => calls.Add("Exit");
         bar.KioskChanged += on => calls.Add($"Kiosk {on}");
@@ -57,7 +58,7 @@ internal static class Program
         Check(Math.Abs(bar.Left + bar.ActualWidth / 2 - (game.Left + game.ActualWidth / 2)) < 3, "Die Leiste sitzt nicht in der Mitte.");
 
         foreach (var button in Buttons(bar).Where(b => b.IsVisible).ToList()) Click(button);
-        Check(string.Join(", ", calls) == "Back, Home, CloseGame, Kiosk True, Fullscreen, Exit", $"Falsche Befehle: {string.Join(", ", calls)}");
+        Check(string.Join(", ", calls) == "Back, Home, CloseGame, Kiosk True, Controls, Fullscreen, Exit", $"Falsche Befehle: {string.Join(", ", calls)}");
         Wait(300);
         Check(game.WindowState == WindowState.Minimized && !bar.IsVisible, "Nach dem Minimieren muss die Leiste verschwinden.");
 
@@ -85,8 +86,58 @@ internal static class Program
         bar.Close();
         game.Close();
 
+        CheckControls();
         CheckBackups();
     }
+
+    private static void CheckControls()
+    {
+        var editor = new ControlsWindow([], new PixelRect(40, 40, 940, 540));
+        editor.Show();
+        editor.Place(0.5, 0.25);
+        editor.Assign("Key:49");
+        editor.Place(0.9, 0.9);
+        editor.Assign("Pad:X");
+        editor.Place(0.1, 0.1);
+        editor.Assign("Key:49"); // verschiebt die Taste
+        Wait(200);
+        Check(editor.Bindings.Count == 2 && editor.Bindings[1] == new Andromedock.Core.Play.InputBinding("Key:49", 0.1, 0.1), "Die Belegung stimmt nicht.");
+        Check(GameInput.NameOf("Key:49") == "1" && GameInput.NameOf("Key:81") == "Q", $"Falsche Tastennamen: {GameInput.NameOf("Key:49")}, {GameInput.NameOf("Key:81")}");
+        var bindings = editor.Bindings;
+        editor.Close();
+
+        // Eine echte Taste muss als Berührung ankommen und darf das Fenster nicht mehr erreichen.
+        var typed = new TextBox();
+        var game = new Window { Title = "Spiel", Width = 600, Height = 400, Left = 40, Top = 40, Content = typed };
+        game.Show();
+        game.Activate();
+        typed.Focus();
+        var touches = new List<Touch>();
+        using var input = new GameInput(new WindowInteropHelper(game).Handle, 1000, 500, t => { lock (touches) touches.AddRange(t); return Task.CompletedTask; });
+        input.Use(bindings);
+        Wait(500);
+        foreach (byte key in new byte[] { 49, 49, 50 })
+        {
+            keybd_event(key, 0, 0, 0);
+            Wait(60);
+            if (key == 49) keybd_event(key, 0, 0, 0); // Tastenwiederholung
+            keybd_event(key, 0, 2, 0);
+            Wait(60);
+        }
+        Wait(300);
+        string seen = string.Join(" ", touches.Select(t => $"{t.X},{t.Y},{t.Finger}{(t.Down ? "+" : "-")}"));
+        Check(seen == "100,50,1+ 100,50,1- 100,50,1+ 100,50,1-", $"Falsche Berührungen: {seen}");
+        Check(typed.Text == "2", $"Belegte Tasten kommen noch im Fenster an oder freie nicht: '{typed.Text}'");
+        input.Paused = true;
+        keybd_event(49, 0, 0, 0);
+        keybd_event(49, 0, 2, 0);
+        Wait(200);
+        Check(touches.Count == 4 && typed.Text == "21", "Während der Bearbeitung darf die Belegung nicht wirken.");
+        game.Close();
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
 
     private static void CheckBackups()
     {

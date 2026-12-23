@@ -26,6 +26,7 @@ public sealed class GameSession(AndroidSdk sdk)
     private double? _cpuBefore;
     private bool _fullSpeed, _pinned;
     private LibrarySync? _sync;
+    private EmulatorTouch? _touch;
 
     /// <summary>Bildgröße, in der ein Spiel im Querformat gerendert würde.</summary>
     public static (int Width, int Height) PreviewSize(RenderSettings render, double hostRamGb)
@@ -155,6 +156,15 @@ public sealed class GameSession(AndroidSdk sdk)
         => _adb is { } adb && _profile is { } profile && !HasStopped && BootTime is not null
             ? await (_sync ??= new LibrarySync(library)).RunAsync(adb, profile, cancel) : new([], false);
 
+    /// <returns>null bei Erfolg, sonst der Grund.</returns>
+    public async Task<string?> TouchAsync(Touch[] touches)
+    {
+        if (!IsRunning) return null;
+        if ((_touch ??= _log.ControlFile is { } file ? EmulatorTouch.Open(file) : null) is not { } touch) return "Der Emulator bietet die Schnittstelle nicht an.";
+        try { return await touch.SendAsync(touches); }
+        catch (ObjectDisposedException) { return null; } // Android wird gerade beendet
+    }
+
     public Task GoBackAsync(CancellationToken cancel = default) => _adb?.PressAsync("KEYCODE_BACK", cancel) ?? Task.CompletedTask;
 
     public Task GoHomeAsync(CancellationToken cancel = default) => _adb?.PressAsync("KEYCODE_HOME", cancel) ?? Task.CompletedTask;
@@ -243,6 +253,8 @@ public sealed class GameSession(AndroidSdk sdk)
     {
         var (adb, emulator, package) = (_adb, _emulator, _package);
         (_adb, _emulator, _package) = (null, null, null);
+        _touch?.Dispose();
+        _touch = null;
         if (adb is not null && emulator is not { HasExited: true })
         {
             if (_pinned) await UnpinAsync(adb, CancellationToken.None);
@@ -288,6 +300,8 @@ public sealed class GameSession(AndroidSdk sdk)
         _emulator = Process.Start(ProcessRunner.Info(sdk.Emulator,
         [
             "-avd", avd, "-port", $"{port}", "-gpu", graphics, "-accel", "on",
+            // Nimmt Berührungen für die Tastenbelegung an, nur auf diesem PC und nur mit Schlüssel.
+            "-grpc", $"{port + 3000}", "-grpc-use-token",
             "-memory", $"{plan.RamMb}", "-cores", $"{plan.Cores}", "-no-boot-anim",
             "-audio", plan.Sound == SoundOutput.WinAudio ? "winaudio" : "dsound",
             .. fresh ? ["-no-snapshot-load"] : (string[])[],

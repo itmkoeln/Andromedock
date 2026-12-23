@@ -16,6 +16,8 @@
                     Style="{StaticResource BarButton}" Click="OnCloseGameClick" />
             <ToggleButton x:Name="KioskToggle" Content="Kiosk" ToolTip="Hält dich im Spiel: Home, Benachrichtigungen und andere Apps sind gesperrt"
                           Style="{StaticResource BarToggle}" Click="OnKioskClick" />
+            <Button x:Name="ControlsButton" Content="&#xE7FC;" ToolTip="Tasten und Gamepad belegen" AutomationProperties.Name="Tasten und Gamepad belegen"
+                    Style="{StaticResource BarIcon}" Click="OnControlsClick" />
             <Border Width="1" Margin="6,6" Background="{DynamicResource Line}" />
             <Button Content="&#xE921;" ToolTip="Minimieren" AutomationProperties.Name="Minimieren"
                     Style="{StaticResource BarIcon}" Click="OnMinimizeClick" />

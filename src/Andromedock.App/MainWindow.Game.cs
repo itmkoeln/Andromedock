@@ -41,6 +41,7 @@ public partial class MainWindow
         if (_game is { IsAlive: true })
         {
             _game.Show(_playing, GameIcon());
+            UseControls();
             ShowBarState();
         }
         _windowTimer.Start();
@@ -65,6 +66,7 @@ public partial class MainWindow
         _game.Show(_playing, GameIcon());
         _game.Update(_emulatorIds);
         _bar = CreateBar(emulator);
+        StartInput(emulator);
         ShowBarState();
         WindowState = WindowState.Minimized;
     }
@@ -105,6 +107,7 @@ public partial class MainWindow
 
     private void ReleaseGameWindow()
     {
+        StopInput();
         _bar?.Close();
         _game?.Dispose();
         (_bar, _game) = (null, null);

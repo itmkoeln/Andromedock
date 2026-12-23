@@ -1,0 +1,58 @@
+using Andromedock.Core.Play;
+
+namespace Andromedock.App;
+
+/// <summary>Tastatur- und Gamepad-Steuerung des offenen Spiels.</summary>
+public partial class MainWindow
+{
+    private readonly ControlStore _controls = ControlStore.Default;
+    private GameInput? _input;
+    private ControlsWindow? _editor;
+
+    private void StartInput(nint emulator)
+    {
+        var (width, height) = _session.ScreenSize;
+        _input = new GameInput(emulator, width, height, SendTouchesAsync);
+        _input.BackPressed += async () => await TellAndroidAsync(() => _session.GoBackAsync());
+        _input.MenuPressed += () => _bar?.Introduce();
+        _input.PadPressed += input => _editor?.Assign(input);
+        UseControls();
+    }
+
+    private async Task SendTouchesAsync(Touch[] touches)
+    {
+        if (await _session.TouchAsync(touches) is not { } error) return;
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            _lastError = $"Berührung nicht angekommen: {error}"; // steht dann im Bericht
+            SetStatus("Die Tastenbelegung erreicht Android gerade nicht.");
+        });
+    }
+
+    private void UseControls() => _input?.Use(_current is { } app ? _controls.Load(app.PackageName) : []);
+
+    private void EditControls()
+    {
+        if (_editor is not null || _game is null || _input is null || _starting is not null || _current is not { } app) return;
+        _input.Paused = true;
+        var editor = _editor = new ControlsWindow(_controls.Load(app.PackageName), _game.Screen);
+        editor.Closed += (_, _) =>
+        {
+            _editor = null;
+            if (!_controls.TrySave(app.PackageName, editor.Bindings)) SetStatus("Die Tastenbelegung ließ sich nicht speichern.");
+            if (_input is not { } input) return; // das Spiel ist inzwischen beendet
+            UseControls();
+            input.Paused = false;
+            _game?.Activate();
+        };
+        editor.Show();
+        editor.Activate();
+    }
+
+    private void StopInput()
+    {
+        _editor?.Close();
+        _input?.Dispose();
+        _input = null;
+    }
+}

@@ -16,12 +16,20 @@ internal sealed partial class EmulatorLog
 
     private readonly List<Entry> _entries = [];
 
-    public void Clear() { lock (_entries) _entries.Clear(); }
+    /// <summary>Hier legt der Emulator Port und Schlüssel seiner Steuerung ab.</summary>
+    public string? ControlFile { get; private set; }
+
+    public void Clear()
+    {
+        lock (_entries) _entries.Clear();
+        ControlFile = null;
+    }
 
     public void Add(string? line)
     {
         if (string.IsNullOrWhiteSpace(line) || Noise().IsMatch(line)) return;
         line = line.Trim();
+        if (Advertised().Match(line) is { Success: true } found) ControlFile = found.Groups[1].Value;
         if (line.Length > 400) line = line[..400] + "…";
         string key = Numbers().Replace(line, "#"); // gleiche Meldung mit anderer Nummer oder Adresse
         lock (_entries)
@@ -47,6 +55,9 @@ internal sealed partial class EmulatorLog
     }
 
     private static string Format(Entry e) => e.Count == 1 ? e.Text : $"{e.Text} ({e.Count}×)";
+
+    [GeneratedRegex(@"Advertising in: (.+\.ini)$")]
+    private static partial Regex Advertised();
 
     /// <summary>Netzwerkdetails und die eingebaute Karte des Emulators, beides ohne Aussage für Spiele.</summary>
     [GeneratedRegex(@"Ignore IPv6 address|qrc:/html/|TLS backend|^\s*\w+: (None|true|false|Some\(|\w+ \{)|^\s*[})],?\s*$|^netsim I ")]

@@ -1,0 +1,259 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading.Channels;
+using System.Windows.Input;
+using Andromedock.Core.Play;
+
+namespace Andromedock.App;
+
+/// <summary>
+/// Tastatur und Gamepad für das Spiel. Greift nur ein, solange das Spielfenster vorn ist, und verarbeitet nur belegte Tasten.
+/// Alles andere geht unverändert an Windows und den Emulator.
+/// </summary>
+public sealed class GameInput : IDisposable
+{
+    private const int KeyboardHook = 13, KeyDown = 0x0100, KeyUp = 0x0101, SysKeyDown = 0x0104, SysKeyUp = 0x0105, Quit = 0x0012;
+    private const uint LeftDown = 0x0002, LeftUp = 0x0004;
+
+    /// <summary>Knöpfe mit fester Aufgabe: Zeiger, Zurück und Bedienleiste.</summary>
+    private const ushort PadA = 0x1000, PadB = 0x2000, PadMenu = 0x0010;
+    private static readonly (string Name, ushort Bit)[] PadButtons =
+    [
+        ("X", 0x4000), ("Y", 0x8000), ("LB", 0x0100), ("RB", 0x0200), ("View", 0x0020), ("LS", 0x0040), ("RS", 0x0080),
+        ("Up", 0x0001), ("Down", 0x0002), ("Left", 0x0004), ("Right", 0x0008),
+    ];
+
+    private readonly nint _game;
+    private readonly int _width, _height;
+    private readonly Func<Touch[], Task> _send;
+    private readonly Channel<(string? Input, bool Down)> _changes = Channel.CreateUnbounded<(string?, bool)>(new() { SingleReader = true });
+    private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly HashSet<int> _swallowed = [];
+    private readonly HookCallback _callback; // Feld, damit der Garbage Collector den Rückruf nicht einsammelt
+    private volatile HashSet<int> _keys = [];
+    private volatile TouchMapper _mapper;
+    private volatile bool _paused;
+    private uint _hookThread;
+
+    /// <param name="send">Schickt Berührungen an Android.</param>
+    public GameInput(nint game, int width, int height, Func<Touch[], Task> send)
+    {
+        (_game, _width, _height, _send, _callback) = (game, width, height, send, OnKey);
+        _mapper = new TouchMapper([], width, height);
+        _ = Task.Run(SendAsync);
+        new Thread(RunHook) { IsBackground = true, Name = "Tastatur" }.Start();
+        new Thread(RunPad) { IsBackground = true, Name = "Gamepad" }.Start();
+    }
+
+    public event Action? BackPressed, MenuPressed;
+
+    /// <summary>Ein belegbarer Knopf des Gamepads, auch während der Bearbeitung der Belegung.</summary>
+    public event Action<string>? PadPressed;
+
+    /// <summary>Während der Bearbeitung der Belegung sollen Tasten nicht im Spiel landen.</summary>
+    public bool Paused
+    {
+        get => _paused;
+        set
+        {
+            _paused = value;
+            if (value) _changes.Writer.TryWrite((null, false));
+        }
+    }
+
+    public void Use(IReadOnlyList<InputBinding> bindings)
+    {
+        _changes.Writer.TryWrite((null, false));
+        _mapper = new TouchMapper(bindings, _width, _height);
+        _keys = [.. bindings.Where(b => b.Input.StartsWith("Key:", StringComparison.Ordinal)).Select(b => int.Parse(b.Input[4..]))];
+    }
+
+    /// <summary>F11, Esc und die Umschalttasten haben schon eine Aufgabe.</summary>
+    public static bool CanBind(Key key) => key is not (Key.None or Key.F11 or Key.Escape or Key.LWin or Key.RWin or Key.LeftAlt or Key.RightAlt
+        or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.System or Key.ImeProcessed or Key.DeadCharProcessed);
+
+    public static string NameOf(string input)
+    {
+        if (input.StartsWith("Pad:", StringComparison.Ordinal))
+            return input[4..] switch { "Up" => "▲", "Down" => "▼", "Left" => "◀", "Right" => "▶", var name => name };
+        var key = KeyInterop.KeyFromVirtualKey(int.Parse(input[4..]));
+        return key switch
+        {
+            >= Key.D0 and <= Key.D9 => $"{key - Key.D0}",
+            >= Key.NumPad0 and <= Key.NumPad9 => $"Num {key - Key.NumPad0}",
+            Key.Space => "Leer",
+            Key.Return => "Enter",
+            Key.Back => "Rück",
+            Key.Tab => "Tab",
+            Key.Up => "↑", Key.Down => "↓", Key.Left => "←", Key.Right => "→",
+            _ => $"{(char)MapVirtualKey((uint)KeyInterop.VirtualKeyFromKey(key), 2)}" is var c && !char.IsControl(c[0]) ? c : $"{key}",
+        };
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _changes.Writer.TryWrite((null, false));
+        _changes.Writer.TryComplete();
+        if (_hookThread != 0) PostThreadMessage(_hookThread, Quit, 0, 0);
+    }
+
+    private bool IsActive => !_paused && !_stop.IsCancellationRequested && EmulatorWindow.IsForeground(_game);
+
+    private async Task SendAsync()
+    {
+        await foreach (var (input, down) in _changes.Reader.ReadAllAsync())
+        {
+            var mapper = _mapper;
+            Touch[] touches = input is null ? mapper.ReleaseAll() : mapper.Change(input, down) is { } touch ? [touch] : [];
+            if (touches.Length > 0) await _send(touches);
+        }
+    }
+
+    // ---- Tastatur ----
+
+    /// <summary>Eigener Thread: Hinge der Rückruf an der Oberfläche, würde deren Ruckeln die Tastatur des ganzen PCs bremsen.</summary>
+    private void RunHook()
+    {
+        _hookThread = GetCurrentThreadId();
+        nint hook = SetWindowsHookEx(KeyboardHook, _callback, GetModuleHandle(null), 0);
+        if (hook == 0 || _stop.IsCancellationRequested) { if (hook != 0) UnhookWindowsHookEx(hook); return; }
+        while (GetMessage(out _, 0, 0, 0) > 0) { }
+        UnhookWindowsHookEx(hook);
+    }
+
+    private nint OnKey(int code, nint message, ref KeyInfo info)
+    {
+        if (code >= 0)
+        {
+            int key = (int)info.Key;
+            if (message is KeyUp or SysKeyUp)
+            {
+                // Loslassen immer verarbeiten, auch wenn das Spiel inzwischen im Hintergrund ist.
+                if (_swallowed.Remove(key))
+                {
+                    _changes.Writer.TryWrite(($"Key:{key}", false));
+                    return 1;
+                }
+            }
+            else if (message is KeyDown or SysKeyDown && _keys.Contains(key) && (_swallowed.Contains(key) || (!HasModifier() && IsActive)))
+            {
+                if (_swallowed.Add(key)) _changes.Writer.TryWrite(($"Key:{key}", true));
+                return 1;
+            }
+        }
+        return CallNextHookEx(0, code, message, ref info);
+
+        static bool HasModifier() => IsDown(0x11) || IsDown(0x12) || IsDown(0x5B) || IsDown(0x5C); // Strg, Alt, Windows
+        static bool IsDown(int key) => GetAsyncKeyState(key) < 0;
+    }
+
+    // ---- Gamepad ----
+
+    private void RunPad()
+    {
+        int slot = -1;
+        ushort before = 0;
+        bool dragging = false;
+        long last = Stopwatch.GetTimestamp();
+        (double X, double Y) pointer = default;
+        (int X, int Y) shown = (int.MinValue, 0);
+        try
+        {
+            while (!_stop.IsCancellationRequested)
+            {
+                PadState state = default;
+                if (slot < 0 || XInputGetState((uint)slot, out state) != 0)
+                {
+                    slot = Enumerable.Range(0, 4).FirstOrDefault(i => XInputGetState((uint)i, out _) == 0, -1);
+                    Release();
+                    before = 0;
+                    if (slot < 0 && _stop.Token.WaitHandle.WaitOne(2000)) return; // die Suche nach Gamepads ist teuer
+                    continue;
+                }
+
+                double seconds = Math.Min(0.05, Stopwatch.GetElapsedTime(last).TotalSeconds);
+                last = Stopwatch.GetTimestamp();
+                bool active = IsActive;
+                ushort now = active || _paused ? state.Buttons : (ushort)0;
+                Buttons(now, before, active);
+                before = now;
+                if (active) Point(state, seconds, (now & PadA) != 0);
+                else Release();
+                _stop.Token.WaitHandle.WaitOne(active ? 7 : 60);
+            }
+        }
+        catch (DllNotFoundException) { } // Windows ohne XInput: dann eben ohne Gamepad
+        finally { Release(); }
+
+        void Point(PadState state, double seconds, bool press)
+        {
+            if (EmulatorWindow.ScreenOf(_game) is not { } screen) screen = EmulatorWindow.BoundsOf(_game);
+            GetCursorPos(out var real);
+            if ((real.X, real.Y) != shown) pointer = (real.X, real.Y); // die Maus wurde bewegt
+            var (x, y) = (state.LeftX / 32767.0, state.LeftY / 32767.0);
+            if (Math.Abs(x) + Math.Abs(y) > 0.2)
+            {
+                pointer = StickPointer.Step(x, y, seconds, pointer.X, pointer.Y, screen);
+                shown = ((int)pointer.X, (int)pointer.Y);
+                if (shown != (real.X, real.Y)) SetCursorPos(shown.X, shown.Y);
+            }
+            if (press == dragging) return;
+            dragging = press;
+            mouse_event(press ? LeftDown : LeftUp, 0, 0, 0, 0);
+        }
+
+        void Release()
+        {
+            if (!dragging) return;
+            dragging = false;
+            mouse_event(LeftUp, 0, 0, 0, 0);
+        }
+
+        void Buttons(ushort now, ushort old, bool active)
+        {
+            if (now == old) return;
+            foreach (var (name, bit) in PadButtons)
+            {
+                bool down = (now & bit) != 0;
+                if (down == ((old & bit) != 0)) continue;
+                if (down) Tell(() => PadPressed?.Invoke($"Pad:{name}"));
+                if (active || !down) _changes.Writer.TryWrite(($"Pad:{name}", down));
+            }
+            if (!active) return;
+            if ((now & PadB) != 0 && (old & PadB) == 0) Tell(() => BackPressed?.Invoke());
+            if ((now & PadMenu) != 0 && (old & PadMenu) == 0) Tell(() => MenuPressed?.Invoke());
+        }
+    }
+
+    private void Tell(Action action) => _ui?.Post(_ => action(), null);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KeyInfo { public uint Key, Scan, Flags, Time; public nint Extra; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PadState { public uint Packet; public ushort Buttons; public byte LeftTrigger, RightTrigger; public short LeftX, LeftY, RightX, RightY; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Position { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Message { public nint Window; public uint Id; public nint W, L; public uint Time; public Position At; }
+
+    private delegate nint HookCallback(int code, nint message, ref KeyInfo info);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowsHookExW", SetLastError = true)] private static extern nint SetWindowsHookEx(int kind, HookCallback callback, nint module, uint thread);
+    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(nint hook);
+    [DllImport("user32.dll")] private static extern nint CallNextHookEx(nint hook, int code, nint message, ref KeyInfo info);
+    [DllImport("user32.dll", EntryPoint = "GetMessageW")] private static extern int GetMessage(out Message message, nint window, uint first, uint last);
+    [DllImport("user32.dll", EntryPoint = "PostThreadMessageW")] private static extern bool PostThreadMessage(uint thread, uint message, nint w, nint l);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll", EntryPoint = "MapVirtualKeyW")] private static extern uint MapVirtualKey(uint code, uint kind);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Position position);
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint x, uint y, uint data, nuint extra);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandle(string? name);
+    [DllImport("xinput1_4.dll")] private static extern uint XInputGetState(uint slot, out PadState state);
+}

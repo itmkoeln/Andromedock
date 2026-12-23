@@ -31,6 +31,19 @@ internal sealed class EmulatorTouch : IDisposable
         _http.DefaultRequestHeaders.TE.ParseAdd("trailers");
     }
 
+    /// <summary>Der Emulator legt Port und Schlüssel in einer Datei ab, die nur der eigene Benutzer lesen kann.</summary>
+    /// <returns>null, wenn die Datei fehlt oder unvollständig ist.</returns>
+    public static EmulatorTouch? Open(string file)
+    {
+        try
+        {
+            var values = File.ReadAllLines(file).Select(l => l.Split('=', 2)).Where(p => p.Length == 2).DistinctBy(p => p[0]).ToDictionary(p => p[0].Trim(), p => p[1].Trim());
+            return values.TryGetValue("grpc.port", out string? text) && int.TryParse(text, out int port) && values.TryGetValue("grpc.token", out string? token)
+                ? new EmulatorTouch(port, token) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <returns>null bei Erfolg, sonst der Grund.</returns>
     public async Task<string?> SendAsync(params Touch[] touches)
     {
