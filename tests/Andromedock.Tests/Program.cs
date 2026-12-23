@@ -621,6 +621,7 @@ Test("Umzug: verschieben, weiter sichern, noch einmal verschieben, abbrechen, re
     string broken = Directory.CreateDirectory(Path.Combine(root, "halb", "avd.umzug-alt")).Parent!.FullName;
     new AndroidMove(broken).Repair();
     True(Directory.Exists(Path.Combine(broken, "avd")));
+    Console.WriteLine($"          Umzug über Laufwerke hinweg: {(other is null ? "nicht geprüft, nur eins da" : $"von {Path.GetPathRoot(root)} nach {other}")}");
     if (other is not null) Directory.Delete(first, true);
     // .NET kann einen Ordner mit Junctions darin nicht am Stück löschen.
     foreach (string link in new[] { "sdk", "avd", "backups" }) Directory.Delete(Path.Combine(home, link));
