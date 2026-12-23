@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Andromedock.Core;
@@ -58,6 +59,12 @@ public sealed record AppSettings
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Andromedock", "settings.json");
 
     public LanguageChoice Language { get; init; } = LanguageChoice.System;
+    /// <summary>Version vor dem letzten Update, für den Weg zurück.</summary>
+    public string? PreviousVersion { get; init; }
+    /// <summary>Nach dem Weg zurück nicht gleich wieder dieselbe Version anbieten.</summary>
+    public string? SkippedVersion { get; init; }
+    /// <summary>Bestätigte Hinweise, durch Leerzeichen getrennt.</summary>
+    public string DismissedNotices { get; init; } = "";
     public UpdateChannel UpdateChannel { get; init; } = UpdateChannel.Auto;
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
     public RenderResolution Resolution { get; init; } = RenderResolution.Auto;
@@ -80,14 +87,42 @@ public sealed record AppSettings
     /// <summary>Android mit der Bildwiederholrate des Monitors betreiben statt mit 60 Hz.</summary>
     public bool MatchRefreshRate { get; init; }
 
+    /// <summary>Angaben einer neueren Version. Sie bleiben erhalten, wenn man vorübergehend zu dieser zurückgeht.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Unknown { get; init; }
+
     /// <summary>Ändert einzelne Werte, ohne die übrigen zu verlieren.</summary>
-    public static bool TryUpdate(string path, Func<AppSettings, AppSettings> change) => change(Load(path)).TrySave(path);
+    public static bool TryUpdate(string path, Func<AppSettings, AppSettings> change)
+    {
+        // Ist die Datei nur gerade gesperrt, würden sonst Vorgaben alles Eingestellte überschreiben.
+        try { return change(Parse(File.ReadAllText(path))).TrySave(path); }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return change(new()).TrySave(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     /// <summary>Fehlende oder beschädigte Einstellungen dürfen den Start nicht verhindern.</summary>
     public static AppSettings Load(string path)
     {
-        try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json) ?? new(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+        try { return Parse(File.ReadAllText(path)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(); }
+    }
+
+    /// <summary>Ein einzelner unlesbarer Wert, etwa aus einer neueren Version, kostet nur diesen Wert und nicht alle.</summary>
+    private static AppSettings Parse(string text)
+    {
+        try { return JsonSerializer.Deserialize<AppSettings>(text, Json) ?? new(); }
+        catch (JsonException) { }
+        try
+        {
+            if (JsonNode.Parse(text) is not JsonObject values) return new();
+            foreach (var (name, value) in values.ToList())
+            {
+                try { new JsonObject { [name] = value?.DeepClone() }.Deserialize<AppSettings>(Json); }
+                catch (JsonException) { values.Remove(name); }
+            }
+            return values.Deserialize<AppSettings>(Json) ?? new();
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException) { return new(); } // ArgumentException: doppelte Namen
     }
 
     public bool TrySave(string path)

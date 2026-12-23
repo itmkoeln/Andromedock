@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net.Http;
 using System.Windows;
+using Andromedock.Core;
 using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
 using Andromedock.Core.Setup;
@@ -14,6 +15,7 @@ public partial class MainWindow
 
     private readonly Updater _updater = new();
     private AndroidProfile? _missing;
+    private Notice? _notice;
 
     private void OfferSetup(AndroidProfile profile)
     {
@@ -68,9 +70,11 @@ public partial class MainWindow
     }
 
     /// <returns>Ergebnis für das Hilfefenster.</returns>
-    public async Task<string> CheckForUpdateAsync()
+    public async Task<string> CheckForUpdateAsync(bool automatic = false)
     {
-        if (await _updater.CheckAsync() is not { } version)
+        string? version = await _updater.CheckAsync();
+        if (automatic && version is not null && version == AppSettings.Load(AppSettings.DefaultPath).SkippedVersion) return "";
+        if (version is null)
         {
             UpdateBar.Visibility = Visibility.Collapsed; // vielleicht stand dort noch eine Version des anderen Wegs
             return _updater.Problem ?? T("Du hast die neueste Version.");
@@ -80,9 +84,73 @@ public partial class MainWindow
         return F($"Andromedock {version} ist da. Installieren kannst du es im Hauptfenster.");
     }
 
-    private void OnHelpClick(object sender, RoutedEventArgs e) => new HelpWindow(CheckForUpdateAsync, () => OnProblemClick(this, new RoutedEventArgs())) { Owner = this }.ShowDialog();
+    private void OnHelpClick(object sender, RoutedEventArgs e) => new HelpWindow(() => CheckForUpdateAsync(), GoBackAsync, () => OnProblemClick(this, new RoutedEventArgs())) { Owner = this }.ShowDialog();
 
     private async void OnProblemClick(object sender, RoutedEventArgs e) => new ReportWindow(await BuildReportAsync()) { Owner = this }.ShowDialog();
+
+    /// <summary>Sichert vor einem Versionswechsel jedes Android, in dem sich seit der letzten Sicherung etwas getan hat.</summary>
+    /// <returns>false, wenn der Nutzer nach einem Fehler lieber nicht wechseln will.</returns>
+    private async Task<bool> SecureAsync(Action<string> report)
+    {
+        foreach (var profile in AndroidProfile.All)
+        {
+            var backups = BackupsOf(profile);
+            if (!backups.HasChanged) continue;
+            try
+            {
+                await backups.CreateAsync(BackupKind.BeforeUpdate, DateTime.Now,
+                    new Progress<double>(part => report(F($"{profile.Name} wird vorher gesichert… {part * 100:0} %"))));
+            }
+            catch (Exception error) when (error is PlayException or IOException or UnauthorizedAccessException)
+            {
+                if (MessageBox.Show(this, F($"{profile.Name} ließ sich nicht sichern. {error.Message}\n\nTrotzdem die Version wechseln?"),
+                        "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes) continue;
+                report(T("Abgebrochen, es wurde nichts verändert."));
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private async Task<string> GoBackAsync(string version, Action<string> report)
+    {
+        if (_starting is not null || _session.IsRunning) return T("Beende zuerst Android.");
+        if (!await SecureAsync(report)) return T("Abgebrochen, es wurde nichts verändert.");
+        return await Updater.GoBackAsync(version, percent => Dispatcher.InvokeAsync(() => report(F($"Version {version} wird geladen… {percent} %"))));
+    }
+
+    /// <summary>Zeigt eine Warnung des Entwicklers. Ohne Internet oder ohne Hinweis passiert nichts.</summary>
+    public async Task CheckForNoticeAsync()
+    {
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var response = await Http.GetAsync(Notice.Address, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength is > Notice.MaxBytes) return;
+            ShowNotice(Notice.Select(await response.Content.ReadAsStringAsync(limit.Token), Updater.CurrentVersion, AppSettings.Load(AppSettings.DefaultPath).DismissedNotices.Split(' ')));
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or IOException) { }
+    }
+
+    private void ShowNotice(Notice? notice)
+    {
+        _notice = notice;
+        NoticeText.Text = notice?.Text ?? "";
+        NoticeLink.Visibility = notice?.Link is null ? Visibility.Collapsed : Visibility.Visible;
+        NoticeBar.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnNoticeLinkClick(object sender, RoutedEventArgs e)
+    {
+        if (_notice?.Link is { } link) ReportWindow.OpenLink(link);
+    }
+
+    private void OnNoticeCloseClick(object sender, RoutedEventArgs e)
+    {
+        if (_notice is { } notice)
+            AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { DismissedNotices = string.Join(' ', s.DismissedNotices.Split(' ').TakeLast(20).Append(notice.Id)) });
+        ShowNotice(null);
+    }
 
     private async void OnUpdateClick(object sender, RoutedEventArgs e)
     {
@@ -101,6 +169,7 @@ public partial class MainWindow
         UpdateButton.IsEnabled = false;
         try
         {
+            if (!await SecureAsync(text => UpdateText.Text = text)) return;
             await _updater.DownloadAsync(percent => Dispatcher.InvokeAsync(() => UpdateText.Text = F($"Update wird geladen… {percent} %")));
             if (_session.IsRunning || _starting is not null)
             {

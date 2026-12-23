@@ -2,6 +2,8 @@
 
 # Andromedock
 
+**English:** Andromedock runs Android games on Windows 11 in a window of their own, with game bar, key mapping, gamepads, FSR upscaling and backups. The app is available in English and German. Download it from [Andromedock-Releases](https://github.com/itmkoeln/Andromedock-Releases/releases), ask questions on [Discord](https://itm.ovh/discord-andromedock). See [privacy](#datenschutz--privacy) and [code signing](#signatur--code-signing).
+
 Android-Apps unter Windows öffnen. Portierung von [ApkStart](https://github.com/RoutineMiku/apkstart) auf C#, .NET 10 und WPF.
 
 Andromedock liest Android-Pakete, richtet Android ein, startet Spiele in einem aufgeräumten Fenster und misst die Bildrate.
@@ -23,6 +25,7 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Tasten und Gamepad belegen** (Symbol in der Leiste): Stelle im Spiel anklicken, dann Taste oder Knopf drücken. Gespeichert wird das je Spiel. Beim Gamepad bewegt der linke Stick den Zeiger, A tippt, B ist Zurück, Menü zeigt die Leiste. Unterstützt werden Xbox-Gamepads und alles, was sich in Windows so meldet, dazu DualShock 4 und DualSense per USB oder Bluetooth.
 - **Hochskalieren** rechnet das Bild im Vollbild mit FSR 1 hoch. Mit 1080p oder 1440p auf einem 4K-Monitor spart das viel Leistung. Es läuft auf jeder Grafikkarte mit Direct3D 11.
 - **Sicherungen** kopiert das ganze Android einer Version mit allen Spielen und Spielständen, auf Knopfdruck und einmal pro Woche nach dem Beenden. Die neuesten drei bleiben erhalten. Der Ort lässt sich ändern, etwa auf ein anderes Laufwerk. Die Google-Anmeldung steckt mit darin, eine Sicherung gehört deshalb nicht in fremde Hände.
+- Vor jedem Update sichert Andromedock deine Spielstände. Macht die neue Version Probleme, führt „Zurück zu …“ im Hilfefenster zur vorherigen.
 - **Updates und Hilfe** (Fragezeichen oben rechts): Update-Weg Stabil oder Vorschau, Fehler melden. Vor dem Melden siehst du den ganzen Text, abgeschickt wird erst bei GitHub.
 - **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen. Was du dort installierst, erscheint von selbst in der Bibliothek, Deinstalliertes verschwindet wieder.
 
@@ -44,35 +47,28 @@ Im Code steht immer der deutsche Text: `T("Fertig")`, mit Werten `F($"{name} lä
 
 ## Neue Version veröffentlichen
 
-1. Versionsnummer in `Directory.Build.props` erhöhen und `NEUIGKEITEN.md` anpassen. Der Text erscheint öffentlich beim Release.
-2. Den Stand markieren. `v0.15.0-preview.1` geht nur an Nutzer der Vorschau, `v0.15.0` an alle. Erst wenn eine Vorschau mit echten Spielen getestet ist, bekommt derselbe Stand die Markierung ohne `-preview`.
-3. GitHub baut, testet und legt Setup und Update in `Andromedock-Releases` ab. Dafür braucht dieses Repo das Secret `RELEASES_TOKEN`.
+1. Versionsnummer in `Directory.Build.props` erhöhen, `NEUIGKEITEN.md` anpassen und mergen. Der Text erscheint öffentlich beim Release.
+2. Unter [Actions → Veröffentlichen](https://github.com/itmkoeln/Andromedock/actions/workflows/release.yml) auf „Run workflow“ klicken und **Vorschau** wählen. Die Nummer vergibt der Lauf selbst.
+3. Mit einem echten Spiel testen. Danach denselben Knopf mit **Stabil** drücken, dann bekommen es alle. Ohne vorherige Vorschau geht das nicht.
 
-## Spiele aus dem Play Store
+**Alle Nutzer warnen:** `hinweis.json` in `Andromedock-Releases` anlegen. Leeren oder löschen beendet die Warnung.
 
-Manche Spiele laden Zusatzdaten oder prüfen ihre Lizenz über den Play Store. Als Datei installiert melden sie dann zum Beispiel „Download failed because you may not have purchased this app“. „Im Play Store öffnen“ installiert sie stattdessen über das eigene Google-Konto.
+```json
+[{ "id": "2026-12-a", "from": "0.15.0", "to": "0.15.0",
+   "de": "Version 0.15.0 kann Spielstände beschädigen. Bitte aktualisiere.",
+   "en": "Version 0.15.0 can damage saved games. Please update.",
+   "link": "https://github.com/itmkoeln/Andromedock-Releases/releases" }]
+```
 
-## Android-Versionen
+## Datenschutz / Privacy
 
-| Version | Rolle | RAM für Android |
-|---|---|---|
-| Android 16 (API 36) | Standard | ab 2 GB |
-| Android 14 (API 34) | Rückfalloption, vor allem für reine ARM-Apps | ab 2 GB |
-| Android 17 (API 37) | Experimentell, ab 16 GB RAM im PC | ab 4 GB |
+Andromedock hat keine Konten, keine Werbung und keine Statistik. Es verbindet sich nur mit GitHub (Updates, Hinweise) und Google (Android herunterladen). Berichte verlassen den PC erst, wenn du sie selbst abschickst. Für Android, den Play Store und die Spiele gelten die Bestimmungen ihrer Anbieter.
 
-Die Auflösung lässt sich in der App auf 1440p oder 4K stellen. Android rendert dann direkt in dieser Auflösung. Supersampling rendert zusätzlich 1,5- oder 2-mal so groß je Seite, höchstens in 8K. Die Bildrate folgt auf Wunsch dem Hauptmonitor, bis 240 Hz.
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it, except for downloading updates and notices from GitHub and Android from Google. Android, the Play Store and games are subject to their providers’ terms.
 
-Die Werte stehen in `src/Andromedock.Core/Runtime/AndroidProfile.cs`.
+## Signatur / Code signing
 
-## Grundsatz: herstellerneutral
-
-Andromedock läuft mit Prozessoren von Intel und AMD und mit Grafikkarten von Intel, AMD und Nvidia. Es verwendet nur offene oder in Windows eingebaute Schnittstellen, keine Funktionen eines einzelnen Herstellers wie DLSS oder NVAPI.
-
-## Aufbau
-
-- `src/Andromedock.Core`: APK-Analyse, Profile, Kompatibilität, Steuerung des Emulators. Ohne Windows-Abhängigkeit.
-- `src/Andromedock.App`: WPF-Oberfläche.
-- `tests/Andromedock.Tests`: Tests ohne Zusatzpakete.
+Die Setup-Datei ist noch nicht signiert. Gebaut wird sie ausschließlich auf GitHub aus diesem Quellcode. / The installer is not signed yet. It is built on GitHub from this source code only. Maintainer and release approver: [itmkoeln](https://github.com/itmkoeln).
 
 ## Nächste Schritte
 

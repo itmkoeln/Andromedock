@@ -503,8 +503,120 @@ Test("Fehler melden: Adresse, Kürzung, nichts Persönliches", () =>
     string lange = ProblemReport.LinkFor(new string('ä', 200), string.Join('\n', Enumerable.Range(1, 900).Select(i => $"Zeile {i}")));
     True(lange.Length <= 7000 && Uri.UnescapeDataString(lange).Contains("Zeile 1\n") && Uri.UnescapeDataString(lange).Contains("[gekürzt"));
     Equal(@"C:\Users\<Benutzer>\x auf <PC>", ProblemReport.Anonymize(@"C:\Users\itm\x auf GAMER-PC", "ITM", "Gamer-PC"));
-    Equal("Kopfhörer", ProblemReport.DeviceKind("Kopfhörer (AirPods Pro von Thomas #2)"));
+    Equal("Kopfhörer", ProblemReport.DeviceKind("Kopfhörer (Ohrhörer von Alex #2)"));
     Equal("Lautsprecher", ProblemReport.DeviceKind("Lautsprecher"));
+});
+
+Test("Hinweis des Entwicklers: Versionen, Bestätigung, nur eigene Adressen", () =>
+{
+    const string json = """
+        [ // Kommentare sind erlaubt
+          { "id": "a", "from": "0.9.0", "to": "0.15.0", "de": "Bitte aktualisieren.", "en": "Please update.", "link": "https://github.com/itmkoeln/Andromedock-Releases/releases" },
+          { "id": "b", "de": "Für alle", "en": "For everyone", "link": "https://example.com/boese" },
+          { "id": "", "de": "x", "en": "x" }, null,
+        ]
+        """;
+    Equal("a", Notice.Select(json, "0.12.1", [])!.Id);
+    Equal("a", Notice.Select(json, "0.15.0-preview.2", [])!.Id);
+    True(Notice.Select(json, "0.12.1", [])!.Link is not null);
+    True(Notice.Select(json, "0.16.0", []) is { Id: "b", Link: null, Text: "Für alle" }); // fremde Adresse fällt weg
+    True(Notice.Select(json, "0.12.1", ["a", "b"]) is null);
+    True(Notice.Select("404: Not Found", "0.1.0", []) is null && Notice.Select("null", "0.1.0", []) is null && Notice.Select("[{\"id\":\"x\"}]", "0.1.0", []) is null);
+});
+
+Test("Sicherung vor einem Update: nur bei Änderungen, zählt extra", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+    var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
+    True(!backups.HasChanged);
+    string data = Path.Combine(Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!, "userdata-qemu.img.qcow2");
+    Directory.CreateDirectory(Path.GetDirectoryName(data)!);
+    File.WriteAllText(data, "x");
+    var now = new DateTime(2026, 12, 1, 12, 0, 0);
+    for (int day = 0; day < 6; day++)
+    {
+        File.SetLastWriteTime(data, now.AddDays(day));
+        True(backups.HasChanged);
+        backups.CreateAsync(day % 2 == 0 ? BackupKind.Weekly : BackupKind.BeforeUpdate, now.AddDays(day).AddHours(1)).Wait();
+        True(!backups.HasChanged);
+    }
+    Equal("6 BeforeUpdate, 5 Weekly, 3 Weekly, 1 Weekly", string.Join(", ", backups.List().Select(b => $"{b.Created.Day} {b.Kind}")));
+});
+
+Test("Dateiformate: Dateien aller veröffentlichten Versionen lesen und zurückspielen", () =>
+{
+    string[] versions = [.. Directory.GetDirectories(Path.Combine(AppContext.BaseDirectory, "Formate")).Order()];
+    True(versions.Length >= 8);
+    foreach (string old in versions)
+    {
+        var version = Version.Parse(Path.GetFileName(old));
+        var settings = AppSettings.Load(Path.Combine(old, "settings.json"));
+        True(settings is { Theme: ThemeChoice.Dark, Supersampling: Supersampling.X2, OwnWindow: false, Fullscreen: true, Kiosk: true,
+            WeeklyBackup: false, Sound: SoundOutput.WinAudio, MatchRefreshRate: true, Unknown: null });
+        Equal(version < new Version(0, 14) ? RenderResolution.Uhd : RenderResolution.Fhd, settings.Resolution);
+        Equal(version < new Version(0, 13) ? null : "wert-BackupFolder", settings.BackupFolder);
+        var entry = new LibraryStore(Path.Combine(old, "library")).Find("com.ea.game.pvz2_row")!;
+        True(entry is { ApiLevel: 34, App: { Label: "PvZ™ 2 \"ü\"", VersionCode: 1281, Orientation: AppOrientation.Landscape, Icon.Length: 3 } });
+        Equal(new DateTime(2026, 12, 20, 18, 0, 0, DateTimeKind.Utc), entry.LastPlayed);
+        True(entry.ShortcutPath!.EndsWith("PvZ.lnk", StringComparison.Ordinal));
+        if (version >= new Version(0, 10))
+            Equal("Key:32 0,5 0,25, Pad:A 1 0", string.Join(", ", new ControlStore(Path.Combine(old, "controls")).Load("com.ea.game.pvz2_row").Select(b => FormattableString.Invariant($"{b.Input} {b.X} {b.Y}").Replace('.', ','))));
+
+        string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+        var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+        var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
+        foreach (string source in Directory.GetDirectories(Path.Combine(old, "backups")))
+        {
+            string copy = Directory.CreateDirectory(Path.Combine(backups.Home, Path.GetFileName(source))).FullName;
+            foreach (string file in Directory.GetFiles(source)) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+        }
+        var list = backups.List();
+        Equal(Directory.GetDirectories(backups.Home).Length, list.Count);
+        True(list.Select(b => b.Kind).ToHashSet().IsSupersetOf([BackupKind.Manual, BackupKind.Weekly, BackupKind.BeforeRestore]));
+        foreach (var backup in list)
+        {
+            string content = File.ReadAllText(Path.Combine(backup.Folder, "userdata-qemu.img.qcow2"));
+            backups.RestoreAsync(backup, DateTime.Now).Wait();
+            Equal(content, File.ReadAllText(Path.Combine(Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!, "userdata-qemu.img.qcow2")));
+        }
+    }
+});
+
+Test("Dateiformate: Dateien einer neueren Version nach dem Weg zurück", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, path = Path.Combine(home, "settings.json");
+    File.WriteAllText(path, """{ "Theme": "Neon", "Resolution": "Uhd", "Kiosk": "vielleicht", "BackupFolder": "D:\\", "Neu": { "a": [1, 2] } }""");
+    True(AppSettings.Load(path) is { Theme: ThemeChoice.System, Resolution: RenderResolution.Uhd, Kiosk: false, BackupFolder: "D:\\" });
+    True(AppSettings.TryUpdate(path, s => s with { Fullscreen = true }));
+    True(AppSettings.Load(path) is { Fullscreen: true, BackupFolder: "D:\\" } later && later.Unknown!["Neu"].GetProperty("a").GetArrayLength() == 2);
+    if (OperatingSystem.IsWindows())
+    {
+        string before = File.ReadAllText(path);
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None)) True(!AppSettings.TryUpdate(path, s => s with { Fullscreen = false }));
+        Equal(before, File.ReadAllText(path)); // gesperrt heißt nicht leer
+    }
+
+    var library = new LibraryStore(Path.Combine(home, "library"));
+    True(library.TrySave(new LibraryEntry(App(), 34, DateTime.UtcNow)));
+    string file = Directory.GetFiles(Path.Combine(home, "library"), "*.json")[0];
+    File.WriteAllText(file, File.ReadAllText(file).Replace("\"ApiLevel\":34", "\"ApiLevel\":34,\"Spielzeit\":99"));
+    True(library.TrySave(library.Load()[0] with { LastPlayed = DateTime.UtcNow }));
+    Equal(99, library.Load()[0].Unknown!["Spielzeit"].GetInt32());
+
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+    var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
+    foreach (var (name, info) in new[]
+    {
+        ("2026-12-01 10-00-00", """{"Created":"2026-12-01T10:00:00","Bytes":5,"Kind":"BeforeMove","Neu":1}"""),
+        ("2026-12-02 10-00-00", ""), ("2026-12-03 10-00-00 (2)", "null"), ("2026-12-04 10-00-00.unfertig", ""), ("Eigener Ordner", ""),
+    })
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(backups.Home, name)).FullName;
+        File.WriteAllText(Path.Combine(folder, "userdata-qemu.img.qcow2"), "Stand");
+        if (info.Length > 0) File.WriteAllText(Path.Combine(folder, "sicherung.json"), info);
+    }
+    Equal("3 Manual, 2 Manual, 1 Manual", string.Join(", ", backups.List().Select(b => $"{b.Created.Day} {b.Kind}")));
 });
 
 Test("Sicherung: anlegen, zurückspielen, aufräumen, unterbrochenen Tausch beenden", () =>

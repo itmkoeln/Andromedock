@@ -15,7 +15,7 @@
 - Bedienleiste im Spiel, Vollbild, Kiosk-Modus
 - Tasten je Spiel belegen, Steuerung mit Xbox- und PlayStation-Gamepad
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
-- Sicherungen mit allen Spielständen, auch auf ein anderes Laufwerk
+- Sicherungen mit allen Spielständen, von selbst vor jedem Update, auch auf ein anderes Laufwerk
 - Updates auf Knopfdruck, wahlweise stabil oder als Vorschau
 - Oberfläche auf Deutsch und Englisch
 
@@ -47,7 +47,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Game bar, full screen, kiosk mode
 - Key mapping per game, Xbox and PlayStation gamepad support
 - Play Store and Android desktop, installed games appear in the library automatically
-- Backups including all saved progress, also to another drive
+- Backups including all saved progress, automatic before every update, also to another drive
 - One-click updates, stable or preview
 - German and English interface
 

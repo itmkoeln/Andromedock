@@ -43,6 +43,17 @@
                            TextTrimming="CharacterEllipsis" />
             </DockPanel>
 
+            <Border x:Name="NoticeBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource Surface}"
+                    BorderBrush="{DynamicResource Blocked}" BorderThickness="2" CornerRadius="12" Padding="18,8" Margin="0,0,12,16">
+                <DockPanel>
+                    <Button x:Name="NoticeClose" DockPanel.Dock="Right" Content="{t:T 'Verstanden'}"
+                            Style="{StaticResource QuietButton}" Padding="16,7" Click="OnNoticeCloseClick" />
+                    <Button x:Name="NoticeLink" DockPanel.Dock="Right" Content="{t:T 'Mehr dazu'}" Margin="0,0,10,0"
+                            Style="{StaticResource QuietButton}" Padding="16,7" Click="OnNoticeLinkClick" />
+                    <TextBlock x:Name="NoticeText" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" AutomationProperties.LiveSetting="Assertive" />
+                </DockPanel>
+            </Border>
+
             <Border x:Name="UpdateBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource Surface}"
                     BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="12" Padding="18,8" Margin="0,0,12,16">
                 <DockPanel>
@@ -247,7 +258,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="SoundDirect" Content="DirectSound" Tag="DirectSound" GroupName="Sound"
                                                      Style="{StaticResource TextSegment}" Checked="OnSoundChecked" />
-                                        <RadioButton x:Name="SoundWin" Content="WinAudio" Tag="WinAudio" GroupName="Sound"
+                                        <RadioButton x:Name="SoundWin" Content="WinAudio" ToolTip="{t:T 'Nur als Notlösung, falls DirectSound stumm bleibt. Der Ton kann knacken oder stottern.'}" Tag="WinAudio" GroupName="Sound"
                                                      Style="{StaticResource TextSegment}" Checked="OnSoundChecked" />
                                     </StackPanel>
                                 </Border>

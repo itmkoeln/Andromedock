@@ -16,6 +16,7 @@ public sealed record BackupRow(Backup Backup)
     public string Details => string.Create(Core.Texts.Culture, $"{Backup.Bytes / 1e9:0.0} GB, ") + Backup.Kind switch
     {
         BackupKind.Weekly => T("automatisch"),
+        BackupKind.BeforeUpdate => T("vor einem Update"),
         BackupKind.BeforeRestore => T("Stand vor dem Zurückspielen"),
         _ => T("von Hand"),
     } + $", {Path.GetPathRoot(Backup.Folder)}";

@@ -122,8 +122,8 @@ public partial class MainWindow
     private void Remember(ApkInfo app, AndroidProfile profile)
     {
         if (app.PackageName == _app?.PackageName) _installed = true;
-        string? shortcut = _library.Find(app.PackageName)?.ShortcutPath;
-        _library.TrySave(new LibraryEntry(app, profile.ApiLevel, DateTime.UtcNow, shortcut));
+        var known = _library.Find(app.PackageName) ?? new LibraryEntry(app, profile.ApiLevel, default);
+        _library.TrySave(known with { App = app, ApiLevel = profile.ApiLevel, LastPlayed = DateTime.UtcNow });
         ShowLibraryButtons();
     }
 

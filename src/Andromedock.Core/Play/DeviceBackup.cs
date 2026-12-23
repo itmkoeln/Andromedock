@@ -1,11 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Andromedock.Core.Runtime;
 
 namespace Andromedock.Core.Play;
 
-public enum BackupKind { Manual, Weekly, BeforeRestore }
+public enum BackupKind { Manual, Weekly, BeforeRestore, BeforeUpdate }
 
 /// <param name="Folder">Ordner der Sicherung.</param>
 /// <param name="Created">Ortszeit.</param>
@@ -19,7 +20,7 @@ public sealed record Backup([property: JsonIgnore] string Folder, DateTime Creat
 public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string? target = null)
 {
     public const int Keep = 3;
-    private const string InfoFile = "sicherung.json", Unfinished = ".unfertig", DataFile = "userdata-qemu.img.qcow2";
+    private const string InfoFile = "sicherung.json", Unfinished = ".unfertig", DataFile = "userdata-qemu.img.qcow2", FolderFormat = "yyyy-MM-dd HH-mm-ss";
     private const long Reserve = 2L << 30;
     private static readonly TimeSpan Week = TimeSpan.FromDays(7);
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
@@ -52,6 +53,9 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
 
     public bool IsWeeklyDue(DateTime now) => HasData && !List().Any(b => b.Kind != BackupKind.BeforeRestore && now - b.Created < Week);
 
+    /// <summary>Hat sich seit der letzten Sicherung etwas getan? Sonst wäre eine weitere nur doppelt.</summary>
+    public bool HasChanged => HasData && !List().Any(b => b.Created >= File.GetLastWriteTime(Path.Combine(Device, DataFile)));
+
     /// <summary>Behält danach nur die neuesten Sicherungen. Android muss beendet sein.</summary>
     public async Task<Backup> CreateAsync(BackupKind kind, DateTime now, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
@@ -66,7 +70,9 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
             var backup = new Backup(folder, now, bytes, kind);
             WriteInfo(temp, backup);
             Directory.Move(temp, folder);
-            foreach (var old in ListIn(Home).Skip(Keep)) TryDelete(old.Folder);
+            // Sicherungen vor Updates zählen extra. Sonst verdrängten häufige Updates die wöchentlichen.
+            var kept = ListIn(Home).ToLookup(b => b.Kind == BackupKind.BeforeUpdate);
+            foreach (var old in kept[false].Skip(Keep).Concat(kept[true].Skip(1))) TryDelete(old.Folder);
             CleanUp();
             return backup;
         }
@@ -177,7 +183,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
 
     private static string NewFolder(string home, DateTime now)
     {
-        string path = Path.Combine(home, now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)), free = path;
+        string path = Path.Combine(home, now.ToString(FolderFormat, CultureInfo.InvariantCulture)), free = path;
         for (int i = 2; Directory.Exists(free); i++) free = $"{path} ({i})";
         return free;
     }
@@ -185,8 +191,25 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
     private static Backup? Read(string folder)
     {
         if (folder.EndsWith(Unfinished, StringComparison.Ordinal) || !File.Exists(Path.Combine(folder, DataFile))) return null;
-        try { return JsonSerializer.Deserialize<Backup>(File.ReadAllText(Path.Combine(folder, InfoFile)), Json) is { } backup ? backup with { Folder = folder } : null; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+        try
+        {
+            if (JsonNode.Parse(File.ReadAllText(Path.Combine(folder, InfoFile))) is JsonObject info)
+            {
+                // Eine Art, die erst eine neuere Version kennt, macht die Sicherung nicht unbrauchbar.
+                if (!Enum.TryParse<BackupKind>($"{info["Kind"]}", out _)) info["Kind"] = nameof(BackupKind.Manual);
+                if (info.Deserialize<Backup>(Json) is { } backup && backup.Created != default) return backup with { Folder = folder };
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException) { }
+        // Die Beschreibung ist weg, der Inhalt aber vollständig, sonst hieße der Ordner noch unfertig. Datum aus dem Namen nehmen.
+        return DateTime.TryParseExact(Path.GetFileName(folder).Split(" (")[0], FolderFormat, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var created)
+            ? new Backup(folder, created, SizeOf(folder), BackupKind.Manual) : null;
+    }
+
+    private static long SizeOf(string folder)
+    {
+        try { return Files(folder).Sum(f => f.Length); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
     }
 
     private static void WriteInfo(string folder, Backup backup) => File.WriteAllText(Path.Combine(folder, InfoFile), JsonSerializer.Serialize(backup, Json));

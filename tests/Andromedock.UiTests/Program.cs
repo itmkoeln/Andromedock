@@ -164,7 +164,7 @@ internal static class Program
         Check(opened?.Contains("title=Bild%20ist%20schwarz") == true && opened.Contains("Andromedock%20Test") && !window.IsVisible, $"Falsche Adresse: {opened}");
 
         bool reported = false;
-        var help = new HelpWindow(() => Task.FromResult("fertig"), () => reported = true);
+        var help = new HelpWindow(() => Task.FromResult("fertig"), (_, _) => Task.FromResult(""), () => reported = true);
         help.Show();
         Check(((Button)help.FindName("DiscordButton")).IsVisible, "Der Discord-Knopf fehlt.");
         Click((Button)help.FindName("CheckButton"));

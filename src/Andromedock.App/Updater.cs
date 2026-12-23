@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using Andromedock.Core;
 using Velopack;
+using Velopack.Logging;
 using Velopack.Sources;
 
 namespace Andromedock.App;
@@ -41,6 +42,12 @@ internal sealed class Updater
                 return null;
             }
             (_update, _manager) = (await manager.CheckForUpdatesAsync(), manager);
+            if (_update is null && !IsPreviewWanted)
+            {
+                // GitHub nennt nur die letzten zehn Veröffentlichungen. Waren das lauter Vorschauen, fehlt die stabile darin.
+                manager = new UpdateManager(new SimpleWebSource($"{ProblemReport.Repository}/releases/latest/download"));
+                (_update, _manager) = (await manager.CheckForUpdatesAsync(), manager);
+            }
             return _update?.TargetFullRelease.Version.ToString();
         }
         catch (Exception e)
@@ -54,5 +61,30 @@ internal sealed class Updater
 
     public Task DownloadAsync(Action<int> percent) => _manager!.DownloadUpdatesAsync(_update!, percent);
 
-    public void RestartIntoUpdate() => _manager!.ApplyUpdatesAndRestart(_update!);
+    public void RestartIntoUpdate()
+    {
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { PreviousVersion = CurrentVersion, SkippedVersion = null });
+        _manager!.ApplyUpdatesAndRestart(_update!);
+    }
+
+    /// <summary>Lädt die Version vor dem letzten Update und startet sie.</summary>
+    /// <returns>Warum es nicht geht. Bei Erfolg endet das Programm.</returns>
+    public static async Task<string> GoBackAsync(string version, Action<int> percent)
+    {
+        try
+        {
+            var source = new GithubSource(ProblemReport.Repository, null, prerelease: true);
+            var manager = new UpdateManager(source);
+            if (!manager.IsInstalled) return T("Diese Fassung ist nicht installiert und aktualisiert sich nicht.");
+            var feed = await source.GetReleaseFeed(NullVelopackLogger.Instance, manager.AppId, "win");
+            if (feed.Assets.FirstOrDefault(a => a.Type == VelopackAssetType.Full && a.Version.ToString() == version) is not { } asset)
+                return F($"Version {version} gibt es bei GitHub nicht mehr.");
+            var target = new UpdateInfo(asset, isDowngrade: true);
+            await manager.DownloadUpdatesAsync(target, percent);
+            AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { PreviousVersion = null, SkippedVersion = CurrentVersion });
+            manager.ApplyUpdatesAndRestart(target);
+            return "";
+        }
+        catch (Exception e) { return F($"Der Weg zurück hat nicht geklappt. {e.Message}"); } // Velopack meldet sehr unterschiedliche Fehler
+    }
 }

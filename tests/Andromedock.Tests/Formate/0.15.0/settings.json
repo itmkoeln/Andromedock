@@ -1,0 +1,16 @@
+{
+  "Language": "English",
+  "UpdateChannel": "Preview",
+  "Theme": "Dark",
+  "Resolution": "Fhd",
+  "Supersampling": "X2",
+  "OwnWindow": false,
+  "Fullscreen": true,
+  "Upscale": true,
+  "Kiosk": true,
+  "LastAndroid": 34,
+  "BackupFolder": "wert-BackupFolder",
+  "WeeklyBackup": false,
+  "Sound": "WinAudio",
+  "MatchRefreshRate": true
+}

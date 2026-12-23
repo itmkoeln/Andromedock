@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Von den veröffentlichten Versionen selbst geschriebene Dateien, nie anpassen. -->
+    <None Include="Formate/**" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Andromedock.Core/Andromedock.Core.csproj" />
   </ItemGroup>
 </Project>

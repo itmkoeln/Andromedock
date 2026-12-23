@@ -1,15 +1,27 @@
-name: Release
+name: Veröffentlichen
 
+# Ein Knopf unter "Actions": Weg wählen, fertig. Genommen wird immer der gemergte Stand von master,
+# die Nummer vergibt der Lauf selbst. Dadurch kann keine Markierung mehr auf einem alten Stand landen.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      weg:
+        description: Vorschau geht nur an Freiwillige, Stabil an alle
+        type: choice
+        options: [Vorschau, Stabil]
+        default: Vorschau
 
 permissions:
   contents: read
 
+concurrency: release
+
 jobs:
   windows:
+    if: github.ref == 'refs/heads/master'
     runs-on: windows-latest
+    permissions:
+      contents: write # nur für die Markierung in diesem Repo
     env:
       RELEASES: https://github.com/itmkoeln/Andromedock-Releases
     steps:
@@ -17,26 +29,36 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      # v0.15.0 geht an alle, v0.15.0-preview.1 nur an Nutzer der Vorschau.
-      - name: Versionsnummer prüfen
+      - name: Nummer bestimmen
         shell: pwsh
+        env:
+          WEG: ${{ inputs.weg }}
+          TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
-          if ($env:GITHUB_REF_NAME -notmatch "^v$([regex]::Escape($version))(-preview\.\d+)?$") { throw "Markierung $env:GITHUB_REF_NAME passt nicht zu Version $version." }
+          if (-not $env:TOKEN) { throw 'Das Secret RELEASES_TOKEN fehlt.' }
+          $tag = ./tools/next-version.ps1 -Channel $env:WEG -Releases $env:RELEASES
+          "TAG=$tag" >> $env:GITHUB_ENV
+          "### $tag ($env:WEG)" >> $env:GITHUB_STEP_SUMMARY
       - run: dotnet build Andromedock.slnx -c Release
       - run: dotnet run --project tests/Andromedock.Tests -c Release --no-build
       - run: dotnet run --project tests/Andromedock.UiTests -c Release --no-build
-      - run: ./tools/pack.ps1 -Previous $env:RELEASES -Version $env:GITHUB_REF_NAME.Substring(1)
+      - run: ./tools/pack.ps1 -Previous $env:RELEASES -Version $env:TAG.Substring(1)
         shell: pwsh
-      - name: Veröffentlichen
+      - name: Hochladen
         shell: pwsh
         env:
           TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          if (-not $env:TOKEN) { throw 'Das Secret RELEASES_TOKEN fehlt.' }
-          $preview = $env:GITHUB_REF_NAME.Contains('-')
-          $upload = @('upload', 'github', '--repoUrl', $env:RELEASES, '--token', $env:TOKEN, '--publish', '--tag', $env:GITHUB_REF_NAME, '--targetCommitish', 'main')
-          $upload += '--releaseName', "Andromedock $env:GITHUB_REF_NAME $(if ($preview) { 'Vorschau' } else { 'Beta' })"
+          $preview = $env:TAG.Contains('-')
+          $upload = @('upload', 'github', '--repoUrl', $env:RELEASES, '--token', $env:TOKEN, '--publish', '--tag', $env:TAG, '--targetCommitish', 'main')
+          $upload += '--releaseName', "Andromedock $env:TAG $(if ($preview) { 'Vorschau' } else { 'Beta' })"
           if ($preview) { $upload += '--pre' }
           vpk @upload
           if ($LASTEXITCODE -ne 0) { throw 'Das Hochladen ist fehlgeschlagen.' }
+          "[Zum Download]($env:RELEASES/releases/tag/$env:TAG)" >> $env:GITHUB_STEP_SUMMARY
+      - name: Stand markieren
+        shell: pwsh
+        run: |
+          git tag $env:TAG
+          git push origin $env:TAG
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::Veröffentlicht, aber die Markierung in diesem Repo fehlt.' }
