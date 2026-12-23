@@ -21,6 +21,7 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
   Im Kiosk-Modus fragen „Spiel schließen“ und das X in der Leiste nach.
 - **Android 11** ist für alte Spiele da. Es führt auch 32-Bit-Code aus und nimmt Apps jeden Alters an. Sicherheitsupdates gibt es dafür nicht mehr, für alles andere passt Android 14 oder 16 besser.
 - **Tasten und Gamepad belegen** (Symbol in der Leiste): Stelle im Spiel anklicken, dann Taste oder Knopf drücken. Gespeichert wird das je Spiel. Beim Gamepad bewegt der linke Stick den Zeiger, A tippt, B ist Zurück, Menü zeigt die Leiste. Unterstützt werden Xbox-Gamepads und alles, was sich in Windows so meldet, dazu DualShock 4 und DualSense per USB oder Bluetooth.
+- **Hochskalieren** rechnet das Bild im Vollbild mit FSR 1 hoch. Mit 1080p oder 1440p auf einem 4K-Monitor spart das viel Leistung. Es läuft auf jeder Grafikkarte mit Direct3D 11.
 - **Sicherungen** kopiert das ganze Android einer Version mit allen Spielen und Spielständen, auf Knopfdruck und einmal pro Woche nach dem Beenden. Die neuesten drei bleiben erhalten. Der Ort lässt sich ändern, etwa auf ein anderes Laufwerk. Die Google-Anmeldung steckt mit darin, eine Sicherung gehört deshalb nicht in fremde Hände.
 - **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen. Was du dort installierst, erscheint von selbst in der Bibliothek, Deinstalliertes verschwindet wieder.
 

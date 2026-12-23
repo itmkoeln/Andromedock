@@ -203,6 +203,8 @@
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton x:Name="AutoResolution" Content="{t:T 'Automatisch'}" Tag="Auto" GroupName="Resolution"
                                                      Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
+                                        <RadioButton x:Name="FhdResolution" Content="1080p" Tag="Fhd" GroupName="Resolution"
+                                                     Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
                                         <RadioButton x:Name="QhdResolution" Content="1440p" Tag="Qhd" GroupName="Resolution"
                                                      Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
                                         <RadioButton x:Name="UhdResolution" Content="4K" Tag="Uhd" GroupName="Resolution"
@@ -253,6 +255,18 @@
                                                      Style="{StaticResource TextSegment}" Checked="OnWindowModeChecked" />
                                         <RadioButton x:Name="WindowEmulator" Content="Emulator" GroupName="Window"
                                                      Style="{StaticResource TextSegment}" Checked="OnWindowModeChecked" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8"
+                                        ToolTip="{t:T 'Weniger Bildpunkte berechnen und im Vollbild scharf vergrößern. Entlastet die Grafikkarte, läuft auf jeder.'}">
+                                <TextBlock Text="{t:T 'Hochskalieren'}" VerticalAlignment="Center" Margin="2,0,12,0" />
+                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="UpscaleOff" Content="{t:T 'Aus'}" GroupName="Upscale"
+                                                     Style="{StaticResource TextSegment}" Checked="OnUpscaleChecked" />
+                                        <RadioButton x:Name="UpscaleOn" Content="FSR" GroupName="Upscale"
+                                                     Style="{StaticResource TextSegment}" Checked="OnUpscaleChecked" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

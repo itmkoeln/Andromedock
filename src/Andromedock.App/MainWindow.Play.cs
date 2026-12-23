@@ -29,6 +29,7 @@ public partial class MainWindow
     private HostAudioState? _loudest;
     private string _playing = "";
     private string _lastError = "";
+    private string _upscaling = T("aus");
     private int _stalled;
     private bool _hasDrawn, _wasFresh;
     private bool _measuring, _closing;
@@ -47,6 +48,7 @@ public partial class MainWindow
         (_matchRefreshRate ? RefreshMonitor : Refresh60).IsChecked = true;
         (_resolution switch
         {
+            RenderResolution.Fhd => FhdResolution,
             RenderResolution.Qhd => QhdResolution,
             RenderResolution.Uhd => UhdResolution,
             _ => AutoResolution,
@@ -142,6 +144,10 @@ public partial class MainWindow
         string text = F($"Rendert in {width} × {height}, dein Monitor hat {display.Width} × {display.Height}.");
         if (_session.IsRunning) text += T(" Gilt nach erneutem Start des Spiels.");
         else if (height > 2160) text += T(" Das braucht eine sehr starke Grafikkarte.");
+        if (_upscale)
+            text += Math.Min(width, height) < Math.Min(display.Width, display.Height)
+                ? T(" Im Vollbild rechnet FSR das Bild auf die Größe des Monitors hoch.")
+                : T(" Zum Hochskalieren muss die Auflösung unter der des Monitors liegen.");
         RenderSizeText.Text = text;
     }
 
@@ -312,7 +318,7 @@ public partial class MainWindow
             var sample = await _session.MeasureAsync();
             if (!_fpsTimer.IsEnabled || _run is null) return;
             if (sample is not null) _run?.Add(sample);
-            if (sample is not null) _windowInfo = EmulatorWindow.Describe(_session.EmulatorProcessIds);
+            if (sample is not null) (_windowInfo, _upscaling) = (EmulatorWindow.Describe(_session.EmulatorProcessIds), _game?.DescribeUpscaling() ?? T("aus"));
             // Aus dem Play Store: erst merken, wenn das Spiel wirklich installiert ist und läuft.
             if (sample is not null && !_installed && _run?.Package == _app?.PackageName && _current is { } current && _session.Profile is { } running) Remember(current, running);
             // Ein Ladebildschirm darf kurz stehen, 20 Sekunden fast ohne neues Bild sind verdächtig.
@@ -372,6 +378,7 @@ public partial class MainWindow
             {sound}
             {T("Fenster")} ({(_ownWindow ? "Andromedock" : "Emulator")}{(_fullscreen ? T(", Vollbild") : "")}):
             {(_windowInfo.Length > 0 ? _windowInfo : T("nicht erfasst"))}
+            {T("Hochskalieren")}: {_upscaling}
             {T("Android-Bild")}: {screen}
             {T("Fehler")}: {(_lastError.Length > 0 ? _lastError : T("keiner"))}
 

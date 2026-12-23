@@ -214,6 +214,7 @@ Test("Supersampling rendert über der Monitorauflösung und bleibt unter 8K", ()
     Equal((1920, 1080), Size(RenderResolution.Auto, Supersampling.Off, 1440));
     Equal((3840, 2160), Size(RenderResolution.Auto, Supersampling.X15, 1440));
     Equal((5120, 2880), Size(RenderResolution.Auto, Supersampling.X2, 1440));
+    Equal((1920, 1080), Size(RenderResolution.Fhd, Supersampling.Off, 2160));
     Equal((7680, 4320), Size(RenderResolution.Uhd, Supersampling.X2, 1440));
     Equal((7680, 4320), Size(RenderResolution.Auto, Supersampling.X2, 4320));
     Equal((2560, 1440), Size(RenderResolution.Auto, Supersampling.X2, 0));

@@ -6,7 +6,7 @@ namespace Andromedock.Core;
 public enum ThemeChoice { System, Light, Dark }
 
 /// <summary>Auflösung, in der Android rendert. Auto richtet sich nach dem PC.</summary>
-public enum RenderResolution { Auto, Qhd, Uhd }
+public enum RenderResolution { Auto, Qhd, Uhd, Fhd }
 
 /// <summary>
 /// Über welche Windows-Schnittstelle der Emulator Ton ausgibt. Ohne Vorgabe blieb der Emulator im Test stumm,
@@ -33,6 +33,7 @@ public sealed record RenderSettings(RenderResolution Resolution, Supersampling S
         {
             RenderResolution.Uhd => 2160,
             RenderResolution.Qhd => 1440,
+            RenderResolution.Fhd => 1080,
             // Automatisch plus Supersampling heißt: über der Auflösung des Monitors.
             _ => Supersampling == Supersampling.Off ? autoLines : Math.Clamp(DisplayLines, 720, 2160),
         };
@@ -60,6 +61,8 @@ public sealed record AppSettings
     /// <summary>Spiel im Fenster von Andromedock zeigen statt in dem des Emulators.</summary>
     public bool OwnWindow { get; init; } = true;
     public bool Fullscreen { get; init; }
+    /// <summary>Im Vollbild mit FSR 1 auf die Größe des Monitors hochrechnen.</summary>
+    public bool Upscale { get; init; }
     /// <summary>Spiele in Android anheften, damit Home, Zurück und Wischgesten nicht herausführen.</summary>
     public bool Kiosk { get; init; }
     /// <summary>API-Stufe des Androids, das zuletzt lief. 0 = noch keins.</summary>

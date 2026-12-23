@@ -26,6 +26,7 @@ public sealed class GameInput : IDisposable
     private static volatile bool _isPlayStation;
 
     private readonly nint _game;
+    private readonly Func<PixelRect> _screen;
     private readonly int _width, _height;
     private readonly Func<Contact[], Task> _send;
     private readonly Channel<(string? Input, bool Down)> _changes = Channel.CreateUnbounded<(string?, bool)>(new() { SingleReader = true });
@@ -39,8 +40,10 @@ public sealed class GameInput : IDisposable
     private uint _hookThread;
 
     /// <param name="send">Schickt Berührungen an Android.</param>
-    public GameInput(nint game, int width, int height, Func<Contact[], Task> send)
+    /// <param name="screen">Lage des Spielbilds, wenn es nicht das Fenster des Emulators selbst ist.</param>
+    public GameInput(nint game, int width, int height, Func<Contact[], Task> send, Func<PixelRect>? screen = null)
     {
+        _screen = screen ?? (() => EmulatorWindow.ScreenOf(game) ?? EmulatorWindow.BoundsOf(game));
         (_game, _width, _height, _send, _callback) = (game, width, height, send, OnKey);
         _mapper = new TouchMapper([], width, height);
         _ = Task.Run(SendAsync);
@@ -195,7 +198,7 @@ public sealed class GameInput : IDisposable
 
         void Point(PadState state, double seconds, bool press)
         {
-            if (EmulatorWindow.ScreenOf(_game) is not { } screen) screen = EmulatorWindow.BoundsOf(_game);
+            var screen = _screen();
             GetCursorPos(out var real);
             if ((real.X, real.Y) != shown) pointer = (real.X, real.Y); // die Maus wurde bewegt
             var (x, y) = (state.X, state.Y);

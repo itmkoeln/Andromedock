@@ -81,7 +81,7 @@ public partial class MainWindow
 
     private GameBar CreateBar(nint emulator)
     {
-        var bar = new GameBar(emulator);
+        var bar = new GameBar(emulator, () => _game?.Screen ?? EmulatorWindow.BoundsOf(emulator));
         bar.Back += async () => await TellAndroidAsync(() => _session.GoBackAsync());
         bar.Home += async () => await TellAndroidAsync(() => _session.GoHomeAsync());
         bar.CloseGame += CloseGame;

@@ -24,6 +24,7 @@ internal sealed class UpscaleWindow : IDisposable
     private readonly Channel<Contact> _touches = Channel.CreateUnbounded<Contact>(new() { SingleReader = true });
     private readonly Upscaler _upscaler;
     private bool _pressed, _visible;
+    private bool? _front;
 
     /// <param name="android">Größe des Android-Bildschirms.</param>
     public UpscaleWindow(nint source, PixelRect monitor, (int Width, int Height) android, Func<Contact[], Task> send)
@@ -31,8 +32,8 @@ internal sealed class UpscaleWindow : IDisposable
         (_source, _monitor, _android) = (source, monitor, android);
         _area = monitor.Fit(android.Width, android.Height);
         Register();
-        const uint popup = 0x80000000, noActivate = 0x08000000, toolWindow = 0x80, topmost = 0x8;
-        _window = CreateWindowEx(noActivate | toolWindow | topmost, ClassName, "Andromedock", popup, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0, 0, GetModuleHandle(null), 0);
+        const uint popup = 0x80000000, noActivate = 0x08000000, toolWindow = 0x80;
+        _window = CreateWindowEx(noActivate | toolWindow, ClassName, "Andromedock", popup, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0, 0, GetModuleHandle(null), 0);
         if (_window == 0) throw new InvalidOperationException(T("Das Fenster für das Vollbild ließ sich nicht anlegen."));
         Open[_window] = this;
         try
@@ -56,17 +57,34 @@ internal sealed class UpscaleWindow : IDisposable
     public string? Error => _upscaler.Error;
     public Upscaler Upscaler => _upscaler;
 
-    /// <summary>Regelmäßig aufrufen: zeigt das Fenster nur, solange das Spiel vorn ist, und folgt dem Emulator.</summary>
-    public void Update(bool visible)
+    /// <summary>
+    /// Regelmäßig aufrufen. Ist das Spiel vorn, liegt das Bild über allem samt Taskleiste. Sonst bleibt es direkt über dem Emulator,
+    /// damit es auf einem zweiten Monitor sichtbar bleibt und andere Programme trotzdem davor passen.
+    /// </summary>
+    public void Update(bool front)
     {
+        bool visible = !EmulatorWindow.IsMinimized(_source);
         if (EmulatorWindow.ScreenOf(_source) is not { } screen) screen = EmulatorWindow.BoundsOf(_source);
         const int extendedFrameBounds = 9; // darauf bezieht sich das abgegriffene Bild, ohne den unsichtbaren Rand
         if (DwmGetWindowAttribute(_source, extendedFrameBounds, out var frame, Marshal.SizeOf<PixelRect>()) != 0) frame = EmulatorWindow.BoundsOf(_source);
         _upscaler.Use(new PixelRect(screen.Left - frame.Left, screen.Top - frame.Top, screen.Right - frame.Left, screen.Bottom - frame.Top));
-        if (visible == _visible) return;
-        _visible = visible;
-        ShowWindow(_window, visible ? 8 : 0); // zeigen, ohne den Fokus zu nehmen
-        if (!visible) Lift();
+        if (visible != _visible)
+        {
+            _visible = visible;
+            ShowWindow(_window, visible ? 8 : 0); // zeigen, ohne den Fokus zu nehmen
+            if (!visible) Lift();
+        }
+        if (!visible) return;
+
+        const uint keepPlace = 0x0001 | 0x0002 | 0x0010; // weder Größe noch Lage noch Fokus ändern
+        const int previous = 3;
+        if (front != _front)
+        {
+            _front = front;
+            SetWindowPos(_window, front ? -1 : -2, 0, 0, 0, 0, keepPlace);
+            MarkFullscreen(front);
+        }
+        if (!front && GetWindow(_source, previous) is var above && above != _window) SetWindowPos(_window, above, 0, 0, 0, 0, keepPlace);
     }
 
     public void Dispose()
@@ -76,6 +94,18 @@ internal sealed class UpscaleWindow : IDisposable
         _upscaler.Dispose();
         Open.Remove(_window);
         DestroyWindow(_window);
+    }
+
+    /// <summary>Sonst legt sich die Taskleiste darüber, denn den Fokus hat ja das kleinere Fenster des Emulators.</summary>
+    private void MarkFullscreen(bool fullscreen)
+    {
+        try
+        {
+            var taskbar = (ITaskbarList2)new TaskbarList();
+            taskbar.HrInit();
+            taskbar.MarkFullscreenWindow(_window, fullscreen);
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException) { }
     }
 
     private async Task SendAsync(Func<Contact[], Task> send)
@@ -162,6 +192,22 @@ internal sealed class UpscaleWindow : IDisposable
         public nint SmallIcon;
     }
 
+    [ComImport, Guid("56FDF344-FD6D-11D0-958A-006097C9A090")]
+    private class TaskbarList;
+
+    [ComImport, Guid("602D4995-B13A-429B-A66E-1935E44F4317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITaskbarList2
+    {
+        void HrInit();
+        void AddTab(nint window);
+        void DeleteTab(nint window);
+        void ActivateTab(nint window);
+        void SetActiveAlt(nint window);
+        void MarkFullscreenWindow(nint window, [MarshalAs(UnmanagedType.Bool)] bool fullscreen);
+    }
+
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern nint GetWindow(nint window, int relation);
     [DllImport("user32.dll", EntryPoint = "RegisterClassExW", CharSet = CharSet.Unicode)] private static extern ushort RegisterClassEx(ref WindowClass type);
     [DllImport("user32.dll", EntryPoint = "CreateWindowExW", CharSet = CharSet.Unicode)]
     private static extern nint CreateWindowEx(uint extended, string type, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
