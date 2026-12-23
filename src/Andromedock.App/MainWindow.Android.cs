@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using Andromedock.Core;
 using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
@@ -12,7 +13,8 @@ namespace Andromedock.App;
 public partial class MainWindow
 {
     private AndroidProfile _desktop = AndroidProfile.Android14;
-    private bool _kiosk;
+    private readonly DispatcherTimer _kioskTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool _kiosk, _checkingKiosk;
 
     private void InitializeAndroid(AppSettings settings)
     {
@@ -21,6 +23,16 @@ public partial class MainWindow
             ?? AndroidProfile.All.FirstOrDefault(AndroidSdk.Default.IsReady) ?? AndroidProfile.Android14;
         DesktopButtons.First(b => b.Profile == _desktop).Button.IsChecked = true;
         ShowKiosk(settings.Kiosk);
+        _kioskTimer.Tick += OnKioskTick;
+        _kioskTimer.Start();
+    }
+
+    private async void OnKioskTick(object? sender, EventArgs e)
+    {
+        if (!_kiosk || _checkingKiosk || _starting is not null || _current is null || !_session.IsRunning) return;
+        _checkingKiosk = true;
+        await TellAndroidAsync(() => _session.KeepInGameAsync(_kiosk));
+        _checkingKiosk = false;
     }
 
     private (RadioButton Button, AndroidProfile Profile)[] DesktopButtons =>

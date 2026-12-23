@@ -326,9 +326,10 @@ Test("Kiosk, Android-Desktop und Play Store ohne Spiel", () =>
           *install*) echo Success;;
           *"resolve-activity"*vending*) echo com.android.vending/.AssetBrowserActivity;;
           *"task lock stop"*) rm -f "$D/pin";;
-          *"task lock"*) touch "$D/pin";;
+          *"task lock"*) touch "$D/pin"; rm -f "$D/slipped";;
           *mLockTaskModeState*) [ -f "$D/pin" ] && echo mLockTaskModeState=PINNED || echo mLockTaskModeState=NONE
-            [ -f "$D/visible" ] && echo "taskId=5: de.beispiel.app/.Start visible=true" || echo "taskId=5: de.beispiel.app/.Start visible=false";;
+            [ -f "$D/slipped" ] && echo "mCurrentFocus=com.google.android.apps.nexuslauncher/.NexusLauncherActivity" || echo "mCurrentFocus=de.beispiel.app/.Start";;
+          *"stack list"*) [ -f "$D/visible" ] && echo "taskId=5: de.beispiel.app/.Start visible=true" || echo "taskId=5: de.beispiel.app/.Start visible=false";;
         esac
         """, """
         [ "$1" = "-accel-check" ] && exit 0
@@ -347,6 +348,10 @@ Test("Kiosk, Android-Desktop und Play Store ohne Spiel", () =>
     File.Delete(visible);
     session.KeepInGameAsync(true).Wait();
     True(File.Exists(pin)); // mit der Android-Geste gelöst: wieder nach vorn holen
+    string slipped = Path.Combine(log, "slipped");
+    File.WriteAllText(slipped, "");
+    session.KeepInGameAsync(true).Wait();
+    True(File.Exists(pin) && !File.Exists(slipped)); // angeheftet, aber hinausgewischt
     session.KeepInGameAsync(false).Wait();
     True(!File.Exists(pin));
 

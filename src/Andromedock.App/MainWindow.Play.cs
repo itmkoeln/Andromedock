@@ -291,8 +291,7 @@ public partial class MainWindow
         _measuring = true;
         try
         {
-            await _session.KeepInGameAsync(_kiosk);
-            if (_run is null || !_fpsTimer.IsEnabled) return; // nur Android selbst ist offen
+            if (_run is null) return; // nur Android selbst ist offen
             var audio = HostAudio.Read(_session.EmulatorProcessIds);
             if (audio is not null && audio.Peak >= (_loudest?.Peak ?? 0)) _loudest = audio;
             var sample = await _session.MeasureAsync();

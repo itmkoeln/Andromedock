@@ -125,17 +125,19 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
     public Task PressAsync(string key, CancellationToken cancel) => ShellAsync($"input keyevent {key}", cancel);
 
     /// <summary>
-    /// Heftet die App an wie "App anheften" in Android: Home, Übersicht, Benachrichtigungen und fremde Apps sind gesperrt.
-    /// Die Halten-Geste von Android löst das wieder, deshalb wird regelmäßig nachgefasst.
+    /// Heftet die App an wie "App anheften" in Android: Home, Zurück, Benachrichtigungen und fremde Apps sind gesperrt.
+    /// Ein Wisch von unten führt bei Android 14 und 16 trotzdem zum Startbildschirm, und Android meldet weiter "PINNED".
+    /// Deshalb zählt zusätzlich, welches Fenster vorn ist. Regelmäßig aufrufen.
     /// </summary>
     /// <param name="onlyVisible">Eine App im Hintergrund nicht nach vorn holen.</param>
     /// <returns>true, wenn die App angeheftet ist.</returns>
     public async Task<bool> PinAsync(string package, bool onlyVisible, CancellationToken cancel)
     {
-        var state = await ShellAsync("dumpsys activity activities | grep mLockTaskModeState; am stack list", cancel);
+        var state = await ShellAsync("dumpsys activity activities | grep mLockTaskModeState; dumpsys window | grep mCurrentFocus", cancel);
         if (!state.Ok) return false;
-        if (state.Output.Contains("mLockTaskModeState=PINNED", StringComparison.Ordinal)) return true;
-        return ParseTask(state.Output, package, onlyVisible) is { } task && (await ShellAsync($"am task lock {task}", cancel)).Ok;
+        if (state.Output.Contains("mLockTaskModeState=PINNED", StringComparison.Ordinal)
+            && !state.Output.Contains("launcher", StringComparison.OrdinalIgnoreCase)) return true;
+        return ParseTask((await ShellAsync("am stack list", cancel)).Output, package, onlyVisible) is { } task && (await ShellAsync($"am task lock {task}", cancel)).Ok;
     }
 
     public Task UnpinAsync(CancellationToken cancel) => ShellAsync("am task lock stop", cancel);
