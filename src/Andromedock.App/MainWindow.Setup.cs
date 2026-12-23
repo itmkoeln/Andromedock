@@ -27,7 +27,7 @@ public partial class MainWindow
     {
         if (_missing is not { } profile || _starting is not null) return;
         _starting = new CancellationTokenSource();
-        PlayButton.IsEnabled = StoreButton.IsEnabled = false;
+        PlayButton.IsEnabled = StoreButton.IsEnabled = AndroidBar.IsEnabled = false;
         SetupButton.Visibility = ReportButton.Visibility = Visibility.Collapsed;
         StopButton.Content = "Abbrechen";
         StopButton.Visibility = Visibility.Visible;
@@ -64,7 +64,7 @@ public partial class MainWindow
             SetupButton.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
             ShowIdleButtons();
         }
-        if (ready) await PlayAsync();
+        if (ready && _retry is { } retry) await retry();
     }
 
     public async Task CheckForUpdateAsync()

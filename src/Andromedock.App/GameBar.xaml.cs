@@ -1,0 +1,122 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Andromedock.Core.Play;
+
+namespace Andromedock.App;
+
+/// <summary>
+/// Leiste am oberen Rand des Spielfensters. Sie erscheint, wenn die Maus dort kurz verweilt, und nimmt dem Spiel nie den Fokus.
+/// </summary>
+public partial class GameBar : Window
+{
+    private const int EdgeHeight = 10, Reach = 300, Tolerance = 12, DwellTicks = 2;
+    private static readonly TimeSpan Linger = TimeSpan.FromMilliseconds(700), Introduction = TimeSpan.FromSeconds(6);
+
+    private readonly nint _game;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private DateTime _hideAt;
+    private int _dwell;
+
+    public GameBar(nint game)
+    {
+        InitializeComponent();
+        _game = game;
+        _timer.Tick += OnTick;
+        Closed += (_, _) => _timer.Stop();
+        _timer.Start();
+    }
+
+    public event Action? Back, Home, CloseGame, FullscreenToggled, Exit;
+    public event Action<bool>? KioskChanged;
+
+    /// <param name="hasGame">false, wenn nur der Android-Desktop oder der Play Store offen ist.</param>
+    public void Update(bool hasGame, bool kiosk, bool fullscreen)
+    {
+        CloseGameButton.Visibility = KioskToggle.Visibility = hasGame ? Visibility.Visible : Visibility.Collapsed;
+        HomeButton.Visibility = hasGame && kiosk ? Visibility.Collapsed : Visibility.Visible;
+        KioskToggle.IsChecked = kiosk;
+        FullscreenButton.Content = fullscreen ? "\uE923" : "\uE922";
+    }
+
+    /// <summary>Zeigt die Leiste einige Sekunden, damit man weiß, dass es sie gibt.</summary>
+    public void Introduce() => _hideAt = DateTime.UtcNow + Introduction;
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        const int exStyle = -20;
+        const long noActivate = 0x08000000, toolWindow = 0x00000080;
+        nint handle = new WindowInteropHelper(this).Handle;
+        SetWindowLongPtr(handle, exStyle, (nint)(GetWindowLongPtr(handle, exStyle) | noActivate | toolWindow));
+    }
+
+    private void OnTick(object? sender, EventArgs e)
+    {
+        if (!EmulatorWindow.IsAlive(_game) || !EmulatorWindow.IsForeground(_game) || EmulatorWindow.IsMinimized(_game))
+        {
+            _dwell = 0;
+            if (IsVisible) Hide();
+            return;
+        }
+
+        var window = EmulatorWindow.BoundsOf(_game);
+        var screen = EmulatorWindow.ScreenOf(_game) ?? window;
+        GetCursorPos(out var mouse);
+        bool pressed = GetAsyncKeyState(1) < 0; // beim Ziehen im Spiel oder am Fenster nicht stören
+        _dwell = !pressed && IsAtEdge(mouse, window, screen) ? _dwell + 1 : 0;
+        if (_dwell >= DwellTicks || IsOver(mouse)) _hideAt = Later(Linger);
+
+        if (DateTime.UtcNow > _hideAt)
+        {
+            if (IsVisible) Hide();
+            return;
+        }
+        if (!IsVisible)
+        {
+            Show();
+            UpdateLayout();
+        }
+        PlaceAbove(screen);
+    }
+
+    private DateTime Later(TimeSpan time) => DateTime.UtcNow + time is var until && until > _hideAt ? until : _hideAt;
+
+    /// <summary>Mitte der Oberkante, im Fenster samt Titelleiste. Die Ecken bleiben frei, dort liegen oft Knöpfe der Spiele.</summary>
+    private static bool IsAtEdge(Position mouse, PixelRect window, PixelRect screen)
+        => mouse.Y >= window.Top && mouse.Y < screen.Top + EdgeHeight && Math.Abs(mouse.X - (screen.Left + screen.Width / 2)) <= Math.Min(Reach, screen.Width / 4);
+
+    private bool IsOver(Position mouse)
+    {
+        if (!IsVisible) return false;
+        var bar = EmulatorWindow.BoundsOf(new WindowInteropHelper(this).Handle);
+        return mouse.X >= bar.Left - Tolerance && mouse.X < bar.Right + Tolerance && mouse.Y >= bar.Top - Tolerance && mouse.Y < bar.Bottom + Tolerance;
+    }
+
+    private void PlaceAbove(PixelRect screen)
+    {
+        nint handle = new WindowInteropHelper(this).Handle;
+        var bar = EmulatorWindow.BoundsOf(handle);
+        int left = screen.Left + (screen.Width - bar.Width) / 2;
+        const uint noSize = 0x0001, noZOrder = 0x0004, noActivate = 0x0010;
+        if (left != bar.Left || screen.Top != bar.Top) SetWindowPos(handle, 0, left, screen.Top, 0, 0, noSize | noZOrder | noActivate);
+    }
+
+    private void OnBackClick(object sender, RoutedEventArgs e) => Back?.Invoke();
+    private void OnHomeClick(object sender, RoutedEventArgs e) => Home?.Invoke();
+    private void OnCloseGameClick(object sender, RoutedEventArgs e) => CloseGame?.Invoke();
+    private void OnKioskClick(object sender, RoutedEventArgs e) => KioskChanged?.Invoke(KioskToggle.IsChecked == true);
+    private void OnMinimizeClick(object sender, RoutedEventArgs e) => EmulatorWindow.Minimize(_game);
+    private void OnFullscreenClick(object sender, RoutedEventArgs e) => FullscreenToggled?.Invoke();
+    private void OnExitClick(object sender, RoutedEventArgs e) => Exit?.Invoke();
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Position { public int X, Y; }
+
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Position position);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint window, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint window, int index, nint value);
+}

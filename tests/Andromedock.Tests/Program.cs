@@ -303,6 +303,73 @@ Test("Ablauf mit nachgebautem Emulator: starten, installieren, messen, beenden",
     True(File.ReadAllText(Path.Combine(log, "emu.log")).Contains("-audio dsound") && File.ReadAllText(Path.Combine(log, "env.log")).Trim() == "60");
 });
 
+Test("Kiosk, Android-Desktop und Play Store ohne Spiel", () =>
+{
+    const string list = """
+        RootTask id=1 bounds=[0,0][1280,720] displayId=0 userId=0
+          taskId=7: de.beispiel.app.pro/x.Main bounds=[0,0][1280,720] userId=0 visible=true topActivity=ComponentInfo{de.beispiel.app.pro/x.Main}
+        RootTask id=9 bounds=[0,0][1280,720] displayId=0 userId=0
+          taskId=12: de.beispiel.app/x.Main bounds=[0,0][1280,720] userId=0 visible=false
+        """;
+    Equal(12, AdbClient.ParseTask(list, "de.beispiel.app", onlyVisible: false));
+    Equal(null, AdbClient.ParseTask(list, "de.beispiel.app", onlyVisible: true));
+    Equal(7, AdbClient.ParseTask(list, "de.beispiel.app.pro", onlyVisible: true));
+    if (OperatingSystem.IsWindows()) return;
+
+    var sdk = FakeSdk("""
+        echo "$@" >> "$D/adb.log"
+        case "$*" in
+          *"emu avd name"*) [ -f "$D/on" ] && echo andromedock-34 || exit 1;;
+          *ce_available*) echo true;;
+          *boot_completed*) [ -f "$D/on" ] && echo 1 || exit 1;;
+          *"emu kill"*) rm -f "$D/on";;
+          *install*) echo Success;;
+          *"resolve-activity"*vending*) echo com.android.vending/.AssetBrowserActivity;;
+          *"task lock stop"*) rm -f "$D/pin";;
+          *"task lock"*) touch "$D/pin"; rm -f "$D/slipped";;
+          *mLockTaskModeState*) [ -f "$D/pin" ] && echo mLockTaskModeState=PINNED || echo mLockTaskModeState=NONE
+            [ -f "$D/slipped" ] && echo "mCurrentFocus=com.google.android.apps.nexuslauncher/.NexusLauncherActivity" || echo "mCurrentFocus=de.beispiel.app/.Start";;
+          *"stack list"*) [ -f "$D/visible" ] && echo "taskId=5: de.beispiel.app/.Start visible=true" || echo "taskId=5: de.beispiel.app/.Start visible=false";;
+        esac
+        """, """
+        [ "$1" = "-accel-check" ] && exit 0
+        echo start >> "$D/emu.log"; touch "$D/on"; while [ -f "$D/on" ]; do sleep 0.1; done
+        """, out string log);
+    string pin = Path.Combine(log, "pin"), visible = Path.Combine(log, "visible");
+    var session = new GameSession(sdk);
+    var app = Read(Zip(("AndroidManifest.xml", Axml(Manifest(orientation: 1)))));
+    session.PlayAsync(app, AndroidProfile.Android14, 16, new Progress<string>()).Wait();
+    session.KeepInGameAsync(true).Wait();
+    True(!File.Exists(pin)); // das Spiel ist noch nicht zu sehen
+    File.WriteAllText(visible, "");
+    session.KeepInGameAsync(true).Wait();
+    True(File.Exists(pin));
+    File.Delete(pin);
+    File.Delete(visible);
+    session.KeepInGameAsync(true).Wait();
+    True(File.Exists(pin)); // mit der Android-Geste gelöst: wieder nach vorn holen
+    string slipped = Path.Combine(log, "slipped");
+    File.WriteAllText(slipped, "");
+    session.KeepInGameAsync(true).Wait();
+    True(File.Exists(pin) && !File.Exists(slipped)); // angeheftet, aber hinausgewischt
+    session.KeepInGameAsync(false).Wait();
+    True(!File.Exists(pin));
+
+    session.KeepInGameAsync(true).Wait();
+    File.WriteAllText(pin, "");
+    session.OpenStoreAsync(AndroidProfile.Android14, 16, new Progress<string>()).Wait();
+    True(!File.Exists(pin) && File.ReadAllText(Path.Combine(log, "adb.log")).Contains("am start -W -n 'com.android.vending/.AssetBrowserActivity'"));
+    session.OpenDesktopAsync(AndroidProfile.Android14, 16, new Progress<string>()).Wait();
+    session.KeepInGameAsync(true).Wait();
+    True(!File.Exists(pin)); // ohne Spiel wird nichts angeheftet
+    Equal(1, File.ReadAllLines(Path.Combine(log, "emu.log")).Length); // trotz Hochformat des Spiels kein Neustart
+
+    session.PlayAsync(app, AndroidProfile.Android14, 16, new Progress<string>()).Wait();
+    session.CloseGameAsync().Wait();
+    True(session.IsRunning && File.ReadAllLines(Path.Combine(log, "adb.log"))[^1].EndsWith("am force-stop de.beispiel.app"));
+    session.StopAsync().Wait();
+});
+
 Test("Play Store: Dateifassung nur nach Zustimmung entfernen, Store-Fassung nicht überschreiben", () =>
 {
     const string list = "package:de.beispiel.app.pro  installer=com.android.vending\npackage:de.beispiel.app  installer=null";

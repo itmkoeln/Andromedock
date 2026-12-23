@@ -12,6 +12,14 @@ Andromedock liest Android-Pakete, richtet Android ein, startet Spiele in einem a
 
 Android und Spielstände liegen in `%LocalAppData%\Andromedock`. Der Ordner bleibt bei einer Deinstallation erhalten.
 
+## Bedienen
+
+Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fährst: Zurück, Android-Startbildschirm, Spiel schließen, Kiosk, Minimieren, Vollbild (F11) und Beenden.
+
+- **Spiel schließen** beendet nur das Spiel. Android läuft weiter.
+- **Kiosk** heftet das Spiel an. Android sperrt dann Home, Benachrichtigungen und andere Apps. Wischt man in Android 14 oder 16 von unten hinaus, holt Andromedock das Spiel nach etwa einer Sekunde zurück.
+- **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen.
+
 ## Entwickeln
 
 `Andromedock.slnx` in Visual Studio 2026 öffnen (Workload „.NET-Desktopentwicklung“), `Andromedock.App` als Startprojekt festlegen, F5.

@@ -19,6 +19,8 @@ public partial class MainWindow
     private TestRun? _run;
     private CancellationTokenSource? _starting;
     private ApkInfo? _app;
+    private ApkInfo? _current; // was in Android offen ist, unabhängig von der angezeigten Seite
+    private Func<Task>? _retry;
     private AndroidProfile? _profile;
     private RenderResolution _resolution;
     private Supersampling _supersampling;
@@ -57,6 +59,7 @@ public partial class MainWindow
         }).IsChecked = true;
         ShowRenderSize();
         InitializeGame(settings);
+        InitializeAndroid(settings);
         _fpsTimer.Tick += OnFpsTick;
         Closing += OnClosing;
     }
@@ -144,21 +147,29 @@ public partial class MainWindow
 
     private async void OnFreshClick(object sender, RoutedEventArgs e) => await PlayAsync(fresh: true);
 
-    private Task PlayAsync(bool fresh = false) => RunAsync(async (app, profile, progress, cancel) =>
+    private async Task PlayAsync(bool fresh = false)
     {
+        if (_app is not { } app || _profile is not { } profile) return;
         _wasFresh = fresh;
-        await _session.PlayAsync(app, profile, HardwareInfo.RamGb, progress, Render, _installed, fresh, cancel);
-        Remember();
-        return _ownWindow ? $"{app.Label} läuft. F11 schaltet auf Vollbild, Esc ist die Zurück-Taste von Android." : $"{app.Label} läuft im Fenster des Emulators.";
-    });
+        await RunAsync(app, profile, async (progress, cancel) =>
+        {
+            await _session.PlayAsync(app, profile, HardwareInfo.RamGb, progress, Render, _installed, fresh, cancel);
+            Remember();
+            return _ownWindow ? $"{app.Label} läuft. Die Bedienleiste erscheint, wenn du mit der Maus oben in die Mitte fährst." : $"{app.Label} läuft im Fenster des Emulators.";
+        });
+    }
 
-    private async void OnStoreClick(object sender, RoutedEventArgs e) => await RunAsync(async (app, profile, progress, cancel) =>
+    private async void OnStoreClick(object sender, RoutedEventArgs e)
     {
-        bool opened = await _session.OpenStoreAsync(app, profile, HardwareInfo.RamGb, progress, () => ConfirmRemoval(app), Render, cancel);
-        return opened
-            ? "Melde dich im Android-Fenster beim Play Store an, installiere das Spiel und öffne es dort. Die Messung läuft dann von selbst."
-            : null;
-    });
+        if (_app is not { } app || _profile is not { } profile) return;
+        await RunAsync(app, profile, async (progress, cancel) =>
+        {
+            bool opened = await _session.OpenStoreAsync(app, profile, HardwareInfo.RamGb, progress, () => ConfirmRemoval(app), Render, cancel);
+            return opened
+                ? "Melde dich im Android-Fenster beim Play Store an, installiere das Spiel und öffne es dort. Die Messung läuft dann von selbst."
+                : null;
+        });
+    }
 
     private bool ConfirmRemoval(ApkInfo app)
     {
@@ -169,32 +180,43 @@ public partial class MainWindow
     }
 
     /// <summary>Gemeinsamer Ablauf für alles, was Android startet. Die Aktion liefert den Statustext oder null bei Ablehnung.</summary>
-    private async Task RunAsync(Func<ApkInfo, AndroidProfile, IProgress<string>, CancellationToken, Task<string?>> action)
+    /// <param name="app">null für Android selbst, dann wird nichts gemessen.</param>
+    private async Task RunAsync(ApkInfo? app, AndroidProfile profile, Func<IProgress<string>, CancellationToken, Task<string?>> action)
     {
-        if (_app is not { } app || _profile is not { } profile || _starting is not null) return;
+        if (_starting is not null) return;
 
+        _retry = () => RunAsync(app, profile, action);
         _starting = new CancellationTokenSource();
         _fpsTimer.Stop();
         _run = null;
         _loudest = null;
         _windowInfo = "";
-        (_playing, _lastError) = (app.Label, "");
+        (_current, _playing, _lastError) = (app, app?.Label ?? profile.Name, "");
         _stalled = 0;
         _hasDrawn = false;
         FreshButton.Visibility = Visibility.Collapsed;
-        PlayButton.IsEnabled = StoreButton.IsEnabled = false;
+        PlayButton.IsEnabled = StoreButton.IsEnabled = AndroidBar.IsEnabled = false;
         ReportButton.Visibility = WhpxButton.Visibility = SetupButton.Visibility = Visibility.Collapsed;
         StopButton.Content = "Abbrechen";
         StopButton.Visibility = Visibility.Visible;
         WatchForEmulatorWindow();
         try
         {
-            string? status = await action(app, profile, new Progress<string>(SetStatus), _starting.Token);
+            string? status = await action(new Progress<string>(SetStatus), _starting.Token);
             SetStatus(status ?? "Nichts geändert.");
             if (status is null) return;
-            _run = new TestRun(app.PackageName, profile.Name, _session.RenderLabel);
-            _runs.Add(_run);
+            if (app is not null)
+            {
+                _run = new TestRun(app.PackageName, profile.Name, _session.RenderLabel);
+                _runs.Add(_run);
+            }
             _fpsTimer.Start();
+            if (_game is { IsAlive: true })
+            {
+                _game.Activate();
+                _bar?.Introduce();
+                WindowState = WindowState.Minimized;
+            }
         }
         catch (OperationCanceledException) { SetStatus("Abgebrochen."); }
         catch (Exception error) when (error is PlayException or IOException or UnauthorizedAccessException
@@ -251,7 +273,8 @@ public partial class MainWindow
     private async Task EndAsync(string message)
     {
         _fpsTimer.Stop();
-        PlayButton.IsEnabled = StoreButton.IsEnabled = StopButton.IsEnabled = false;
+        _current = null;
+        PlayButton.IsEnabled = StoreButton.IsEnabled = StopButton.IsEnabled = AndroidBar.IsEnabled = false;
         SetStatus("Android wird beendet…");
         StopWatchingWindow();
         try { await _session.StopAsync(); }
@@ -268,10 +291,11 @@ public partial class MainWindow
         _measuring = true;
         try
         {
+            if (_run is null) return; // nur Android selbst ist offen
             var audio = HostAudio.Read(_session.EmulatorProcessIds);
             if (audio is not null && audio.Peak >= (_loudest?.Peak ?? 0)) _loudest = audio;
             var sample = await _session.MeasureAsync();
-            if (!_fpsTimer.IsEnabled) return;
+            if (!_fpsTimer.IsEnabled || _run is null) return;
             if (sample is not null) _run?.Add(sample);
             if (sample is not null) _windowInfo = EmulatorWindow.Describe(_session.EmulatorProcessIds);
             // Aus dem Play Store: erst merken, wenn das Spiel wirklich installiert ist und läuft.
@@ -363,6 +387,7 @@ public partial class MainWindow
         ShowRenderSize();
         PlayButton.IsEnabled = StoreButton.IsEnabled = _profile is not null && !_closing;
         StopButton.IsEnabled = true;
+        AndroidBar.IsEnabled = !_closing;
         StopButton.Content = "Android beenden";
         StopButton.Visibility = _session.IsRunning ? Visibility.Visible : Visibility.Collapsed;
         ReportButton.Content = "Bericht kopieren";

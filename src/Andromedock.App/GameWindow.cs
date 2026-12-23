@@ -15,8 +15,9 @@ internal sealed class GameWindow : IDisposable
     public const int HotkeyMessage = 0x0312, HotkeyId = 1;
     private const int KeyF11 = 0x7A, NoRepeat = 0x4000, MaxCorrections = 3, SteadyTicks = 4;
 
-    private readonly nint _window, _icon, _hotkeyOwner;
-    private readonly string _title;
+    private readonly nint _window, _hotkeyOwner;
+    private nint _icon;
+    private string _title = "";
     private readonly int _screenWidth, _screenHeight;
     private nint _framedStyle;
     private PixelRect _windowedBounds;
@@ -26,16 +27,28 @@ internal sealed class GameWindow : IDisposable
     private Window? _backdrop;
 
     /// <param name="hotkeyOwner">Unser eigenes Fenster. Die Tasten landen sonst im Emulator, einem fremden Prozess.</param>
-    public GameWindow(nint window, string title, string? iconFile, int screenWidth, int screenHeight, nint hotkeyOwner)
+    public GameWindow(nint window, int screenWidth, int screenHeight, nint hotkeyOwner)
     {
-        (_window, _title, _screenWidth, _screenHeight, _hotkeyOwner) = (window, title, screenWidth, screenHeight, hotkeyOwner);
-        if (iconFile is not null) _icon = EmulatorWindow.LoadIcon(iconFile);
+        (_window, _screenWidth, _screenHeight, _hotkeyOwner) = (window, screenWidth, screenHeight, hotkeyOwner);
     }
 
     public bool IsAlive => EmulatorWindow.IsAlive(_window);
     public bool IsFullscreen { get; private set; }
 
     public void Activate() => EmulatorWindow.Activate(_window);
+    public void Minimize() => EmulatorWindow.Minimize(_window);
+
+    /// <summary>Name und Icon dessen, was gerade offen ist. Android läuft beim Wechsel des Spiels weiter.</summary>
+    public void Show(string title, string? iconFile)
+    {
+        nint old = _icon;
+        _icon = iconFile is null ? 0 : EmulatorWindow.LoadIcon(iconFile);
+        _title = title;
+        EmulatorWindow.SetTitle(_window, title);
+        if (_icon != 0) EmulatorWindow.SetIcon(_window, _icon);
+        if (_icon != 0) EmulatorWindow.FreeIcon(old);
+        else if (old != 0) _icon = old; // bis zum nächsten Spiel behalten, das Fenster zeigt es noch an
+    }
 
     /// <summary>Regelmäßig aufrufen: Der Emulator setzt Titel, Icon und Leiste gelegentlich zurück.</summary>
     public void Update(IReadOnlyCollection<int> processIds)

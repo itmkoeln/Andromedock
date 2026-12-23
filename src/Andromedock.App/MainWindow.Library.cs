@@ -54,6 +54,7 @@ public partial class MainWindow
     {
         foreach (var other in new UIElement[] { StartView, LibraryView, AppView })
             other.Visibility = ReferenceEquals(other, view) ? Visibility.Visible : Visibility.Collapsed;
+        AndroidBar.Visibility = ReferenceEquals(view, AppView) ? Visibility.Collapsed : Visibility.Visible;
         OpenButton.Visibility = ReferenceEquals(view, StartView) ? Visibility.Collapsed : Visibility.Visible;
         HomeButton.Visibility = !ReferenceEquals(view, LibraryView) && _library.Load().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

@@ -24,13 +24,14 @@ public sealed class GameSession(AndroidSdk sdk)
     private string _graphics = "";
     private long _measuredFrom;
     private double? _cpuBefore;
-    private bool _fullSpeed;
+    private bool _fullSpeed, _pinned;
 
     /// <summary>Bildgröße, in der ein Spiel im Querformat gerendert würde.</summary>
     public static (int Width, int Height) PreviewSize(RenderSettings render, double hostRamGb)
         => render.Size(HardwarePlan.AutoLines(hostRamGb, Environment.ProcessorCount));
 
     public bool IsRunning => _adb is not null;
+    public string ProfileName => _profile?.Name ?? "";
     public TimeSpan? BootTime { get; private set; }
 
     /// <summary>Letzte Meldungen des Emulators für den Fehlerbericht.</summary>
@@ -118,6 +119,52 @@ public sealed class GameSession(AndroidSdk sdk)
         return true;
     }
 
+    /// <summary>Zeigt den Startbildschirm von Android, mit allen installierten Apps.</summary>
+    public async Task OpenDesktopAsync(AndroidProfile profile, double hostRamGb, IProgress<string> progress,
+        RenderSettings? render = null, CancellationToken cancel = default)
+    {
+        var adb = await EnsureAndroidAsync(null, profile, hostRamGb, progress, render, cancel);
+        await adb.PressAsync("KEYCODE_HOME", cancel);
+    }
+
+    /// <summary>Öffnet die Startseite des Play Store.</summary>
+    public async Task OpenStoreAsync(AndroidProfile profile, double hostRamGb, IProgress<string> progress,
+        RenderSettings? render = null, CancellationToken cancel = default)
+    {
+        var adb = await EnsureAndroidAsync(null, profile, hostRamGb, progress, render, cancel);
+        progress.Report("Play Store wird geöffnet…");
+        await RetryAsync("Play Store", "Der Play Store ließ sich nicht öffnen. Öffne ihn über das Symbol in Android.",
+            () => adb.TryLaunchAsync("com.android.vending", null, cancel), cancel);
+    }
+
+    /// <summary>Hält das Spiel im Vordergrund oder gibt Android wieder frei. Im Kiosk-Modus regelmäßig aufrufen.</summary>
+    public async Task KeepInGameAsync(bool kiosk, CancellationToken cancel = default)
+    {
+        if (_adb is not { } adb) return;
+        // Beim ersten Mal warten, bis das Spiel zu sehen ist: Vorher ist vielleicht noch der Play Store offen.
+        if (kiosk && _package is { } package) _pinned |= await adb.PinAsync(package, onlyVisible: !_pinned, cancel);
+        else if (_pinned) await UnpinAsync(adb, cancel);
+    }
+
+    public Task GoBackAsync(CancellationToken cancel = default) => _adb?.PressAsync("KEYCODE_BACK", cancel) ?? Task.CompletedTask;
+
+    public Task GoHomeAsync(CancellationToken cancel = default) => _adb?.PressAsync("KEYCODE_HOME", cancel) ?? Task.CompletedTask;
+
+    /// <summary>Beendet nur das Spiel. Android läuft weiter, der nächste Start dauert dann wenige Sekunden.</summary>
+    public async Task CloseGameAsync(CancellationToken cancel = default)
+    {
+        if (_adb is not { } adb || _package is not { } package) return;
+        _package = null;
+        await UnpinAsync(adb, cancel);
+        await adb.CloseAppAsync(package, letItSave: true, cancel);
+    }
+
+    private Task UnpinAsync(AdbClient adb, CancellationToken cancel)
+    {
+        _pinned = false;
+        return adb.UnpinAsync(cancel);
+    }
+
     /// <summary>Direkt nach dem Hochfahren nimmt Android manche Befehle noch nicht an.</summary>
     private async Task RetryAsync(string name, string failure, Func<Task<string?>> attempt, CancellationToken cancel)
     {
@@ -136,13 +183,15 @@ public sealed class GameSession(AndroidSdk sdk)
         _package = app.PackageName;
     }
 
-    private async Task<AdbClient> EnsureAndroidAsync(ApkInfo app, AndroidProfile profile, double hostRamGb, IProgress<string> progress,
+    private async Task<AdbClient> EnsureAndroidAsync(ApkInfo? app, AndroidProfile profile, double hostRamGb, IProgress<string> progress,
         RenderSettings? render, CancellationToken cancel, bool fresh = false)
     {
         sdk.EnsureReady(profile);
         _package = null;
 
-        var plan = HardwarePlan.For(profile.GuestRamMb, app.Orientation, hostRamGb, Environment.ProcessorCount, render);
+        var plan = HardwarePlan.For(profile.GuestRamMb, app?.Orientation ?? AppOrientation.Any, hostRamGb, Environment.ProcessorCount, render);
+        // Desktop und Play Store sind mit jeder Auflösung zufrieden, dafür lohnt kein Neustart.
+        if (app is null && IsRunning && _profile == profile) plan = _plan!;
         if (IsRunning && (_profile != profile || _plan != plan || _emulator is { HasExited: true })) await StopAsync();
         if (!IsRunning)
         {
@@ -159,6 +208,8 @@ public sealed class GameSession(AndroidSdk sdk)
             }
             catch { await StopAsync(); throw; }
         }
+        // Angeheftet ließe sich keine andere App öffnen. Auch ein gespeicherter Zustand kann noch angeheftet sein.
+        await UnpinAsync(_adb!, cancel);
         return _adb!;
     }
 
@@ -185,6 +236,7 @@ public sealed class GameSession(AndroidSdk sdk)
         (_adb, _emulator, _package) = (null, null, null);
         if (adb is not null && emulator is not { HasExited: true })
         {
+            if (_pinned) await UnpinAsync(adb, CancellationToken.None);
             if (package is not null) await adb.CloseAppAsync(package, letItSave: true, CancellationToken.None);
             await adb.RunAsync(["emu", "kill"], TimeSpan.FromSeconds(10), CancellationToken.None);
             if (emulator is not null)
