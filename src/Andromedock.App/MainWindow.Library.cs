@@ -11,10 +11,10 @@ using Andromedock.Core.Runtime;
 
 namespace Andromedock.App;
 
-public sealed record LibraryCard(LibraryEntry Entry, BitmapSource? Icon)
+public sealed record LibraryCard(LibraryEntry Entry, BitmapSource? Icon, string Played = "")
 {
     public string Title => Entry.App.Label;
-    public string Subtitle => Entry.Profile.Name;
+    public string Subtitle => Played.Length > 0 ? $"{Entry.Profile.Name}\n{Played}" : Entry.Profile.Name;
     public string Initial => Icon is null ? AppSummary.From(Entry.App, null).Initial : "";
 }
 
@@ -54,7 +54,7 @@ public partial class MainWindow
             _atHome = true;
             return;
         }
-        LibraryItems.ItemsSource = entries.Select(e => new LibraryCard(e, Decode(e.App.Icon))).ToList();
+        LibraryItems.ItemsSource = entries.Select(e => new LibraryCard(e, Decode(e.App.Icon), _games.Load(e.App.PackageName).Played)).ToList();
         ShowOnly(LibraryView);
         _atHome = true;
     }

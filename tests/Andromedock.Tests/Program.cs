@@ -544,6 +544,35 @@ Test("Sicherung vor einem Update: nur bei Änderungen, zählt extra", () =>
     Equal("6 BeforeUpdate, 5 Weekly, 3 Weekly, 1 Weekly", string.Join(", ", backups.List().Select(b => $"{b.Created.Day} {b.Kind}")));
 });
 
+Test("Einstellungen je Spiel und Spielzeit", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, path = Path.Combine(home, "settings.json");
+    var options = new PlayOptions { Resolution = RenderResolution.Uhd, Supersampling = Supersampling.X15, MatchRefreshRate = true, Sound = SoundOutput.WinAudio, Upscale = true, Kiosk = true, RamGb = 6, Cores = 4 };
+    Equal(options, new AppSettings().With(options).Options); // kein Wert geht zwischen beiden verloren
+    True(new AppSettings { Fullscreen = true }.With(options).TrySave(path));
+    True(AppSettings.Load(path) is { Fullscreen: true } loaded && loaded.Options == options);
+
+    var games = new GameStore(Path.Combine(home, "games"));
+    Equal(new GameData(), games.Load("a.b"));
+    True(!games.TryUpdate("../boese", g => g));
+    True(games.TryUpdate("a.b", g => g with { Options = options }) && games.TryUpdate("a.b", g => g with { PlayedSeconds = g.PlayedSeconds + 90 }));
+    Equal(new GameData(options, 90), games.Load("a.b"));
+    Equal(null, games.Load("a.c").Options);
+    string file = Path.Combine(home, "games", "a.b.json");
+    File.WriteAllText(file, """{ "Options": { "Sound": "Kino", "Resolution": "Qhd", "Neu": 1 }, "PlayedSeconds": 7300, "Mehr": 2 }""");
+    True(games.TryUpdate("a.b", g => g with { PlayedSeconds = 7320 }));
+    True(games.Load("a.b") is { Options: { Resolution: RenderResolution.Qhd, Sound: SoundOutput.Standard, Unknown.Count: 1 }, Unknown.Count: 1 });
+    Equal("2 Std. 2 Min.", games.Load("a.b").Played);
+    Equal("59 Min.", new GameData(null, 3599).Played);
+    Equal("", new GameData(null, 59).Played);
+    Equal("", new GameData(null, double.NaN).Played);
+
+    (int, int) Plan(int ram, int cores, double host, int logical) => HardwarePlan.For(2048, AppOrientation.Any, host, logical, RenderSettings.Default with { RamMb = ram, Cores = cores }) is var p ? (p.RamMb, p.Cores) : default;
+    Equal((6144, 8), Plan(6144, 8, 191.7, 24));
+    Equal((4096, 4), Plan(8192, 8, 7.8, 4)); // nie mehr als die Hälfte des PCs
+    Equal((8192, 6), Plan(0, 0, 191.7, 24));
+});
+
 Test("Dateiformate: Dateien aller veröffentlichten Versionen lesen und zurückspielen", () =>
 {
     string[] versions = [.. Directory.GetDirectories(Path.Combine(AppContext.BaseDirectory, "Formate")).Order()];

@@ -14,6 +14,8 @@
 - Hochskalieren mit FSR 1 auf jeder Grafikkarte
 - Bedienleiste im Spiel, Vollbild, Kiosk-Modus
 - Tasten je Spiel belegen, Steuerung mit Xbox- und PlayStation-Gamepad
+- Einstellungen je Spiel, dazu Arbeitsspeicher und Prozessorkerne wählbar
+- Spielzeit in der Bibliothek
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
 - Sicherungen mit allen Spielständen, von selbst vor jedem Update, auch auf ein anderes Laufwerk
 - Updates auf Knopfdruck, wahlweise stabil oder als Vorschau
@@ -46,6 +48,8 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Upscaling with FSR 1 on any graphics card
 - Game bar, full screen, kiosk mode
 - Key mapping per game, Xbox and PlayStation gamepad support
+- Settings per game, plus a choice of memory and processor cores
+- Play time in the library
 - Play Store and Android desktop, installed games appear in the library automatically
 - Backups including all saved progress, automatic before every update, also to another drive
 - One-click updates, stable or preview

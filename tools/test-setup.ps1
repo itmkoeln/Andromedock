@@ -40,6 +40,10 @@ function Assert-English($where) {
     $german = $names | Where-Object { $_ -ne 'Beispiel' -and $_ -cmatch '[äöüßÄÖÜ„]|\b(ist|nicht|wird|und|oder|der|die|das|kein|mit|von|noch|auf|Spiel|Abbrechen|beenden|starten|Aus|An|Fertig)\b' }
     if ($german) { throw "Deutsche Reste auf $where`: $($german -join ' | ')" }
 }
+function Get-Choice($id) {
+    (Wait-Element $id).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+}
+function Select-Choice($id) { (Get-Choice $id).Select() }
 function Push-Button($id) {
     (Wait-Element $id).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
@@ -109,6 +113,27 @@ foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.F
     if ($window.FindFirst('Descendants', $status)) { throw 'Das Zahnrad hat das Spiel gestartet.' }
 }
 Save-Screen bibliothek
+
+# Einstellungen nur für dieses Spiel dürfen die gemeinsamen nicht ändern und müssen einen Neustart überstehen.
+Select-Choice 'KioskOff'
+Select-Choice 'ScopeOwn'
+Select-Choice 'KioskOn'
+Start-Sleep 1
+$game = Get-Item "$data\games\*.json"
+if (-not (Get-Content $game -Raw | ConvertFrom-Json).Options.Kiosk) { throw 'Kiosk wurde nicht für das Spiel gespeichert.' }
+if ((Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).Kiosk) { throw 'Kiosk gilt fälschlich für alle Spiele.' }
+$process | Stop-Process -Force
+$process.WaitForExit()
+$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+Push-Button 'SettingsButton'
+Start-Sleep 2
+foreach ($id in 'ScopeOwn', 'KioskOn') { if (-not (Get-Choice $id).Current.IsSelected) { throw "$id ist nach dem Neustart nicht gewählt." } }
+Select-Choice 'ScopeAll'
+Start-Sleep 1
+if (-not (Get-Choice 'KioskOff').Current.IsSelected) { throw 'Die gemeinsamen Einstellungen gelten nicht wieder.' }
+$text = (Wait-Element 'RenderSizeText').Current.Name
+if ($text -notmatch 'GB') { throw "Arbeitsspeicher fehlt: $text" }
+"Einstellungen je Spiel in Ordnung. $text"
 $process | Stop-Process -Force
 $process.WaitForExit()
 

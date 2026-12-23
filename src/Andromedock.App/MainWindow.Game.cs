@@ -14,15 +14,14 @@ public partial class MainWindow
     private GameWindow? _game;
     private GameBar? _bar;
     private string _windowInfo = "";
-    private bool _ownWindow, _fullscreen, _upscale;
+    private bool _ownWindow, _fullscreen;
 
     /// <summary>Über eine Verknüpfung gestartet: Mit dem Spiel endet dann auch Andromedock.</summary>
     public bool CloseAfterGame { get; set; }
 
     private void InitializeGame(AppSettings settings)
     {
-        (_ownWindow, _fullscreen, _upscale) = (settings.OwnWindow, settings.Fullscreen, settings.Upscale);
-        (_upscale ? UpscaleOn : UpscaleOff).IsChecked = true;
+        (_ownWindow, _fullscreen) = (settings.OwnWindow, settings.Fullscreen);
         (_ownWindow ? WindowOwn : WindowEmulator).IsChecked = true;
         _windowTimer.Tick += OnWindowTick;
     }
@@ -34,20 +33,6 @@ public partial class MainWindow
         _ownWindow = own;
         AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { OwnWindow = own });
         ShowRenderSize();
-    }
-
-    private void OnUpscaleChecked(object sender, RoutedEventArgs e)
-    {
-        bool upscale = ReferenceEquals(sender, UpscaleOn);
-        if (upscale == _upscale) return;
-        _upscale = upscale;
-        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Upscale = upscale });
-        ShowRenderSize();
-        if (_game is not { } game) return;
-        game.Upscale = upscale;
-        if (!game.IsFullscreen) return;
-        game.SetFullscreen(false); // gleich in der neuen Fassung wieder öffnen
-        game.SetFullscreen(true);
     }
 
     private void WatchForEmulatorWindow()
@@ -77,7 +62,7 @@ public partial class MainWindow
         nint emulator = EmulatorWindow.Find(_emulatorIds);
         if (emulator == 0) return;
         var (width, height) = _session.ScreenSize;
-        _game = new GameWindow(emulator, width, height, new WindowInteropHelper(this).Handle, SendTouchesAsync) { Upscale = _upscale };
+        _game = new GameWindow(emulator, width, height, new WindowInteropHelper(this).Handle, SendTouchesAsync) { Upscale = _active.Upscale };
         _game.Show(_playing, GameIcon());
         _game.Update(_emulatorIds);
         _bar = CreateBar(emulator);

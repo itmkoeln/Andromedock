@@ -12,6 +12,8 @@ internal sealed record HardwarePlan(int RamMb, int Cores, int Width, int Height,
         bool strong = IsStrong(hostRamGb, logicalCores);
         int ram = strong ? 8192 : hostRamGb >= 11 ? 4096 : hostRamGb >= 7 ? 3072 : 2048;
         int cores = strong && logicalCores >= 20 ? 6 : Math.Clamp(logicalCores / 2, 2, 4);
+        if (render is { RamMb: > 0 }) ram = Math.Min(render.RamMb, (int)Math.Round(hostRamGb) * 1024 / 2); // die Hälfte bleibt Windows
+        if (render is { Cores: > 0 }) cores = Math.Clamp(render.Cores, 1, Math.Max(1, logicalCores));
         var (length, lines) = (render ?? RenderSettings.Default).Size(AutoLines(hostRamGb, logicalCores));
         bool portrait = orientation == AppOrientation.Portrait;
         // Die Dichte wächst mit, damit Schrift und Schaltflächen gleich groß bleiben und nur schärfer werden.

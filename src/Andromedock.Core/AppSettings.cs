@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Andromedock.Core;
@@ -23,8 +22,10 @@ public enum Supersampling { Off, X15, X2 }
 
 /// <param name="DisplayLines">Kurze Seite des Monitors in echten Pixeln.</param>
 /// <param name="RefreshRate">Bilder pro Sekunde, die Android höchstens anzeigt.</param>
+/// <param name="RamMb">0 = passend zum PC.</param>
+/// <param name="Cores">0 = passend zum PC.</param>
 public sealed record RenderSettings(RenderResolution Resolution, Supersampling Supersampling, int DisplayLines, int RefreshRate = 60,
-    SoundOutput Sound = SoundOutput.Standard)
+    SoundOutput Sound = SoundOutput.Standard, int RamMb = 0, int Cores = 0)
 {
     private const int MaxLines = 4320; // 8K, darüber stoßen viele Grafiktreiber an Grenzen
 
@@ -49,12 +50,6 @@ public sealed record RenderSettings(RenderResolution Resolution, Supersampling S
 
 public sealed record AppSettings
 {
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
-    };
-
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Andromedock", "settings.json");
 
@@ -87,54 +82,32 @@ public sealed record AppSettings
     /// <summary>Android mit der Bildwiederholrate des Monitors betreiben statt mit 60 Hz.</summary>
     public bool MatchRefreshRate { get; init; }
 
+    /// <summary>Arbeitsspeicher für Android. 0 = passend zum PC.</summary>
+    public int RamGb { get; init; }
+    /// <summary>Prozessorkerne für Android. 0 = passend zum PC.</summary>
+    public int Cores { get; init; }
+
     /// <summary>Angaben einer neueren Version. Sie bleiben erhalten, wenn man vorübergehend zu dieser zurückgeht.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; init; }
 
-    /// <summary>Ändert einzelne Werte, ohne die übrigen zu verlieren.</summary>
-    public static bool TryUpdate(string path, Func<AppSettings, AppSettings> change)
+    /// <summary>Gilt für alle Spiele ohne eigene Einstellungen.</summary>
+    [JsonIgnore]
+    public PlayOptions Options => new()
     {
-        // Ist die Datei nur gerade gesperrt, würden sonst Vorgaben alles Eingestellte überschreiben.
-        try { return change(Parse(File.ReadAllText(path))).TrySave(path); }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return change(new()).TrySave(path); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
-    }
+        Resolution = Resolution, Supersampling = Supersampling, MatchRefreshRate = MatchRefreshRate, Sound = Sound,
+        Upscale = Upscale, Kiosk = Kiosk, RamGb = RamGb, Cores = Cores,
+    };
 
-    /// <summary>Fehlende oder beschädigte Einstellungen dürfen den Start nicht verhindern.</summary>
-    public static AppSettings Load(string path)
+    public AppSettings With(PlayOptions options) => this with
     {
-        try { return Parse(File.ReadAllText(path)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(); }
-    }
+        Resolution = options.Resolution, Supersampling = options.Supersampling, MatchRefreshRate = options.MatchRefreshRate, Sound = options.Sound,
+        Upscale = options.Upscale, Kiosk = options.Kiosk, RamGb = options.RamGb, Cores = options.Cores,
+    };
 
-    /// <summary>Ein einzelner unlesbarer Wert, etwa aus einer neueren Version, kostet nur diesen Wert und nicht alle.</summary>
-    private static AppSettings Parse(string text)
-    {
-        try { return JsonSerializer.Deserialize<AppSettings>(text, Json) ?? new(); }
-        catch (JsonException) { }
-        try
-        {
-            if (JsonNode.Parse(text) is not JsonObject values) return new();
-            foreach (var (name, value) in values.ToList())
-            {
-                try { new JsonObject { [name] = value?.DeepClone() }.Deserialize<AppSettings>(Json); }
-                catch (JsonException) { values.Remove(name); }
-            }
-            return values.Deserialize<AppSettings>(Json) ?? new();
-        }
-        catch (Exception e) when (e is JsonException or ArgumentException) { return new(); } // ArgumentException: doppelte Namen
-    }
+    public static AppSettings Load(string path) => SettingsFile.Load<AppSettings>(path);
 
-    public bool TrySave(string path)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            string temp = path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
-            File.Move(temp, path, overwrite: true);
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
-    }
+    public static bool TryUpdate(string path, Func<AppSettings, AppSettings> change) => SettingsFile.TryUpdate(path, change);
+
+    public bool TrySave(string path) => SettingsFile.TrySave(path, this);
 }
