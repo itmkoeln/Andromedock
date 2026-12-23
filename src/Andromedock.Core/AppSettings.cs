@@ -59,6 +59,8 @@ public sealed record AppSettings
     /// <summary>Spiel im Fenster von Andromedock zeigen statt in dem des Emulators.</summary>
     public bool OwnWindow { get; init; } = true;
     public bool Fullscreen { get; init; }
+    /// <summary>Spiele in Android anheften, damit Home, Zurück und Wischgesten nicht herausführen.</summary>
+    public bool Kiosk { get; init; }
     public SoundOutput Sound { get; init; } = SoundOutput.Standard;
 
     /// <summary>Android mit der Bildwiederholrate des Monitors betreiben statt mit 60 Hz.</summary>

@@ -46,6 +46,8 @@ internal static class EmulatorWindow
         SetForegroundWindow(window);
     }
 
+    public static void Minimize(nint window) => ShowWindow(window, 6);
+
     public static PixelRect BoundsOf(nint window) => GetWindowRect(window, out var r) ? r : default;
 
     /// <summary>Lage des eigentlichen Android-Bilds. Der Emulator zeichnet es in ein Unterfenster.</summary>

@@ -12,6 +12,7 @@ public partial class MainWindow
     private readonly DispatcherTimer _windowTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private IReadOnlyCollection<int> _emulatorIds = [];
     private GameWindow? _game;
+    private GameBar? _bar;
     private string _windowInfo = "";
     private bool _ownWindow, _fullscreen;
 
@@ -36,7 +37,13 @@ public partial class MainWindow
 
     private void WatchForEmulatorWindow()
     {
-        if (_ownWindow) _windowTimer.Start();
+        if (!_ownWindow) return;
+        if (_game is { IsAlive: true })
+        {
+            _game.Show(_playing, GameIcon());
+            UpdateBar();
+        }
+        _windowTimer.Start();
     }
 
     private void OnWindowTick(object? sender, EventArgs e)
@@ -45,7 +52,7 @@ public partial class MainWindow
         {
             _game.Update(_emulatorIds);
             // Erst wenn das Spiel offen ist, während des Hochfahrens richtet der Emulator sein Fenster noch selbst ein.
-            if (_starting is null) _game.SetFullscreen(_fullscreen);
+            if (_starting is null && _run is not null) _game.SetFullscreen(_fullscreen);
             return;
         }
 
@@ -54,14 +61,17 @@ public partial class MainWindow
         nint emulator = EmulatorWindow.Find(_emulatorIds);
         if (emulator == 0) return;
         var (width, height) = _session.ScreenSize;
-        _game = new GameWindow(emulator, _playing, GameIcon(), width, height, new WindowInteropHelper(this).Handle);
+        _game = new GameWindow(emulator, width, height, new WindowInteropHelper(this).Handle);
+        _game.Show(_playing, GameIcon());
         _game.Update(_emulatorIds);
+        _bar = CreateBar(emulator);
+        UpdateBar();
         WindowState = WindowState.Minimized;
     }
 
     private string? GameIcon()
     {
-        if (_app is not { } app || Decode(app.Icon) is not { } icon) return null;
+        if (_current is not { } app || Decode(app.Icon) is not { } icon) return null;
         string path = _library.IconPath(app.PackageName);
         try
         {
@@ -75,17 +85,29 @@ public partial class MainWindow
     private nint OnWindowMessage(nint window, int message, nint wParam, nint lParam, ref bool handled)
     {
         if (message != GameWindow.HotkeyMessage || wParam != GameWindow.HotkeyId || _starting is not null) return 0;
-        _fullscreen = !_fullscreen;
-        _game?.SetFullscreen(_fullscreen);
-        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Fullscreen = _fullscreen });
+        ToggleFullscreen();
         handled = true;
         return 0;
     }
 
+    private void ToggleFullscreen()
+    {
+        if (_game is null || _starting is not null) return;
+        bool fullscreen = !_game.IsFullscreen;
+        _game.SetFullscreen(fullscreen);
+        if (_current is not null)
+        {
+            _fullscreen = fullscreen; // für den Desktop gilt die Wahl nur dieses eine Mal
+            AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Fullscreen = fullscreen });
+        }
+        UpdateBar();
+    }
+
     private void ReleaseGameWindow()
     {
+        _bar?.Close();
         _game?.Dispose();
-        _game = null;
+        (_bar, _game) = (null, null);
     }
 
     private void StopWatchingWindow()

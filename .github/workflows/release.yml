@@ -24,6 +24,7 @@ jobs:
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Markierung $env:GITHUB_REF_NAME passt nicht zu Version $version." }
       - run: dotnet build Andromedock.slnx -c Release
       - run: dotnet run --project tests/Andromedock.Tests -c Release --no-build
+      - run: dotnet run --project tests/Andromedock.UiTests -c Release --no-build
       - run: ./tools/pack.ps1 -Previous $env:RELEASES
         shell: pwsh
       - name: Veröffentlichen
