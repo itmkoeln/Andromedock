@@ -444,6 +444,56 @@ Test("Englisch: jeder Text ist 체bersetzt, die Platzhalter stimmen, nichts ist �
             if (Andromedock.Tests.SourceTexts.LooksGerman(m.Groups[1].Value)) throw new Exception($"{Path.GetFileName(file)}: {m.Groups[1].Value}");
 });
 
+Test("PlayStation-Gamepads: USB und Bluetooth, Sticks, Steuerkreuz, Schultertasten", () =>
+{
+    const int ds4 = 0x09CC, ds5 = 0x0CE6;
+    True(PlayStationPad.IsSupported(0x054C, ds4) && PlayStationPad.IsSupported(0x054C, ds5) && !PlayStationPad.IsSupported(0x045E, ds4) && !PlayStationPad.IsSupported(0x054C, 1));
+    static byte[] Report(int length, params (int At, byte Value)[] values) { var r = new byte[length]; foreach (var (at, value) in values) r[at] = value; return r; }
+
+    // DualShock 4 per USB: Kreuz, Steuerkreuz rechts oben, L1, Options, R2 halb, Stick ganz rechts.
+    var state = PlayStationPad.Parse(Report(64, (0, 1), (1, 255), (2, 128), (5, 0x21), (6, 0x21), (9, 128)), ds4, 64)!.Value;
+    Equal(PadButton.A | PadButton.Up | PadButton.Right | PadButton.LB | PadButton.Menu | PadButton.RT, state.Buttons);
+    True(state.X == 1 && state.Y == 0);
+    // Dieselbe Eingabe in den 체brigen Fassungen.
+    foreach (var (report, product, length) in new[]
+    {
+        (Report(78, (0, 0x11), (3, 255), (4, 128), (7, 0x21), (8, 0x21), (11, 128)), ds4, 547), // DualShock 4, Bluetooth lang
+        (Report(10, (0, 1), (1, 255), (2, 128), (5, 0x21), (6, 0x21), (9, 128)), ds5, 78),      // DualSense, Bluetooth kurz
+        (Report(64, (0, 1), (1, 255), (2, 128), (6, 128), (8, 0x21), (9, 0x21)), ds5, 64),      // DualSense, USB
+        (Report(78, (0, 0x31), (2, 255), (3, 128), (7, 128), (9, 0x21), (10, 0x21)), ds5, 78),  // DualSense, Bluetooth lang
+    }) Equal(state, PlayStationPad.Parse(report, product, length)!.Value);
+
+    Equal(PadButton.None, PlayStationPad.Parse(Report(64, (0, 1), (1, 128), (2, 0), (5, 8)), ds4, 64)!.Value.Buttons);
+    Equal(1.0, PlayStationPad.Parse(Report(64, (0, 1), (1, 128), (2, 0), (5, 8)), ds4, 64)!.Value.Y); // oben ist positiv
+    True(PlayStationPad.Parse(Report(64, (0, 2)), ds4, 64) is null && PlayStationPad.Parse(Report(5, (0, 1)), ds4, 64) is null && PlayStationPad.Parse([], ds5, 64) is null);
+});
+
+Test("Sicherung auf ein anderes Laufwerk", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, other = Path.Combine(home, "usb");
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+    string data = Path.Combine(Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!, "userdata-qemu.img.qcow2");
+    Directory.CreateDirectory(Path.GetDirectoryName(data)!);
+    File.WriteAllText(data, "Level 1");
+    var now = new DateTime(2026, 12, 23, 14, 30, 0);
+    var local = new DeviceBackup(sdk, AndroidProfile.Android14);
+    var away = new DeviceBackup(sdk, AndroidProfile.Android14, other);
+    local.CreateAsync(BackupKind.Manual, now).Wait();
+    try { away.CreateAsync(BackupKind.Manual, now).Wait(); throw new Exception("Fehler erwartet"); }
+    catch (AggregateException e) when (e.InnerException is PlayException p && p.Message.Contains("nicht da")) { }
+
+    Directory.CreateDirectory(other);
+    for (int day = 1; day <= 4; day++) away.CreateAsync(BackupKind.Manual, now.AddDays(day)).Wait();
+    Equal("27, 26, 25, 23", string.Join(", ", away.List().Select(b => b.Created.Day))); // drei auf dem anderen Laufwerk, die alte bleibt
+    True(away.List()[0].Folder.StartsWith(other) && !away.IsWeeklyDue(now.AddDays(5)));
+    File.WriteAllText(data, "Level 9");
+    away.RestoreAsync(away.List()[0], now.AddDays(5)).Wait();
+    Equal("Level 1", File.ReadAllText(data));
+    True(away.List()[0] is { Kind: BackupKind.BeforeRestore } before && before.Folder.StartsWith(local.Home));
+    Directory.Delete(other, true);
+    Equal(2, away.List().Count); // Laufwerk abgezogen: Die 체brigen sind noch da
+});
+
 Test("Sicherung: anlegen, zur체ckspielen, aufr채umen, unterbrochenen Tausch beenden", () =>
 {
     string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;

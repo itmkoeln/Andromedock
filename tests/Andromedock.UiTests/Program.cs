@@ -157,7 +157,7 @@ internal static class Program
         File.WriteAllText(Path.Combine(device, "userdata-qemu.img.qcow2"), "Level 1");
         var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
         bool running = false;
-        var window = new BackupWindow(backups, AndroidProfile.Android14, () => running, () => Task.CompletedTask);
+        var window = new BackupWindow(() => backups, AndroidProfile.Android14, () => running, () => Task.CompletedTask);
         window.Show();
         Click((ButtonBase)window.FindName("CreateButton"));
         Wait(1500);

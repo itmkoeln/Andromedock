@@ -12,9 +12,9 @@
 
 - Android 14, 16 und 17, dazu Android 11 für alte 32-Bit-Spiele, bis 4K und mit der Bildwiederholrate des Monitors
 - Bedienleiste im Spiel, Vollbild, Kiosk-Modus
-- Tasten je Spiel belegen, Steuerung mit Xbox-Gamepad
+- Tasten je Spiel belegen, Steuerung mit Xbox- und PlayStation-Gamepad
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
-- Sicherungen mit allen Spielständen
+- Sicherungen mit allen Spielständen, auch auf ein anderes Laufwerk
 - Updates auf Knopfdruck
 - Oberfläche auf Deutsch und Englisch
 
@@ -43,9 +43,9 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 
 - Android 14, 16 and 17, plus Android 11 for old 32-bit games, up to 4K and at your monitor’s refresh rate
 - Game bar, full screen, kiosk mode
-- Key mapping per game, Xbox gamepad support
+- Key mapping per game, Xbox and PlayStation gamepad support
 - Play Store and Android desktop, installed games appear in the library automatically
-- Backups including all saved progress
+- Backups including all saved progress, also to another drive
 - One-click updates
 - German and English interface
 

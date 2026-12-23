@@ -64,6 +64,8 @@ public sealed record AppSettings
     public bool Kiosk { get; init; }
     /// <summary>API-Stufe des Androids, das zuletzt lief. 0 = noch keins.</summary>
     public int LastAndroid { get; init; }
+    /// <summary>Eigener Ordner für Sicherungen, etwa auf einem anderen Laufwerk. null = neben Android.</summary>
+    public string? BackupFolder { get; init; }
     /// <summary>Android einmal pro Woche nach dem Beenden sichern.</summary>
     public bool WeeklyBackup { get; init; } = true;
     public SoundOutput Sound { get; init; } = SoundOutput.Standard;

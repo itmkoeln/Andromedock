@@ -11,14 +11,17 @@ public partial class MainWindow
 {
     private void RepairDevices()
     {
-        foreach (var profile in AndroidProfile.All) new DeviceBackup(AndroidSdk.Default, profile).Repair();
+        foreach (var profile in AndroidProfile.All) BackupsOf(profile).Repair();
     }
+
+    private static DeviceBackup BackupsOf(AndroidProfile profile)
+        => new(AndroidSdk.Default, profile, AppSettings.Load(AppSettings.DefaultPath).BackupFolder);
 
     private void OnBackupsClick(object sender, RoutedEventArgs e)
     {
         if (_starting is not null) return;
         CloseAfterGame = false; // sonst schlösse sich die App, wenn Android für die Sicherung endet
-        new BackupWindow(new DeviceBackup(AndroidSdk.Default, _desktop), _desktop, () => _session.IsRunning,
+        new BackupWindow(() => BackupsOf(_desktop), _desktop, () => _session.IsRunning,
             () => EndAsync(T("Android ist beendet."), mayBackup: false)) { Owner = this }.ShowDialog();
     }
 
@@ -26,7 +29,7 @@ public partial class MainWindow
     /// <returns>Meldung für die Statuszeile oder null, wenn nichts zu tun war.</returns>
     private async Task<string?> BackUpWeeklyAsync(AndroidProfile profile)
     {
-        var backups = new DeviceBackup(AndroidSdk.Default, profile);
+        var backups = BackupsOf(profile);
         if (!AppSettings.Load(AppSettings.DefaultPath).WeeklyBackup || !backups.IsWeeklyDue(DateTime.Now)) return null;
 
         _starting = new CancellationTokenSource();
