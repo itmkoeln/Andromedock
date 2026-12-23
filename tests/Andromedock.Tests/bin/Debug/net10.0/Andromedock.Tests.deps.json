@@ -1,0 +1,39 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "Andromedock.Tests/0.19.0": {
+        "dependencies": {
+          "Andromedock.Core": "0.19.0"
+        },
+        "runtime": {
+          "Andromedock.Tests.dll": {}
+        }
+      },
+      "Andromedock.Core/0.19.0": {
+        "runtime": {
+          "Andromedock.Core.dll": {
+            "assemblyVersion": "0.19.0.0",
+            "fileVersion": "0.19.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Andromedock.Tests/0.19.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Andromedock.Core/0.19.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}
