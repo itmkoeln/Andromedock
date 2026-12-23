@@ -46,13 +46,13 @@ internal static class AxmlDocument
         try { return ParseCore(data); }
         catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException or OverflowException)
         {
-            throw new ApkFormatException("Beschädigtes Android-XML.", e);
+            throw new ApkFormatException(T("Beschädigtes Android-XML."), e);
         }
     }
 
     private static AxmlElement ParseCore(byte[] data)
     {
-        if (U16(0) != XmlType) throw new ApkFormatException("Kein binäres Android-XML.");
+        if (U16(0) != XmlType) throw new ApkFormatException(T("Kein binäres Android-XML."));
 
         var strings = StringPool.Empty;
         int mapStart = 0, mapCount = 0;
@@ -74,7 +74,7 @@ internal static class AxmlDocument
                     (mapStart, mapCount) = (pos + U16(pos + 2), (int)((size - U16(pos + 2)) / 4));
                     break;
                 case StartElement:
-                    if (stack.Count > MaxDepth) throw new ApkFormatException("Android-XML ist zu tief verschachtelt.");
+                    if (stack.Count > MaxDepth) throw new ApkFormatException(T("Android-XML ist zu tief verschachtelt."));
                     var element = ReadElement(pos);
                     stack.Peek().Children.Add(element);
                     stack.Push(element);
@@ -86,7 +86,7 @@ internal static class AxmlDocument
             next += size;
         }
 
-        return document.Children.FirstOrDefault() ?? throw new ApkFormatException("Leeres Android-XML.");
+        return document.Children.FirstOrDefault() ?? throw new ApkFormatException(T("Leeres Android-XML."));
 
         AxmlElement ReadElement(int pos)
         {

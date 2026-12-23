@@ -408,6 +408,36 @@ Test("Steuerung: Belegung speichern, Finger verteilen, Zeiger bewegen, Nachricht
     Equal(@"C:\Users\A B\AppData\Local\Temp\avd\running\pid_12.ini", emulatorLog.ControlFile);
 });
 
+Test("Englisch: jeder Text ist übersetzt, die Platzhalter stimmen, nichts ist überflüssig", () =>
+{
+    Texts.Use(LanguageChoice.English);
+    try
+    {
+        Equal("Android is closed.", Texts.T("Android ist beendet."));
+        Equal("Downloading Android 14… 1.5 of 2 MB", Texts.F($"{"Android 14"} wird geladen… {1.5} von {2} MB"));
+        Equal("Recommended: Android 16", AppSummary.From(App(), 32).Verdict);
+        Equal("Standard", AppSummary.From(App(), 32).Profiles[0].Role);
+    }
+    finally { Texts.Use(LanguageChoice.German); }
+    Equal("Android 14 wird geladen… 1,5 von 2 MB", Texts.F($"{"Android 14"} wird geladen… {1.5} von {2} MB"));
+
+    static string Holes(string text) => string.Join(' ', System.Text.RegularExpressions.Regex.Matches(text, @"\{\d[^}]*\}").Select(m => m.Value).Order());
+    foreach (var (german, english) in English.Texts) Equal($"{german}: {Holes(german)}", $"{german}: {Holes(english)}");
+
+    if (Andromedock.Tests.SourceTexts.Root is not { } root) return;
+    var literals = Andromedock.Tests.SourceTexts.Files(root, "*.cs").Where(f => Path.GetFileName(f) != "English.cs").SelectMany(Andromedock.Tests.SourceTexts.Read).ToList();
+    var xaml = Andromedock.Tests.SourceTexts.Files(root, "*.xaml").SelectMany(Andromedock.Tests.SourceTexts.ReadXaml).ToList();
+    var roles = AndroidProfile.All.Select(p => p.Role).ToList();
+    var used = literals.Where(l => l.Wrapped).Select(l => l.Text).Concat(xaml).Concat(roles).ToHashSet();
+    True(used.Count > 250);
+    Equal("", string.Join(" | ", used.Where(t => !English.Texts.ContainsKey(t))));
+    Equal("", string.Join(" | ", English.Texts.Keys.Where(t => !used.Contains(t))));
+    Equal("", string.Join(" | ", literals.Where(l => !l.Wrapped && !l.Raw && Andromedock.Tests.SourceTexts.LooksGerman(l.Text) && !roles.Contains(l.Text)).Select(l => $"{l.File}: {l.Text}")));
+    foreach (string file in Andromedock.Tests.SourceTexts.Files(root, "*.xaml"))
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(file), @"\b(?:Text|Content|ToolTip|Title|Name)=""([^""{]+)"""))
+            if (Andromedock.Tests.SourceTexts.LooksGerman(m.Groups[1].Value)) throw new Exception($"{Path.GetFileName(file)}: {m.Groups[1].Value}");
+});
+
 Test("Sicherung: anlegen, zurückspielen, aufräumen, unterbrochenen Tausch beenden", () =>
 {
     string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;

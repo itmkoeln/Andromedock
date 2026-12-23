@@ -59,5 +59,5 @@ public sealed class AndroidRepository(HttpClient http, Uri? root = null)
     private static XElement? Child(XElement element, string name) => element.Elements().FirstOrDefault(e => e.Name.LocalName == name);
 
     private static PlayException Changed(string what)
-        => new($"„{what}“ steht nicht wie erwartet in Googles Paketliste. Vermutlich braucht Andromedock ein Update.");
+        => new(F($"„{what}“ steht nicht wie erwartet in Googles Paketliste. Vermutlich braucht Andromedock ein Update."));
 }

@@ -46,7 +46,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
     /// <summary>Behält danach nur die neuesten Sicherungen. Android muss beendet sein.</summary>
     public async Task<Backup> CreateAsync(BackupKind kind, DateTime now, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
-        if (!HasData) throw new PlayException($"{profile.Name} wurde noch nie gestartet, es gibt nichts zu sichern.");
+        if (!HasData) throw new PlayException(F($"{profile.Name} wurde noch nie gestartet, es gibt nichts zu sichern."));
         await WaitUntilStoppedAsync(cancel);
         string folder = NewFolder(now), temp = folder + Unfinished;
         try
@@ -113,7 +113,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
             bool running = false;
             EmulatorProcesses.ForEach(sdk.Root, _ => running = true);
             if (!running) return;
-            if (i == 20) throw new PlayException("Android läuft noch. Beende es zuerst.");
+            if (i == 20) throw new PlayException(T("Android läuft noch. Beende es zuerst."));
             await Task.Delay(500, cancel);
         }
     }
@@ -124,7 +124,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
         long total = files.Sum(f => f.Length), done = 0;
         Directory.CreateDirectory(to);
         if (new DriveInfo(Path.GetFullPath(to)).AvailableFreeSpace < total + Reserve)
-            throw new PlayException($"Auf dem Laufwerk ist zu wenig Platz. Die Kopie braucht {total / 1e9:0.0} GB.");
+            throw new PlayException(F($"Auf dem Laufwerk ist zu wenig Platz. Die Kopie braucht {total / 1e9:0.0} GB."));
 
         byte[] buffer = new byte[4 << 20];
         foreach (var file in files)
@@ -143,7 +143,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
             }
             copy.Flush(flushToDisk: true);
         }
-        if (done != total) throw new IOException("Die Dateien haben sich während des Kopierens geändert. Versuche es noch einmal.");
+        if (done != total) throw new IOException(T("Die Dateien haben sich während des Kopierens geändert. Versuche es noch einmal."));
         return total;
     }
 

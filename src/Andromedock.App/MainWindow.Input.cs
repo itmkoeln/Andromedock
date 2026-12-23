@@ -25,8 +25,8 @@ public partial class MainWindow
         if (await _session.TouchAsync(touches) is not { } error) return;
         _ = Dispatcher.InvokeAsync(() =>
         {
-            _lastError = $"Berührung nicht angekommen: {error}"; // steht dann im Bericht
-            SetStatus("Die Tastenbelegung erreicht Android gerade nicht.");
+            _lastError = F($"Berührung nicht angekommen: {error}"); // steht dann im Bericht
+            SetStatus(T("Die Tastenbelegung erreicht Android gerade nicht."));
         });
     }
 
@@ -40,7 +40,7 @@ public partial class MainWindow
         editor.Closed += (_, _) =>
         {
             _editor = null;
-            if (!_controls.TrySave(app.PackageName, editor.Bindings)) SetStatus("Die Tastenbelegung ließ sich nicht speichern.");
+            if (!_controls.TrySave(app.PackageName, editor.Bindings)) SetStatus(T("Die Tastenbelegung ließ sich nicht speichern."));
             if (_input is not { } input) return; // das Spiel ist inzwischen beendet
             UseControls();
             input.Paused = false;

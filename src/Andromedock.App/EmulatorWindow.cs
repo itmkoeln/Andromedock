@@ -112,7 +112,7 @@ internal static class EmulatorWindow
         void Line(nint window, string className, string indent)
         {
             var r = BoundsOf(window);
-            text.AppendLine($"{indent}{className} {r.Width}×{r.Height} bei {r.Left},{r.Top}{(IsWindowVisible(window) ? "" : " unsichtbar")}");
+            text.AppendLine(F($"{indent}{className} {r.Width}×{r.Height} bei {r.Left},{r.Top}{(IsWindowVisible(window) ? "" : T(" unsichtbar"))}"));
         }
     }
 

@@ -41,8 +41,8 @@ public sealed class TestRun(string package, string android, string render)
     }
 
     public string Describe() => IsComplete
-        ? $"{Android}: {Fps:0} Bilder/s (Spitze {PeakFps:0}), " + (CpuMsPerFrame is { } ms ? ms.ToString("0.0", CultureInfo.GetCultureInfo("de-DE")) + " ms Rechenzeit pro Bild" + (HasCpuReserve ? ", Prozessor hat Reserven" : "") : "Rechenzeit unbekannt")
-        : $"{Android}: noch zu kurz gemessen";
+        ? F($"{Android}: {Fps:0} Bilder/s (Spitze {PeakFps:0}), ") + (CpuMsPerFrame is { } ms ? ms.ToString("0.0", Culture) + T(" ms Rechenzeit pro Bild") + (HasCpuReserve ? T(", Prozessor hat Reserven") : "") : T("Rechenzeit unbekannt"))
+        : F($"{Android}: noch zu kurz gemessen");
 }
 
 public static class Comparison
@@ -64,13 +64,13 @@ public static class Comparison
     {
         var byFps = runs.OrderByDescending(r => r.Fps).ToList();
         if (byFps[0].Fps > byFps[1].Fps * 1.05)
-            return $"{byFps[0].Android} liefert {byFps[0].Fps / byFps[1].Fps - 1:0%} mehr Bilder als {byFps[1].Android}.";
+            return F($"{byFps[0].Android} liefert {byFps[0].Fps / byFps[1].Fps - 1:0%} mehr Bilder als {byFps[1].Android}.");
 
-        if (runs.Any(r => r.CpuMsPerFrame is null)) return "Beide sind praktisch gleich schnell.";
+        if (runs.Any(r => r.CpuMsPerFrame is null)) return T("Beide sind praktisch gleich schnell.");
         var byCpu = runs.OrderBy(r => r.CpuMsPerFrame).ToList();
         double saving = 1 - byCpu[0].CpuMsPerFrame!.Value / byCpu[1].CpuMsPerFrame!.Value;
         return saving > 0.1
-            ? $"Gleiche Bildrate, aber {byCpu[0].Android} braucht {saving:0%} weniger Rechenzeit als {byCpu[1].Android}."
-            : "Beide sind praktisch gleich schnell.";
+            ? F($"Gleiche Bildrate, aber {byCpu[0].Android} braucht {saving:0%} weniger Rechenzeit als {byCpu[1].Android}.")
+            : T("Beide sind praktisch gleich schnell.");
     }
 }

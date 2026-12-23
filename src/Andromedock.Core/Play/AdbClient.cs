@@ -43,7 +43,7 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
     public async Task UninstallAsync(string package, CancellationToken cancel)
     {
         var result = await RunAsync(["uninstall", package], TimeSpan.FromMinutes(1), cancel);
-        if (!result.Ok) throw new PlayException("Die bisherige Installation ließ sich nicht entfernen.");
+        if (!result.Ok) throw new PlayException(T("Die bisherige Installation ließ sich nicht entfernen."));
     }
 
     /// <returns>null bei Erfolg, sonst die Antwort von Android.</returns>
@@ -63,13 +63,13 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
 
     internal static string SummarizeSound(string cards, string audio)
     {
-        string card = cards.Contains("no soundcards", StringComparison.OrdinalIgnoreCase) ? "keine Soundkarte"
-            : cards.Contains('[') ? "Soundkarte vorhanden" : "Soundkarte nicht lesbar";
+        string card = cards.Contains("no soundcards", StringComparison.OrdinalIgnoreCase) ? T("keine Soundkarte")
+            : cards.Contains('[') ? T("Soundkarte vorhanden") : T("Soundkarte nicht lesbar");
         int playing = audio.Split('\n').Count(l => l.Contains("AudioPlaybackConfiguration", StringComparison.Ordinal)
                                                    && l.Contains("state:started", StringComparison.Ordinal));
         int music = audio.IndexOf("- STREAM_MUSIC:", StringComparison.Ordinal);
         string stream = music < 0 ? "" : audio.Substring(music, Math.Min(400, audio.Length - music));
-        return $"{card}, {playing} aktive Wiedergaben{(stream.Contains("Muted: true", StringComparison.Ordinal) ? ", Medien stummgeschaltet" : "")}";
+        return F($"{card}, {playing} aktive Wiedergaben{(stream.Contains("Muted: true", StringComparison.Ordinal) ? T(", Medien stummgeschaltet") : "")}");
     }
 
     public async Task InstallAsync(IReadOnlyList<string> apks, CancellationToken cancel)
@@ -88,7 +88,7 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
         foreach (string file in files)
         {
             var result = await RunAsync(["push", file, $"{target}/{Path.GetFileName(file)}"], TimeSpan.FromMinutes(15), cancel);
-            if (!result.Ok) throw new PlayException("Die Zusatzdaten des Spiels ließen sich nicht kopieren.");
+            if (!result.Ok) throw new PlayException(T("Die Zusatzdaten des Spiels ließen sich nicht kopieren."));
         }
     }
 
@@ -100,7 +100,7 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
                                         $"-c android.intent.category.LAUNCHER {package}", cancel);
         string? component = ParseComponent(resolved.Output, package)
             ?? (knownActivity is not null && ActivityName().IsMatch(knownActivity) ? $"{package}/{knownActivity}" : null);
-        if (component is null) return $"Kein Startbildschirm gefunden: {resolved.Output}";
+        if (component is null) return F($"Kein Startbildschirm gefunden: {resolved.Output}");
 
         // Einfache Anführungszeichen, weil "$" in Klassennamen vorkommt und die Android-Shell es sonst ersetzt.
         var result = await RunAsync(["shell", $"am start -W -n '{component}'"], TimeSpan.FromSeconds(60), cancel);
@@ -191,21 +191,21 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
         const string volume = "cmd media_session volume --stream 3";
         var current = ParseVolume((await ShellAsync($"{volume} --get", cancel)).Output);
         if (current is not { } found) return await EnsureAudibleOnAndroid11Async(cancel);
-        if (found.Level > 0) return $"{found.Level} von {found.Max}";
+        if (found.Level > 0) return F($"{found.Level} von {found.Max}");
         int level = Math.Max(1, found.Max * 2 / 3);
         await ShellAsync($"{volume} --set {level}", cancel);
-        return $"{level} von {found.Max}, war stumm";
+        return F($"{level} von {found.Max}, war stumm");
     }
 
     /// <summary>Android 11 kennt den Befehl nicht. Die Lautstärke steht dort in den Einstellungen, lauter wird es über die Taste.</summary>
     private async Task<string> EnsureAudibleOnAndroid11Async(CancellationToken cancel)
     {
         const int steps = 10;
-        if (await Read() is not { } level) return "unbekannt"; // noch nie verstellt, also Androids Vorgabe
-        if (level > 0) return $"{level} von 15";
+        if (await Read() is not { } level) return T("unbekannt"); // noch nie verstellt, also Androids Vorgabe
+        if (level > 0) return F($"{level} von 15");
         await ShellAsync("input keyevent " + string.Join(' ', Enumerable.Repeat("KEYCODE_VOLUME_UP", steps)), cancel);
         await Task.Delay(1000, cancel);
-        return $"{await Read()} von 15, war stumm"; // die ersten Tastendrücke öffnen nur die Anzeige
+        return F($"{await Read()} von 15, war stumm"); // die ersten Tastendrücke öffnen nur die Anzeige
 
         async Task<int?> Read() => int.TryParse((await ShellAsync("settings get system volume_music_speaker", cancel)).Output.Trim(), CultureInfo.InvariantCulture, out int value) ? value : null;
     }
@@ -255,15 +255,15 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
         string code = InstallCode().Match(output).Value;
         return code switch
         {
-            "INSTALL_FAILED_NO_MATCHING_ABIS" => "Dieses Android kann den Programmcode der App nicht ausführen.",
-            "INSTALL_FAILED_OLDER_SDK" => "Die App verlangt eine neuere Android-Version.",
-            "INSTALL_FAILED_DEPRECATED_SDK_VERSION" => "Die App ist zu alt für diese Android-Version.",
-            "INSTALL_FAILED_INSUFFICIENT_STORAGE" => "In Android ist nicht genug Speicher frei.",
-            "INSTALL_FAILED_VERSION_DOWNGRADE" => "Es ist bereits eine neuere Version der App installiert.",
-            "INSTALL_FAILED_UPDATE_INCOMPATIBLE" => "Die installierte App stammt von einem anderen Herausgeber. Deinstalliere sie zuerst, ihre Daten gehen dabei verloren.",
-            "INSTALL_FAILED_MISSING_SPLIT" => "Dem Paket fehlen Teile. Lade die App vollständig neu herunter.",
-            "" => "Die Installation ist fehlgeschlagen. " + LastLine(output),
-            _ => $"Die Installation ist fehlgeschlagen ({code}).",
+            "INSTALL_FAILED_NO_MATCHING_ABIS" => T("Dieses Android kann den Programmcode der App nicht ausführen."),
+            "INSTALL_FAILED_OLDER_SDK" => T("Die App verlangt eine neuere Android-Version."),
+            "INSTALL_FAILED_DEPRECATED_SDK_VERSION" => T("Die App ist zu alt für diese Android-Version."),
+            "INSTALL_FAILED_INSUFFICIENT_STORAGE" => T("In Android ist nicht genug Speicher frei."),
+            "INSTALL_FAILED_VERSION_DOWNGRADE" => T("Es ist bereits eine neuere Version der App installiert."),
+            "INSTALL_FAILED_UPDATE_INCOMPATIBLE" => T("Die installierte App stammt von einem anderen Herausgeber. Deinstalliere sie zuerst, ihre Daten gehen dabei verloren."),
+            "INSTALL_FAILED_MISSING_SPLIT" => T("Dem Paket fehlen Teile. Lade die App vollständig neu herunter."),
+            "" => T("Die Installation ist fehlgeschlagen. ") + LastLine(output),
+            _ => F($"Die Installation ist fehlgeschlagen ({code})."),
         };
     }
 

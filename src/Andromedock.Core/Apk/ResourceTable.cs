@@ -26,7 +26,7 @@ internal sealed class ResourceTable
         try { Index(); }
         catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException or OverflowException)
         {
-            throw new ApkFormatException("Beschädigte Ressourcentabelle.", e);
+            throw new ApkFormatException(T("Beschädigte Ressourcentabelle."), e);
         }
     }
 
@@ -46,7 +46,7 @@ internal sealed class ResourceTable
 
     private void Index()
     {
-        if (U16(0) != TableType) throw new ApkFormatException("Keine Android-Ressourcentabelle.");
+        if (U16(0) != TableType) throw new ApkFormatException(T("Keine Android-Ressourcentabelle."));
         foreach (var (pos, type, _) in Chunks(U16(2), _data.Length))
         {
             if (type == StringPool.ChunkType && _strings.Count == 0) _strings = StringPool.Read(_data, pos);

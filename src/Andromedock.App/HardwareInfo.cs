@@ -27,11 +27,11 @@ internal static class HardwareInfo
 
     public static string Describe()
     {
-        string cpu = Read(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString") ?? "unbekannt";
+        string cpu = Read(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString") ?? T("unbekannt");
         var gpus = Enumerable.Range(0, 8)
             .Select(i => Read($@"SYSTEM\CurrentControlSet\Control\Class\{{4d36e968-e325-11ce-bfc1-08002be10318}}\{i:0000}", "DriverDesc"))
             .OfType<string>().Distinct();
-        return $"{cpu}, {string.Join(" + ", gpus)}, {RamGb:0} GB RAM, Monitor {Display.Width}×{Display.Height} mit {RefreshRate} Hz, Windows {Environment.OSVersion.Version}";
+        return F($"{cpu}, {string.Join(" + ", gpus)}, {RamGb:0} GB RAM, Monitor {Display.Width}×{Display.Height} mit {RefreshRate} Hz, Windows {Environment.OSVersion.Version}");
     }
 
     [DllImport("user32.dll")]

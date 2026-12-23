@@ -57,7 +57,7 @@ internal static class HostAudio
                 ((IMMDeviceEnumerator)new MMDeviceEnumerator()).GetDefaultAudioEndpoint(DataFlowRender, 0, out var device);
                 return NameOf(device);
             }
-            catch (Exception e) when (e is COMException or InvalidCastException) { return "keins gefunden"; }
+            catch (Exception e) when (e is COMException or InvalidCastException) { return T("keins gefunden"); }
         }
     }
 
@@ -66,7 +66,7 @@ internal static class HostAudio
         device.OpenPropertyStore(0, out var store);
         var key = FriendlyName;
         store.GetValue(ref key, out var value);
-        try { return value.Type == 31 ? Marshal.PtrToStringUni(value.Pointer) ?? "unbekannt" : "unbekannt"; }
+        try { return value.Type == 31 ? Marshal.PtrToStringUni(value.Pointer) ?? T("unbekannt") : T("unbekannt"); }
         finally { _ = PropVariantClear(ref value); }
     }
 

@@ -22,12 +22,29 @@ public partial class MainWindow : Window
         InitializePlay();
         RefreshShortcuts();
         ShowHome();
+        (IsEnglish ? EnglishLanguage : GermanLanguage).IsChecked = true;
         (ThemeManager.Choice switch
         {
             ThemeChoice.Light => LightTheme,
             ThemeChoice.Dark => DarkTheme,
             _ => SystemTheme,
         }).IsChecked = true;
+    }
+
+    private void OnLanguageClick(object sender, RoutedEventArgs e)
+    {
+        var choice = ReferenceEquals(sender, EnglishLanguage) ? LanguageChoice.English : LanguageChoice.German;
+        if (choice == LanguageChoice.English == IsEnglish) return;
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Language = choice });
+        if (_session.IsRunning || _starting is not null)
+        {
+            Use(choice); // nur für den Hinweis
+            SetStatus(T("Die Sprache wechselt, sobald du Android beendest und Andromedock neu startest."));
+            return;
+        }
+        SingleInstance.Release();
+        System.Diagnostics.Process.Start(Environment.ProcessPath!)?.Dispose();
+        Application.Current.Shutdown();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -40,7 +57,7 @@ public partial class MainWindow : Window
     public async Task OpenAsync(string path)
     {
         int request = ++_request;
-        ShowStart("Einen Moment…", "Die App wird gelesen.", canOpen: false);
+        ShowStart(T("Einen Moment…"), T("Die App wird gelesen."), canOpen: false);
         try
         {
             var app = await Task.Run(() => ApkReader.Read(path));
@@ -50,7 +67,7 @@ public partial class MainWindow : Window
         }
         catch (Exception e) when (e is ApkFormatException or IOException or UnauthorizedAccessException)
         {
-            if (request == _request) ShowStart("Das hat nicht geklappt", e.Message, canOpen: true);
+            if (request == _request) ShowStart(T("Das hat nicht geklappt"), e.Message, canOpen: true);
         }
     }
 
@@ -98,7 +115,7 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Android-App öffnen",
+            Title = T("Android-App öffnen"),
             Filter = "Android-Apps|" + string.Join(';', ApkReader.SupportedExtensions.Select(x => "*" + x)),
         };
         if (dialog.ShowDialog(this) == true) await OpenAsync(dialog.FileName);

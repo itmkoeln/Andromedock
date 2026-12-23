@@ -48,7 +48,7 @@ public partial class MainWindow
         await RunAsync(null, profile, async (progress, cancel) =>
         {
             await _session.OpenDesktopAsync(profile, HardwareInfo.RamGb, progress, Render, cancel);
-            return $"{profile.Name} ist offen.";
+            return F($"{profile.Name} ist offen.");
         });
     }
 
@@ -58,7 +58,7 @@ public partial class MainWindow
         await RunAsync(null, profile, async (progress, cancel) =>
         {
             await _session.OpenStoreAsync(profile, HardwareInfo.RamGb, progress, Render, cancel);
-            return $"Der Play Store ist in {profile.Name} offen.";
+            return F($"Der Play Store ist in {profile.Name} offen.");
         });
     }
 
@@ -103,10 +103,10 @@ public partial class MainWindow
         _game?.SetFullscreen(false);
         _game?.Minimize();
         ShowBarState();
-        SetStatus($"{app.Label} wird geschlossen…");
+        SetStatus(F($"{app.Label} wird geschlossen…"));
         ShowMainWindow();
         await TellAndroidAsync(() => _session.CloseGameAsync());
-        if (_current is null && _starting is null && _session.IsRunning) SetStatus($"{app.Label} ist geschlossen. Android läuft weiter.");
+        if (_current is null && _starting is null && _session.IsRunning) SetStatus(F($"{app.Label} ist geschlossen. Android läuft weiter."));
     }
 
     /// <summary>Ein Befehl an Android darf scheitern, etwa weil es gerade beendet wird.</summary>

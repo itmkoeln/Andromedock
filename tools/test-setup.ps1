@@ -26,6 +26,18 @@ function Wait-Element($id) {
     Save-Screen fehler
     throw "$id ist nicht erschienen."
 }
+# Auf dem englischen Windows von GitHub muss die Oberfläche englisch sein, ohne deutsche Reste.
+function Assert-English($where) {
+    $automation = [System.Windows.Automation.AutomationElement]
+    $isOurs = [System.Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty, $process.Id)
+    $names = foreach ($window in $automation::RootElement.FindAll('Children', $isOurs)) {
+        foreach ($element in $window.FindAll('Subtree', [System.Windows.Automation.Condition]::TrueCondition)) { $element.Current.Name; $element.Current.HelpText }
+    }
+    $names = $names | Where-Object { $_ } | Sort-Object -Unique
+    "$where`: $($names.Count) Texte: $(($names | ForEach-Object { $_.Substring(0, [Math]::Min(60, $_.Length)) }) -join ' | ')"
+    $german = $names | Where-Object { $_ -ne 'Beispiel' -and $_ -cmatch '[äöüßÄÖÜ„]|\b(ist|nicht|wird|und|oder|der|die|das|kein|mit|von|noch|auf|Spiel|Abbrechen|beenden|starten|Aus|An|Fertig)\b' }
+    if ($german) { throw "Deutsche Reste auf $where`: $($german -join ' | ')" }
+}
 function Push-Button($id) {
     (Wait-Element $id).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
@@ -42,15 +54,18 @@ $process.Refresh()
 if ($process.HasExited) { throw "Die App hat sich beim Start beendet (Code $($process.ExitCode))." }
 if ($process.MainWindowHandle -eq 0) { throw 'Die App zeigt kein Fenster.' }
 "Fenster: $($process.MainWindowTitle)"
+Assert-English Startseite
 Save-Screen start
 
 # Beispiel-App öffnen und bis zur Lizenz von Google durchklicken. Zugestimmt wird hier nicht.
 dotnet run --project tests/Andromedock.Tests -c Release --no-build -- --write-sample "$PWD\Releases\beispiel.apk"
 Start-Process "$app\current\Andromedock.exe" "`"$PWD\Releases\beispiel.apk`""
 Start-Sleep 5
+Assert-English Spielseite
 Push-Button 'PlayButton'
 Push-Button 'SetupButton'
 Wait-Element 'LicenseText' | Out-Null
+Assert-English Lizenz
 Save-Screen lizenz
 $process | Stop-Process -Force
 $process.WaitForExit()

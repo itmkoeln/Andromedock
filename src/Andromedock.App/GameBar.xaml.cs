@@ -117,12 +117,12 @@ public partial class GameBar : Window
 
     private void OnBackClick(object sender, RoutedEventArgs e) => Back?.Invoke();
     private void OnHomeClick(object sender, RoutedEventArgs e) => Home?.Invoke();
-    private void OnCloseGameClick(object sender, RoutedEventArgs e) => Confirm(CloseGameButton, "Wirklich schließen?", CloseGame);
+    private void OnCloseGameClick(object sender, RoutedEventArgs e) => Confirm(CloseGameButton, T("Wirklich schließen?"), CloseGame);
     private void OnKioskClick(object sender, RoutedEventArgs e) => KioskChanged?.Invoke(KioskToggle.IsChecked == true);
     private void OnControlsClick(object sender, RoutedEventArgs e) => ControlsClicked?.Invoke();
     private void OnMinimizeClick(object sender, RoutedEventArgs e) => EmulatorWindow.Minimize(_game);
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => FullscreenToggled?.Invoke();
-    private void OnExitClick(object sender, RoutedEventArgs e) => Confirm(ExitButton, "Wirklich beenden?", Exit);
+    private void OnExitClick(object sender, RoutedEventArgs e) => Confirm(ExitButton, T("Wirklich beenden?"), Exit);
 
     /// <summary>
     /// Im Kiosk-Modus beendet erst der zweite Klick das Spiel. Gefragt wird im Knopf selbst, ein Dialog risse aus dem Spiel.
@@ -148,7 +148,7 @@ public partial class GameBar : Window
         _question.Stop();
         _asked = null;
         CloseGameButton.Style = (Style)FindResource("BarButton");
-        CloseGameButton.Content = "Spiel schließen";
+        CloseGameButton.Content = T("Spiel schließen");
         ExitButton.Style = (Style)FindResource("BarIcon");
         ExitButton.Content = "\uE8BB";
     }

@@ -19,7 +19,7 @@ public partial class MainWindow
         if (_starting is not null) return;
         CloseAfterGame = false; // sonst schlösse sich die App, wenn Android für die Sicherung endet
         new BackupWindow(new DeviceBackup(AndroidSdk.Default, _desktop), _desktop, () => _session.IsRunning,
-            () => EndAsync("Android ist beendet.", mayBackup: false)) { Owner = this }.ShowDialog();
+            () => EndAsync(T("Android ist beendet."), mayBackup: false)) { Owner = this }.ShowDialog();
     }
 
     /// <summary>Scheitert sie, ist das kein Grund, den Nutzer aufzuhalten. Er erfährt es in der Statuszeile.</summary>
@@ -30,18 +30,18 @@ public partial class MainWindow
         if (!AppSettings.Load(AppSettings.DefaultPath).WeeklyBackup || !backups.IsWeeklyDue(DateTime.Now)) return null;
 
         _starting = new CancellationTokenSource();
-        StopButton.Content = "Abbrechen";
+        StopButton.Content = T("Abbrechen");
         StopButton.IsEnabled = true;
         StopButton.Visibility = SetupBar.Visibility = Visibility.Visible;
         SetupBar.Value = 0;
-        SetStatus("Wöchentliche Sicherung deiner Spielstände…");
+        SetStatus(T("Wöchentliche Sicherung deiner Spielstände…"));
         try
         {
             await backups.CreateAsync(BackupKind.Weekly, DateTime.Now, new Progress<double>(value => SetupBar.Value = value), _starting.Token);
-            return "Android ist beendet, deine Spielstände sind gesichert.";
+            return T("Android ist beendet, deine Spielstände sind gesichert.");
         }
-        catch (OperationCanceledException) { return "Sicherung abgebrochen. Beim nächsten Beenden wird sie nachgeholt."; }
-        catch (Exception error) when (error is PlayException or IOException or UnauthorizedAccessException) { return $"Die wöchentliche Sicherung hat nicht geklappt. {error.Message}"; }
+        catch (OperationCanceledException) { return T("Sicherung abgebrochen. Beim nächsten Beenden wird sie nachgeholt."); }
+        catch (Exception error) when (error is PlayException or IOException or UnauthorizedAccessException) { return F($"Die wöchentliche Sicherung hat nicht geklappt. {error.Message}"); }
         finally
         {
             _starting.Dispose();

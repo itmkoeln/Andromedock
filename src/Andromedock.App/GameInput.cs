@@ -82,9 +82,9 @@ public sealed class GameInput : IDisposable
         {
             >= Key.D0 and <= Key.D9 => $"{key - Key.D0}",
             >= Key.NumPad0 and <= Key.NumPad9 => $"Num {key - Key.NumPad0}",
-            Key.Space => "Leer",
+            Key.Space => T("Leer"),
             Key.Return => "Enter",
-            Key.Back => "Rück",
+            Key.Back => T("Rück"),
             Key.Tab => "Tab",
             Key.Up => "↑", Key.Down => "↓", Key.Left => "←", Key.Right => "→",
             _ => $"{(char)MapVirtualKey((uint)KeyInterop.VirtualKeyFromKey(key), 2)}" is var c && !char.IsControl(c[0]) ? c : $"{key}",

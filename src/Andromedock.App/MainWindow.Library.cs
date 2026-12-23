@@ -39,7 +39,7 @@ public partial class MainWindow
         else if (request.Package is { } package)
         {
             if (_library.Find(package) is { } entry) await PlayEntryAsync(entry);
-            else ShowStart("Spiel nicht gefunden", "Es ist nicht mehr in der Bibliothek. Zieh die App-Datei noch einmal hierher.", canOpen: true);
+            else ShowStart(T("Spiel nicht gefunden"), T("Es ist nicht mehr in der Bibliothek. Zieh die App-Datei noch einmal hierher."), canOpen: true);
         }
         else if (StartView.Visibility == Visibility.Visible) ShowHome();
     }
@@ -49,7 +49,7 @@ public partial class MainWindow
         var entries = _library.Load();
         if (entries.Count == 0)
         {
-            ShowStart("Android-App hierher ziehen", "APK, APKS, XAPK oder APKM. Oder installiere ein Spiel über den Play Store.", canOpen: true);
+            ShowStart(T("Android-App hierher ziehen"), T("APK, APKS, XAPK oder APKM. Oder installiere ein Spiel über den Play Store."), canOpen: true);
             _atHome = true;
             return;
         }
@@ -103,7 +103,7 @@ public partial class MainWindow
             var result = await _session.SyncLibraryAsync(_library, limit.Token);
             if (!result.Changed) return;
             if (_atHome) ShowHome();
-            if (result.Added.Count > 0 && _starting is null) SetStatus($"Neu in der Bibliothek: {string.Join(", ", result.Added)}");
+            if (result.Added.Count > 0 && _starting is null) SetStatus(F($"Neu in der Bibliothek: {string.Join(", ", result.Added)}"));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
             or Win32Exception or PlayException or OperationCanceledException) { } // beim nächsten Mal wieder
@@ -122,7 +122,7 @@ public partial class MainWindow
     {
         var visibility = _app is { } app && _library.Find(app.PackageName) is not null ? Visibility.Visible : Visibility.Collapsed;
         ShortcutButton.Visibility = RemoveButton.Visibility = visibility;
-        ShortcutButton.Content = "Desktop-Verknüpfung";
+        ShortcutButton.Content = T("Desktop-Verknüpfung");
     }
 
     private void OnShortcutClick(object sender, RoutedEventArgs e)
@@ -132,18 +132,18 @@ public partial class MainWindow
         {
             string path = Shortcut.Create(entry, _library, Decode(app.Icon));
             _library.TrySave(entry with { ShortcutPath = path });
-            ShortcutButton.Content = "Verknüpfung angelegt";
+            ShortcutButton.Content = T("Verknüpfung angelegt");
         }
         catch (Exception error) when (error is COMException or IOException or UnauthorizedAccessException or InvalidCastException)
         {
-            SetStatus($"Die Verknüpfung ließ sich nicht anlegen. {error.Message}");
+            SetStatus(F($"Die Verknüpfung ließ sich nicht anlegen. {error.Message}"));
         }
     }
 
     private void OnRemoveClick(object sender, RoutedEventArgs e)
     {
         if (_app is not { } app || _library.Find(app.PackageName) is not { } entry) return;
-        if (MessageBox.Show(this, $"{entry.App.Label} aus der Bibliothek nehmen?\n\nDas Spiel und dein Spielstand bleiben in Android. In der Bibliothek erscheint es erst wieder, wenn du es neu installierst oder die App-Datei öffnest und startest.",
+        if (MessageBox.Show(this, F($"{entry.App.Label} aus der Bibliothek nehmen?\n\nDas Spiel und dein Spielstand bleiben in Android. In der Bibliothek erscheint es erst wieder, wenn du es neu installierst oder die App-Datei öffnest und startest."),
                 "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _library.Remove(entry, hide: true);
         ShowHome();

@@ -7,10 +7,10 @@ public class PlayException(string message) : Exception(message);
 
 /// <summary>WHPX fehlt. Die Oberfläche bietet daraufhin die Einrichtung an.</summary>
 public sealed class HypervisorMissingException()
-    : PlayException("Android braucht die Windows-Hypervisor-Plattform (WHPX), sie ist aber nicht aktiv.");
+    : PlayException(T("Android braucht die Windows-Hypervisor-Plattform (WHPX), sie ist aber nicht aktiv."));
 
 /// <summary>Android fehlt noch ganz oder teilweise. Die Oberfläche bietet daraufhin die Einrichtung an.</summary>
-public sealed class SetupRequiredException(AndroidProfile profile) : PlayException($"{profile.Name} ist noch nicht eingerichtet.")
+public sealed class SetupRequiredException(AndroidProfile profile) : PlayException(F($"{profile.Name} ist noch nicht eingerichtet."))
 {
     public AndroidProfile Profile { get; } = profile;
 }

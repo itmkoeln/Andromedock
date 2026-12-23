@@ -33,6 +33,13 @@ internal static class SingleInstance
         return false;
     }
 
+    /// <summary>Vor einem Neustart, sonst hielte sich die neue Instanz für die zweite.</summary>
+    public static void Release()
+    {
+        _mutex?.Dispose();
+        _mutex = null;
+    }
+
     public static async Task ListenAsync(Action<string[]> received)
     {
         var buffer = new byte[MaxMessage];

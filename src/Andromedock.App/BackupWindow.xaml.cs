@@ -11,12 +11,12 @@ namespace Andromedock.App;
 
 public sealed record BackupRow(Backup Backup)
 {
-    public string Title => Backup.Created.ToString("dddd, d. MMMM yyyy, HH:mm", CultureInfo.GetCultureInfo("de-DE"));
-    public string Details => $"{Backup.Bytes / 1e9:0.0} GB, " + Backup.Kind switch
+    public string Title => Backup.Created.ToString(T("dddd, d. MMMM yyyy, HH:mm"), Core.Texts.Culture);
+    public string Details => string.Create(Core.Texts.Culture, $"{Backup.Bytes / 1e9:0.0} GB, ") + Backup.Kind switch
     {
-        BackupKind.Weekly => "automatisch",
-        BackupKind.BeforeRestore => "Stand vor dem Zurückspielen",
-        _ => "von Hand",
+        BackupKind.Weekly => T("automatisch"),
+        BackupKind.BeforeRestore => T("Stand vor dem Zurückspielen"),
+        _ => T("von Hand"),
     };
 }
 
@@ -33,12 +33,12 @@ public partial class BackupWindow : Window
     {
         InitializeComponent();
         (_backups, _android, _isRunning, _stopAndroid) = (backups, profile.Name, isRunning, stopAndroid);
-        Title = Heading.Text = $"Sicherungen von {profile.Name}";
+        Title = Heading.Text = F($"Sicherungen von {profile.Name}");
         Weekly.IsChecked = AppSettings.Load(AppSettings.DefaultPath).WeeklyBackup;
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
         Closing += OnClosing;
         ShowList();
-        if (!_backups.HasData) Status.Text = $"{_android} wurde noch nie gestartet, es gibt noch nichts zu sichern.";
+        if (!_backups.HasData) Status.Text = F($"{_android} wurde noch nie gestartet, es gibt noch nichts zu sichern.");
     }
 
     private void ShowList()
@@ -52,24 +52,24 @@ public partial class BackupWindow : Window
 
     private async void OnCreateClick(object sender, RoutedEventArgs e)
     {
-        if (_isRunning() && !Ask("Für die Sicherung wird Android samt Spiel beendet.\n\nJetzt beenden und sichern?")) return;
-        await WorkAsync("Android wird gesichert…", "Die Sicherung ist fertig.",
+        if (_isRunning() && !Ask(T("Für die Sicherung wird Android samt Spiel beendet.\n\nJetzt beenden und sichern?"))) return;
+        await WorkAsync(T("Android wird gesichert…"), T("Die Sicherung ist fertig."),
             (progress, cancel) => _backups.CreateAsync(BackupKind.Manual, DateTime.Now, progress, cancel));
     }
 
     private async void OnRestoreClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: BackupRow row }) return;
-        if (!Ask($"Alle Spiele in {_android} gehen auf den Stand vom {row.Title} zurück.\n\n"
-                 + "Der jetzige Stand wird vorher selbst als Sicherung abgelegt. Android wird beendet, falls es läuft.\n\nJetzt zurückspielen?")) return;
-        await WorkAsync("Die Sicherung wird zurückgespielt…", "Zurückgespielt. Der nächste Start von Android dauert einmal länger.",
+        if (!Ask(F($"Alle Spiele in {_android} gehen auf den Stand vom {row.Title} zurück.\n\n")
+                 + T("Der jetzige Stand wird vorher selbst als Sicherung abgelegt. Android wird beendet, falls es läuft.\n\nJetzt zurückspielen?"))) return;
+        await WorkAsync(T("Die Sicherung wird zurückgespielt…"), T("Zurückgespielt. Der nächste Start von Android dauert einmal länger."),
             (progress, cancel) => _backups.RestoreAsync(row.Backup, DateTime.Now, progress, cancel));
     }
 
     private void OnDeleteClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: BackupRow row }
-            || !Ask($"Die Sicherung vom {row.Title} endgültig löschen?")) return;
+            || !Ask(F($"Die Sicherung vom {row.Title} endgültig löschen?"))) return;
         try { _backups.Remove(row.Backup); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Status.Text = error.Message; }
         ShowList();
@@ -86,7 +86,7 @@ public partial class BackupWindow : Window
         {
             if (_isRunning())
             {
-                Status.Text = "Android wird beendet…";
+                Status.Text = T("Android wird beendet…");
                 await _stopAndroid();
             }
             Status.Text = doing;
@@ -95,7 +95,7 @@ public partial class BackupWindow : Window
             await action(new Progress<double>(value => Progress.Value = value), _working.Token);
             Status.Text = done;
         }
-        catch (OperationCanceledException) { Status.Text = "Abgebrochen, es wurde nichts verändert."; }
+        catch (OperationCanceledException) { Status.Text = T("Abgebrochen, es wurde nichts verändert."); }
         catch (Exception error) when (error is PlayException or IOException or UnauthorizedAccessException) { Status.Text = error.Message; }
         finally
         {
