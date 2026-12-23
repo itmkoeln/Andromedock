@@ -16,6 +16,7 @@ public partial class GameBar : Window
     private static readonly TimeSpan Linger = TimeSpan.FromMilliseconds(700), Introduction = TimeSpan.FromSeconds(6);
 
     private readonly nint _game;
+    private readonly Func<PixelRect> _screen;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly DispatcherTimer _question = new() { Interval = TimeSpan.FromSeconds(4) };
     private DateTime _hideAt;
@@ -23,10 +24,12 @@ public partial class GameBar : Window
     private bool _confirm;
     private int _dwell;
 
-    public GameBar(nint game)
+    /// <param name="screen">Lage des Spielbilds, wenn es nicht das Fenster des Emulators selbst ist.</param>
+    public GameBar(nint game, Func<PixelRect>? screen = null)
     {
         InitializeComponent();
         _game = game;
+        _screen = screen ?? (() => EmulatorWindow.ScreenOf(game) ?? EmulatorWindow.BoundsOf(game));
         _timer.Tick += OnTick;
         _question.Tick += (_, _) => ResetQuestion();
         ResetQuestion();
@@ -74,7 +77,7 @@ public partial class GameBar : Window
         }
 
         var window = EmulatorWindow.BoundsOf(_game);
-        var screen = EmulatorWindow.ScreenOf(_game) ?? window;
+        var screen = _screen();
         GetCursorPos(out var mouse);
         bool pressed = GetAsyncKeyState(1) < 0; // beim Ziehen im Spiel oder am Fenster nicht stören
         _dwell = !pressed && IsAtEdge(mouse, window, screen) ? _dwell + 1 : 0;
@@ -89,6 +92,8 @@ public partial class GameBar : Window
         {
             Show();
             UpdateLayout();
+            const uint keepPlace = 0x0001 | 0x0002 | 0x0010;
+            SetWindowPos(new WindowInteropHelper(this).Handle, -1, 0, 0, 0, 0, keepPlace); // auch über das hochgerechnete Vollbild
         }
         PlaceAbove(screen);
     }

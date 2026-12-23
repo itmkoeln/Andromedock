@@ -3,10 +3,13 @@ using System.Text.Json.Serialization;
 
 namespace Andromedock.Core;
 
+/// <summary>Auto richtet sich nach der installierten Version.</summary>
+public enum UpdateChannel { Auto, Stable, Preview }
+
 public enum ThemeChoice { System, Light, Dark }
 
 /// <summary>Auflösung, in der Android rendert. Auto richtet sich nach dem PC.</summary>
-public enum RenderResolution { Auto, Qhd, Uhd }
+public enum RenderResolution { Auto, Qhd, Uhd, Fhd }
 
 /// <summary>
 /// Über welche Windows-Schnittstelle der Emulator Ton ausgibt. Ohne Vorgabe blieb der Emulator im Test stumm,
@@ -33,6 +36,7 @@ public sealed record RenderSettings(RenderResolution Resolution, Supersampling S
         {
             RenderResolution.Uhd => 2160,
             RenderResolution.Qhd => 1440,
+            RenderResolution.Fhd => 1080,
             // Automatisch plus Supersampling heißt: über der Auflösung des Monitors.
             _ => Supersampling == Supersampling.Off ? autoLines : Math.Clamp(DisplayLines, 720, 2160),
         };
@@ -54,16 +58,21 @@ public sealed record AppSettings
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Andromedock", "settings.json");
 
     public LanguageChoice Language { get; init; } = LanguageChoice.System;
+    public UpdateChannel UpdateChannel { get; init; } = UpdateChannel.Auto;
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
     public RenderResolution Resolution { get; init; } = RenderResolution.Auto;
     public Supersampling Supersampling { get; init; } = Supersampling.Off;
     /// <summary>Spiel im Fenster von Andromedock zeigen statt in dem des Emulators.</summary>
     public bool OwnWindow { get; init; } = true;
     public bool Fullscreen { get; init; }
+    /// <summary>Im Vollbild mit FSR 1 auf die Größe des Monitors hochrechnen.</summary>
+    public bool Upscale { get; init; }
     /// <summary>Spiele in Android anheften, damit Home, Zurück und Wischgesten nicht herausführen.</summary>
     public bool Kiosk { get; init; }
     /// <summary>API-Stufe des Androids, das zuletzt lief. 0 = noch keins.</summary>
     public int LastAndroid { get; init; }
+    /// <summary>Eigener Ordner für Sicherungen, etwa auf einem anderen Laufwerk. null = neben Android.</summary>
+    public string? BackupFolder { get; init; }
     /// <summary>Android einmal pro Woche nach dem Beenden sichern.</summary>
     public bool WeeklyBackup { get; init; } = true;
     public SoundOutput Sound { get; init; } = SoundOutput.Standard;

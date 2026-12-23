@@ -15,15 +15,18 @@ public sealed class GameInput : IDisposable
     private const int KeyboardHook = 13, KeyDown = 0x0100, KeyUp = 0x0101, SysKeyDown = 0x0104, SysKeyUp = 0x0105, Quit = 0x0012;
     private const uint LeftDown = 0x0002, LeftUp = 0x0004;
 
-    /// <summary>Knöpfe mit fester Aufgabe: Zeiger, Zurück und Bedienleiste.</summary>
-    private const ushort PadA = 0x1000, PadB = 0x2000, PadMenu = 0x0010;
-    private static readonly (string Name, ushort Bit)[] PadButtons =
+    /// <summary>A, B und Menü haben feste Aufgaben: Zeiger, Zurück und Bedienleiste.</summary>
+    private static readonly PadButton[] Mappable =
     [
-        ("X", 0x4000), ("Y", 0x8000), ("LB", 0x0100), ("RB", 0x0200), ("View", 0x0020), ("LS", 0x0040), ("RS", 0x0080),
-        ("Up", 0x0001), ("Down", 0x0002), ("Left", 0x0004), ("Right", 0x0008),
+        PadButton.X, PadButton.Y, PadButton.LB, PadButton.RB, PadButton.LT, PadButton.RT, PadButton.View, PadButton.LS, PadButton.RS,
+        PadButton.Up, PadButton.Down, PadButton.Left, PadButton.Right,
     ];
 
+    /// <summary>Welche Beschriftung zum zuletzt gefundenen Gamepad passt.</summary>
+    private static volatile bool _isPlayStation;
+
     private readonly nint _game;
+    private readonly Func<PixelRect> _screen;
     private readonly int _width, _height;
     private readonly Func<Contact[], Task> _send;
     private readonly Channel<(string? Input, bool Down)> _changes = Channel.CreateUnbounded<(string?, bool)>(new() { SingleReader = true });
@@ -37,8 +40,10 @@ public sealed class GameInput : IDisposable
     private uint _hookThread;
 
     /// <param name="send">Schickt Berührungen an Android.</param>
-    public GameInput(nint game, int width, int height, Func<Contact[], Task> send)
+    /// <param name="screen">Lage des Spielbilds, wenn es nicht das Fenster des Emulators selbst ist.</param>
+    public GameInput(nint game, int width, int height, Func<Contact[], Task> send, Func<PixelRect>? screen = null)
     {
+        _screen = screen ?? (() => EmulatorWindow.ScreenOf(game) ?? EmulatorWindow.BoundsOf(game));
         (_game, _width, _height, _send, _callback) = (game, width, height, send, OnKey);
         _mapper = new TouchMapper([], width, height);
         _ = Task.Run(SendAsync);
@@ -76,7 +81,13 @@ public sealed class GameInput : IDisposable
     public static string NameOf(string input)
     {
         if (input.StartsWith("Pad:", StringComparison.Ordinal))
-            return input[4..] switch { "Up" => "▲", "Down" => "▼", "Left" => "◀", "Right" => "▶", var name => name };
+            return (input[4..], _isPlayStation) switch
+            {
+                ("Up", _) => "▲", ("Down", _) => "▼", ("Left", _) => "◀", ("Right", _) => "▶",
+                ("X", true) => "□", ("Y", true) => "△", ("LB", true) => "L1", ("RB", true) => "R1", ("LT", true) => "L2", ("RT", true) => "R2",
+                ("LS", true) => "L3", ("RS", true) => "R3", ("View", true) => "Share",
+                var (name, _) => name,
+            };
         var key = KeyInterop.KeyFromVirtualKey(int.Parse(input[4..]));
         return key switch
         {
@@ -153,46 +164,44 @@ public sealed class GameInput : IDisposable
 
     private void RunPad()
     {
-        int slot = -1;
-        ushort before = 0;
+        PadButton before = PadButton.None;
         bool dragging = false;
         long last = Stopwatch.GetTimestamp();
         (double X, double Y) pointer = default;
         (int X, int Y) shown = (int.MinValue, 0);
+        using var pads = new ConnectedPad();
         try
         {
             while (!_stop.IsCancellationRequested)
             {
-                PadState state = default;
-                if (slot < 0 || XInputGetState((uint)slot, out state) != 0)
+                if (!pads.TryRead(out var state))
                 {
-                    slot = Enumerable.Range(0, 4).FirstOrDefault(i => XInputGetState((uint)i, out _) == 0, -1);
                     Release();
-                    before = 0;
-                    if (slot < 0 && _stop.Token.WaitHandle.WaitOne(2000)) return; // die Suche nach Gamepads ist teuer
+                    before = PadButton.None;
+                    if (!pads.TryFind(out bool playStation) && _stop.Token.WaitHandle.WaitOne(2000)) return; // die Suche ist teuer
+                    _isPlayStation = playStation;
                     continue;
                 }
 
                 double seconds = Math.Min(0.05, Stopwatch.GetElapsedTime(last).TotalSeconds);
                 last = Stopwatch.GetTimestamp();
                 bool active = IsActive;
-                ushort now = active || _paused ? state.Buttons : (ushort)0;
+                var now = active || _paused ? state.Buttons : PadButton.None;
                 Buttons(now, before, active);
                 before = now;
-                if (active) Point(state, seconds, (now & PadA) != 0);
+                if (active) Point(state, seconds, (now & PadButton.A) != 0);
                 else Release();
                 _stop.Token.WaitHandle.WaitOne(active ? 7 : 60);
             }
         }
-        catch (DllNotFoundException) { } // Windows ohne XInput: dann eben ohne Gamepad
         finally { Release(); }
 
         void Point(PadState state, double seconds, bool press)
         {
-            if (EmulatorWindow.ScreenOf(_game) is not { } screen) screen = EmulatorWindow.BoundsOf(_game);
+            var screen = _screen();
             GetCursorPos(out var real);
             if ((real.X, real.Y) != shown) pointer = (real.X, real.Y); // die Maus wurde bewegt
-            var (x, y) = (state.LeftX / 32767.0, state.LeftY / 32767.0);
+            var (x, y) = (state.X, state.Y);
             if (Math.Abs(x) + Math.Abs(y) > 0.2)
             {
                 pointer = StickPointer.Step(x, y, seconds, pointer.X, pointer.Y, screen);
@@ -211,19 +220,20 @@ public sealed class GameInput : IDisposable
             mouse_event(LeftUp, 0, 0, 0, 0);
         }
 
-        void Buttons(ushort now, ushort old, bool active)
+        void Buttons(PadButton now, PadButton old, bool active)
         {
             if (now == old) return;
-            foreach (var (name, bit) in PadButtons)
+            foreach (var button in Mappable)
             {
-                bool down = (now & bit) != 0;
-                if (down == ((old & bit) != 0)) continue;
-                if (down) Tell(() => PadPressed?.Invoke($"Pad:{name}"));
-                if (active || !down) _changes.Writer.TryWrite(($"Pad:{name}", down));
+                bool down = (now & button) != 0;
+                if (down == ((old & button) != 0)) continue;
+                if (down) Tell(() => PadPressed?.Invoke($"Pad:{button}"));
+                if (active || !down) _changes.Writer.TryWrite(($"Pad:{button}", down));
             }
             if (!active) return;
-            if ((now & PadB) != 0 && (old & PadB) == 0) Tell(() => BackPressed?.Invoke());
-            if ((now & PadMenu) != 0 && (old & PadMenu) == 0) Tell(() => MenuPressed?.Invoke());
+            var fresh = now & ~old;
+            if ((fresh & PadButton.B) != 0) Tell(() => BackPressed?.Invoke());
+            if ((fresh & PadButton.Menu) != 0) Tell(() => MenuPressed?.Invoke());
         }
     }
 
@@ -231,9 +241,6 @@ public sealed class GameInput : IDisposable
 
     [StructLayout(LayoutKind.Sequential)]
     private struct KeyInfo { public uint Key, Scan, Flags, Time; public nint Extra; }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct PadState { public uint Packet; public ushort Buttons; public byte LeftTrigger, RightTrigger; public short LeftX, LeftY, RightX, RightY; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Position { public int X, Y; }
@@ -255,5 +262,4 @@ public sealed class GameInput : IDisposable
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint x, uint y, uint data, nuint extra);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandle(string? name);
-    [DllImport("xinput1_4.dll")] private static extern uint XInputGetState(uint slot, out PadState state);
 }

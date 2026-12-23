@@ -6,6 +6,7 @@ using System.Windows;
 using Andromedock.Core;
 using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
+using Microsoft.Win32;
 
 namespace Andromedock.App;
 
@@ -17,22 +18,24 @@ public sealed record BackupRow(Backup Backup)
         BackupKind.Weekly => T("automatisch"),
         BackupKind.BeforeRestore => T("Stand vor dem Zurückspielen"),
         _ => T("von Hand"),
-    };
+    } + $", {Path.GetPathRoot(Backup.Folder)}";
 }
 
 /// <summary>Sicherungen einer Android-Version anlegen, zurückspielen und löschen.</summary>
 public partial class BackupWindow : Window
 {
-    private readonly DeviceBackup _backups;
+    private readonly Func<DeviceBackup> _open;
+    private DeviceBackup _backups;
     private readonly string _android;
     private readonly Func<bool> _isRunning;
     private readonly Func<Task> _stopAndroid;
     private CancellationTokenSource? _working;
 
-    public BackupWindow(DeviceBackup backups, AndroidProfile profile, Func<bool> isRunning, Func<Task> stopAndroid)
+    /// <param name="open">Liefert die Sicherungen am gerade eingestellten Ort.</param>
+    public BackupWindow(Func<DeviceBackup> open, AndroidProfile profile, Func<bool> isRunning, Func<Task> stopAndroid)
     {
         InitializeComponent();
-        (_backups, _android, _isRunning, _stopAndroid) = (backups, profile.Name, isRunning, stopAndroid);
+        (_open, _backups, _android, _isRunning, _stopAndroid) = (open, open(), profile.Name, isRunning, stopAndroid);
         Title = Heading.Text = F($"Sicherungen von {profile.Name}");
         Weekly.IsChecked = AppSettings.Load(AppSettings.DefaultPath).WeeklyBackup;
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
@@ -46,6 +49,7 @@ public partial class BackupWindow : Window
         var rows = _backups.List().Select(b => new BackupRow(b)).ToList();
         Items.ItemsSource = rows;
         Empty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Place.Text = F($"Gespeichert wird in {_backups.Home}");
         CreateButton.IsEnabled = _backups.HasData;
         FolderButton.IsEnabled = rows.Count > 0;
     }
@@ -79,7 +83,7 @@ public partial class BackupWindow : Window
     {
         if (_working is not null) return;
         _working = new CancellationTokenSource();
-        CreateButton.IsEnabled = Items.IsEnabled = false;
+        CreateButton.IsEnabled = Items.IsEnabled = PlaceButton.IsEnabled = false;
         CancelButton.Visibility = Visibility.Visible;
         FolderButton.Visibility = Visibility.Collapsed;
         try
@@ -101,12 +105,28 @@ public partial class BackupWindow : Window
         {
             _working.Dispose();
             _working = null;
-            Items.IsEnabled = true;
+            Items.IsEnabled = PlaceButton.IsEnabled = true;
             Progress.Visibility = Visibility.Hidden;
             CancelButton.Visibility = Visibility.Collapsed;
             FolderButton.Visibility = Visibility.Visible;
             ShowList();
         }
+    }
+
+    private void OnPlaceClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = T("Ordner für Sicherungen wählen") };
+        if (dialog.ShowDialog(this) != true) return;
+        string folder = Path.GetFullPath(dialog.FolderName), own = Path.GetDirectoryName(AppSettings.DefaultPath)!;
+        if ((folder + Path.DirectorySeparatorChar).StartsWith(own + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            Status.Text = T("Dieser Ordner gehört Andromedock selbst. Wähle einen anderen.");
+            return;
+        }
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { BackupFolder = folder });
+        _backups = _open();
+        ShowList();
+        Status.Text = T("Neue Sicherungen landen ab jetzt dort. Vorhandene bleiben, wo sie sind.");
     }
 
     private void OnCancelClick(object sender, RoutedEventArgs e) => _working?.Cancel();
@@ -119,8 +139,12 @@ public partial class BackupWindow : Window
 
     private void OnFolderClick(object sender, RoutedEventArgs e)
     {
-        try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_backups.Home}\""))?.Dispose(); }
-        catch (Win32Exception error) { Status.Text = error.Message; }
+        try
+        {
+            if (!Directory.Exists(_backups.Home)) Directory.CreateDirectory(_backups.Home);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_backups.Home}\""))?.Dispose();
+        }
+        catch (Exception error) when (error is Win32Exception or IOException or UnauthorizedAccessException) { Status.Text = error.Message; }
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)

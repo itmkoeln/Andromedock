@@ -19,24 +19,38 @@ internal sealed class GameWindow : IDisposable
     private nint _icon;
     private string _title = "";
     private readonly int _screenWidth, _screenHeight;
+    private readonly Func<Contact[], Task> _send;
     private nint _framedStyle;
     private PixelRect _windowedBounds;
     private PixelRect _lastWindow, _lastScreen;
     private int _corrections, _steady;
     private bool _hotkeyActive;
     private Window? _backdrop;
+    private UpscaleWindow? _upscale;
+    private string _upscaleError = "";
 
+    /// <param name="send">Schickt Berührungen an Android, wenn das hochgerechnete Bild den Emulator verdeckt.</param>
     /// <param name="hotkeyOwner">Unser eigenes Fenster. Die Tasten landen sonst im Emulator, einem fremden Prozess.</param>
-    public GameWindow(nint window, int screenWidth, int screenHeight, nint hotkeyOwner)
+    public GameWindow(nint window, int screenWidth, int screenHeight, nint hotkeyOwner, Func<Contact[], Task> send)
     {
-        (_window, _screenWidth, _screenHeight, _hotkeyOwner) = (window, screenWidth, screenHeight, hotkeyOwner);
+        (_window, _screenWidth, _screenHeight, _hotkeyOwner, _send) = (window, screenWidth, screenHeight, hotkeyOwner, send);
     }
 
     public bool IsAlive => EmulatorWindow.IsAlive(_window);
     public bool IsFullscreen { get; private set; }
 
     /// <summary>Lage des Android-Bilds auf dem Monitor.</summary>
-    public PixelRect Screen => EmulatorWindow.ScreenOf(_window) ?? EmulatorWindow.BoundsOf(_window);
+    public PixelRect Screen => _upscale?.Area ?? EmulatorWindow.ScreenOf(_window) ?? EmulatorWindow.BoundsOf(_window);
+
+    /// <summary>Im Vollbild mit FSR auf die Größe des Monitors hochrechnen, falls das Spiel kleiner zeichnet.</summary>
+    public bool Upscale { get; set; }
+
+    /// <summary>Solange die Belegung über dem Spiel offen ist, hat unser eigenes Fenster den Fokus.</summary>
+    public bool IsEditing { get; set; }
+
+    /// <summary>Für den Bericht.</summary>
+    public string DescribeUpscaling() => _upscale is { } big ? F($"FSR, {big.Upscaler.Frames} Bilder gezeigt")
+        : _upscaleError.Length > 0 ? _upscaleError : T("aus");
 
     public void Activate() => EmulatorWindow.Activate(_window);
     public void Minimize() => EmulatorWindow.Minimize(_window);
@@ -61,6 +75,16 @@ internal sealed class GameWindow : IDisposable
         SetHotkey(EmulatorWindow.IsForeground(_window));
         if (!IsFullscreen) return;
 
+        if (_upscale is { } big)
+        {
+            big.Update(IsEditing || EmulatorWindow.IsForeground(_window));
+            if (big.Error is { } error)
+            {
+                _upscaleError = error;
+                StopUpscaling();
+                ShowPlain(EmulatorWindow.MonitorOf(_window));
+            }
+        }
         if (_backdrop is not null)
         {
             bool visible = !EmulatorWindow.IsMinimized(_window);
@@ -76,6 +100,7 @@ internal sealed class GameWindow : IDisposable
         IsFullscreen = fullscreen;
         if (!fullscreen)
         {
+            StopUpscaling();
             CloseBackdrop();
             EmulatorWindow.RestoreFrame(_window, _framedStyle);
             EmulatorWindow.Move(_window, _windowedBounds);
@@ -85,16 +110,51 @@ internal sealed class GameWindow : IDisposable
         var monitor = EmulatorWindow.MonitorOf(_window);
         _framedStyle = EmulatorWindow.RemoveFrame(_window);
         _windowedBounds = EmulatorWindow.BoundsOf(_window);
+        if (!Upscale || !TryUpscale(monitor)) ShowPlain(monitor);
+        EmulatorWindow.Activate(_window);
+    }
+
+    /// <summary>Der Emulator füllt den Monitor selbst.</summary>
+    private void ShowPlain(PixelRect monitor)
+    {
         var target = monitor.Fit(_screenWidth, _screenHeight);
         if (target.Width < monitor.Width - 2 || target.Height < monitor.Height - 2) ShowBackdrop(monitor);
         EmulatorWindow.Move(_window, target);
-        EmulatorWindow.Activate(_window);
         _corrections = _steady = 0;
     }
+
+    private bool TryUpscale(PixelRect monitor)
+    {
+        if (monitor.Fit(_screenWidth, _screenHeight).Width <= _screenWidth) return false; // schon in voller Auflösung
+        EmulatorWindow.Move(_window, Native(monitor));
+        _corrections = _steady = 0;
+        try
+        {
+            _upscale = new UpscaleWindow(_window, monitor, (_screenWidth, _screenHeight), _send);
+            _upscaleError = "";
+            return true;
+        }
+        // Je nach Treiber und Windows-Version sehr verschiedene Fehler. Das normale Vollbild geht immer.
+        catch (Exception e)
+        {
+            _upscaleError = e.Message;
+            return false;
+        }
+    }
+
+    private void StopUpscaling()
+    {
+        _upscale?.Dispose();
+        _upscale = null;
+    }
+
+    /// <summary>Jeder Bildpunkt von Android genau ein Bildpunkt auf dem Monitor, nur so hat FSR das unverfälschte Bild.</summary>
+    private PixelRect Native(PixelRect monitor) => new(monitor.Left, monitor.Top, monitor.Left + _screenWidth, monitor.Top + _screenHeight);
 
     public void Dispose()
     {
         SetHotkey(false);
+        StopUpscaling();
         CloseBackdrop();
         EmulatorWindow.FreeIcon(_icon);
     }
@@ -111,7 +171,7 @@ internal sealed class GameWindow : IDisposable
         (_lastWindow, _lastScreen) = (window, screen);
         if (_steady < SteadyTicks) return;
 
-        var target = EmulatorWindow.MonitorOf(_window).Fit(_screenWidth, _screenHeight);
+        var target = _upscale is { } big ? Native(big.Monitor) : EmulatorWindow.MonitorOf(_window).Fit(_screenWidth, _screenHeight);
         if (PixelRect.WindowFor(target, window, screen) is not { } wanted || wanted.IsClose(window)) return;
         _corrections++;
         _steady = 0;

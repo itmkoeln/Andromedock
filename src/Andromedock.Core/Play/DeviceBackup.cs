@@ -15,7 +15,8 @@ public sealed record Backup([property: JsonIgnore] string Folder, DateTime Creat
 /// Sichert ein ganzes Android samt Spielen, Spielständen und Google-Anmeldung. Einzelne Spiele gibt Android ohne Root nicht heraus.
 /// Es sind einfache Kopien: Der Inhalt ist von Android verschlüsselt und ließe sich nicht verkleinern.
 /// </summary>
-public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
+/// <param name="target">Vom Nutzer gewählter Ordner, etwa auf einem anderen Laufwerk. null = neben Android.</param>
+public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string? target = null)
 {
     public const int Keep = 3;
     private const string InfoFile = "sicherung.json", Unfinished = ".unfertig", DataFile = "userdata-qemu.img.qcow2";
@@ -26,8 +27,11 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
     private string Device => Path.GetDirectoryName(sdk.AvdConfig(profile))!;
     private string Staging => Device + ".neu";
 
-    /// <summary>Hier liegen die Sicherungen dieser Android-Version.</summary>
-    public string Home => Path.Combine(Path.GetDirectoryName(sdk.AvdHome)!, "backups", AndroidSdk.AvdName(profile));
+    /// <summary>Hier landen neue Sicherungen dieser Android-Version.</summary>
+    public string Home => target is null ? Local : Path.Combine(target, "Andromedock-Backups", AndroidSdk.AvdName(profile));
+
+    /// <summary>Neben Android. Der Stand vor dem Zurückspielen bleibt immer hier, denn dorthin genügt Umbenennen.</summary>
+    private string Local => Path.Combine(Path.GetDirectoryName(sdk.AvdHome)!, "backups", AndroidSdk.AvdName(profile));
 
     /// <summary>false, solange dieses Android noch nie gestartet wurde.</summary>
     public bool HasData => File.Exists(Path.Combine(Device, DataFile));
@@ -37,8 +41,13 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
     /// <summary>Neueste zuerst. Unfertige oder beschädigte Sicherungen fehlen.</summary>
     public IReadOnlyList<Backup> List()
     {
-        if (!Directory.Exists(Home)) return [];
-        return [.. Directory.EnumerateDirectories(Home).Select(Read).OfType<Backup>().OrderByDescending(b => b.Created)];
+        return [.. ListIn(Local).Concat(target is null ? [] : ListIn(Home)).OrderByDescending(b => b.Created)];
+    }
+
+    private static List<Backup> ListIn(string home)
+    {
+        try { return Directory.Exists(home) ? [.. Directory.EnumerateDirectories(home).Select(Read).OfType<Backup>().OrderByDescending(b => b.Created)] : []; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; } // Laufwerk gerade abgezogen
     }
 
     public bool IsWeeklyDue(DateTime now) => HasData && !List().Any(b => b.Kind != BackupKind.BeforeRestore && now - b.Created < Week);
@@ -47,15 +56,17 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
     public async Task<Backup> CreateAsync(BackupKind kind, DateTime now, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
         if (!HasData) throw new PlayException(F($"{profile.Name} wurde noch nie gestartet, es gibt nichts zu sichern."));
+        if (target is not null && !Directory.Exists(target))
+            throw new PlayException(F($"Der Ordner für Sicherungen ist nicht da: {target}. Schließ das Laufwerk an oder wähle einen anderen Ort."));
         await WaitUntilStoppedAsync(cancel);
-        string folder = NewFolder(now), temp = folder + Unfinished;
+        string folder = NewFolder(Home, now), temp = folder + Unfinished;
         try
         {
             long bytes = await CopyAsync(Device, temp, progress, cancel);
             var backup = new Backup(folder, now, bytes, kind);
             WriteInfo(temp, backup);
             Directory.Move(temp, folder);
-            foreach (var old in List().Skip(Keep)) TryDelete(old.Folder);
+            foreach (var old in ListIn(Home).Skip(Keep)) TryDelete(old.Folder);
             CleanUp();
             return backup;
         }
@@ -83,8 +94,8 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
             Delete(Path.Combine(Device, "snapshots"));
             if (HasData)
             {
-                string previous = NewFolder(now);
-                Directory.CreateDirectory(Home);
+                string previous = NewFolder(Local, now);
+                Directory.CreateDirectory(Local);
                 WriteInfo(Device, new Backup(previous, now, DeviceBytes, BackupKind.BeforeRestore));
                 Directory.Move(Device, previous);
             }
@@ -123,7 +134,10 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
         var files = Files(from).ToList();
         long total = files.Sum(f => f.Length), done = 0;
         Directory.CreateDirectory(to);
-        if (new DriveInfo(Path.GetFullPath(to)).AvailableFreeSpace < total + Reserve)
+        var drive = DriveOf(to);
+        if (drive?.DriveFormat == "FAT32" && files.Exists(f => f.Length > uint.MaxValue))
+            throw new PlayException(T("Dieses Laufwerk ist mit FAT32 formatiert und kann keine Dateien über 4 GB speichern. Nimm eins mit NTFS oder exFAT."));
+        if (drive?.AvailableFreeSpace < total + Reserve)
             throw new PlayException(F($"Auf dem Laufwerk ist zu wenig Platz. Die Kopie braucht {total / 1e9:0.0} GB."));
 
         byte[] buffer = new byte[4 << 20];
@@ -147,6 +161,13 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
         return total;
     }
 
+    /// <returns>null bei Netzwerkordnern, dort lässt sich der Platz nicht vorab erfragen.</returns>
+    private static DriveInfo? DriveOf(string folder)
+    {
+        try { return new DriveInfo(Path.GetFullPath(folder)) is { IsReady: true } drive ? drive : null; }
+        catch (ArgumentException) { return null; }
+    }
+
     /// <summary>
     /// Alles außer dem Schnellstart-Zustand. Der ist mehrere Gigabyte groß, und Android startet ohne ihn einfach normal.
     /// </summary>
@@ -154,9 +175,9 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
         .Where(f => Path.GetRelativePath(folder, f.FullName).Split(Path.DirectorySeparatorChar)[0] is var top
                     && top is not ("snapshots" or "tmpAdbCmds") && !top.EndsWith(".lock", StringComparison.Ordinal));
 
-    private string NewFolder(DateTime now)
+    private static string NewFolder(string home, DateTime now)
     {
-        string path = Path.Combine(Home, now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)), free = path;
+        string path = Path.Combine(home, now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)), free = path;
         for (int i = 2; Directory.Exists(free); i++) free = $"{path} ({i})";
         return free;
     }

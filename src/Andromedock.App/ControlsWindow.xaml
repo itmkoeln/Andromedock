@@ -12,7 +12,7 @@
             <StackPanel>
                 <TextBlock x:Name="Hint" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,12" FontSize="13"
-                           Text="{t:T 'Rechtsklick auf einen Kreis entfernt ihn. Beim Gamepad sind A (Tippen), B (Zurück), Menü (Bedienleiste) und der linke Stick (Zeiger) fest belegt.'}" />
+                           Text="{t:T 'Rechtsklick auf einen Kreis entfernt ihn. Beim Gamepad sind A oder Kreuz (Tippen), B oder Kreis (Zurück), Menü oder Options (Bedienleiste) und der linke Stick (Zeiger) fest belegt.'}" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Button x:Name="ClearButton" Content="{t:T 'Alle entfernen'}" Style="{StaticResource QuietButton}" Focusable="False" Click="OnClearClick" Margin="0,0,10,0" />
                     <Button x:Name="DoneButton" Content="{t:T 'Fertig'}" Style="{StaticResource PrimaryButton}" Focusable="False" Click="OnDoneClick" />

@@ -89,6 +89,8 @@ internal static class Program
 
         CheckControls();
         CheckBackups();
+        CheckReport();
+        CheckUpscaling();
 
         Texts.Use(LanguageChoice.English);
         var english = new GameBar(0);
@@ -149,6 +151,103 @@ internal static class Program
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
 
+    private static void CheckReport()
+    {
+        string? opened = null;
+        var window = new ReportWindow("Andromedock Test", link => opened = link);
+        window.Show();
+        var send = (Button)window.FindName("SendButton");
+        Check(!send.IsEnabled, "Ohne Beschreibung darf man nicht melden können.");
+        ((TextBox)window.FindName("Description")).Text = "Bild ist schwarz";
+        Check(send.IsEnabled && opened is null, "Der Knopf zum Melden reagiert nicht auf die Beschreibung.");
+        Click(send);
+        Check(opened?.Contains("title=Bild%20ist%20schwarz") == true && opened.Contains("Andromedock%20Test") && !window.IsVisible, $"Falsche Adresse: {opened}");
+
+        bool reported = false;
+        var help = new HelpWindow(() => Task.FromResult("fertig"), () => reported = true);
+        help.Show();
+        Click((Button)help.FindName("CheckButton"));
+        Wait(200);
+        Check(((TextBlock)help.FindName("CheckText")).Text == "fertig", "Die Suche nach Updates zeigt kein Ergebnis.");
+        Click((Button)help.FindName("ReportButton"));
+        Check(reported && !help.IsVisible, "Vom Hilfefenster geht es nicht zum Melden.");
+    }
+
+    private static void CheckUpscaling()
+    {
+        // Links rot, rechts blau: Das verrät, ob Bild, Ausschnitt und Maus stimmen.
+        var halves = new UniformGrid { Columns = 2 };
+        halves.Children.Add(new Border { Background = Brushes.Red });
+        halves.Children.Add(new Border { Background = Brushes.Blue });
+        var game = new Window { Title = "Spiel", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Width = 320, Height = 180, Left = 0, Top = 0, Content = halves };
+        game.Show();
+        game.Activate();
+        Wait(500);
+        var touches = new List<Contact>();
+        var monitor = new PixelRect(0, 0, 800, 600); // höher als das Spiel, oben und unten bleibt es schwarz
+        using (var big = new UpscaleWindow(new WindowInteropHelper(game).Handle, monitor, (320, 180), t => { lock (touches) touches.AddRange(t); return Task.CompletedTask; }))
+        {
+            for (int i = 0; i < 20 && big.Upscaler.Frames == 0; i++)
+            {
+                game.Opacity = i % 2 == 0 ? 1 : 0.99; // ohne Änderung schickt Windows kein neues Bild
+                Wait(200);
+            }
+            Check(big.Error is null, $"Hochskalieren: {big.Error}");
+            Check(big.Upscaler.Frames > 0, "Es kam kein Bild an.");
+            var (left, right) = (big.Upscaler.Read(200, 200), big.Upscaler.Read(600, 200));
+            Check(left is { R: > 240, B: < 15 } && right is { R: < 15, B: > 240 }, $"Falsche Farben: {left}, {right}");
+            Check(game.IsActive, "Das Vollbild nimmt dem Spiel den Fokus.");
+            foreach (var (x, y) in new[] { (600, 300), (400, 10) }) // rechts in der Mitte, dann auf dem schwarzen Rand
+            {
+                SetCursorPos(x, y);
+                mouse_event(2, 0, 0, 0, 0);
+                Wait(100);
+                SetCursorPos(x - 200, y);
+                Wait(100);
+                mouse_event(4, 0, 0, 0, 0);
+                Wait(100);
+            }
+            string seen = string.Join(" ", touches.Select(t => $"{t.X},{t.Y},{t.Finger}{(t.Down ? "+" : "-")}").Distinct());
+            Check(seen == "240,90,0+ 160,90,0+ 160,90,0-", $"Falsche Berührungen im Vollbild: {seen}");
+            Check(game.IsActive, "Ein Klick ins Vollbild nimmt dem Spiel den Fokus.");
+            Console.WriteLine($"Hochskalieren in Ordnung, {big.Upscaler.Frames} Bilder.");
+        }
+
+        // Dasselbe über das Spielfenster: hinein, Zoom prüfen, hinaus.
+        var screen = (Width: 320, Height: 180);
+        using (var window = new GameWindow(new WindowInteropHelper(game).Handle, screen.Width, screen.Height, 0, _ => Task.CompletedTask) { Upscale = true })
+        {
+            window.SetFullscreen(true);
+            for (int i = 0; i < 15; i++)
+            {
+                game.Opacity = i % 2 == 0 ? 1 : 0.99;
+                window.Update([]);
+                Wait(150);
+            }
+            Check(window.IsFullscreen && window.Screen.Width > screen.Width * 2, $"Das Spielbild füllt den Monitor nicht: {window.Screen}");
+            Check(window.DescribeUpscaling().StartsWith("FSR") && !window.DescribeUpscaling().Contains(" 0 "), $"Hochskalieren im Vollbild: {window.DescribeUpscaling()}");
+            var bar = new GameBar(new WindowInteropHelper(game).Handle, () => window.Screen);
+            bar.Update(hasGame: true, kiosk: false, fullscreen: true);
+            bar.Introduce();
+            Wait(800);
+            var middle = bar.PointToScreen(new Point(bar.ActualWidth / 2, bar.ActualHeight / 2));
+            Check(bar.IsVisible && WindowFromPoint((int)middle.X, (int)middle.Y) == new WindowInteropHelper(bar).Handle, "Die Leiste liegt nicht über dem hochgerechneten Bild.");
+            bar.Close();
+            window.SetFullscreen(false);
+            Check(window.Screen.Width <= screen.Width + 20 && window.DescribeUpscaling() == "aus", "Nach dem Vollbild bleibt das hochgerechnete Bild stehen.");
+        }
+        game.Close();
+    }
+
+    private static nint WindowFromPoint(int x, int y) => WindowFromPoint((long)(uint)x | (long)y << 32);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint WindowFromPoint(long point);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, uint x, uint y, uint data, nuint extra);
+
     private static void CheckBackups()
     {
         string home = Directory.CreateTempSubdirectory("andromedock-").FullName;
@@ -157,7 +256,7 @@ internal static class Program
         File.WriteAllText(Path.Combine(device, "userdata-qemu.img.qcow2"), "Level 1");
         var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
         bool running = false;
-        var window = new BackupWindow(backups, AndroidProfile.Android14, () => running, () => Task.CompletedTask);
+        var window = new BackupWindow(() => backups, AndroidProfile.Android14, () => running, () => Task.CompletedTask);
         window.Show();
         Click((ButtonBase)window.FindName("CreateButton"));
         Wait(1500);

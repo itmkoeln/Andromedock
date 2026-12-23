@@ -24,7 +24,9 @@ function Wait-Element($id) {
         Start-Sleep 1
     }
     Save-Screen fehler
-    throw "$id ist nicht erschienen."
+    $all = Get-Process Andromedock -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) '$($_.MainWindowTitle)' seit $($_.StartTime)" }
+    $crash = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 1 -ErrorAction SilentlyContinue
+    throw "$id ist nicht erschienen. Prozess $($process.Id) beendet: $($process.HasExited). Vorhanden: $($all -join ', '). $($crash.Message)"
 }
 # Auf dem englischen Windows von GitHub muss die Oberfläche englisch sein, ohne deutsche Reste.
 function Assert-English($where) {
@@ -62,7 +64,7 @@ foreach ($step in @(@('GermanLanguage', 'App auswählen'), @('EnglishLanguage', 
     $old = $process
     (Wait-Element $step[0]).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     if (-not $old.WaitForExit(15000)) { throw 'Die App startet beim Sprachwechsel nicht neu.' }
-    foreach ($i in 1..30) { $process = Get-Process Andromedock -ErrorAction SilentlyContinue | Select-Object -First 1; if ($process) { break }; Start-Sleep 1 }
+    foreach ($i in 1..30) { $process = Get-Process Andromedock -ErrorAction SilentlyContinue | Where-Object Id -ne $old.Id | Select-Object -First 1; if ($process) { break }; Start-Sleep 1 }
     $label = (Wait-Element 'StartButton').Current.Name
     if ($label -ne $step[1]) { throw "Nach dem Sprachwechsel heißt der Knopf '$label' statt '$($step[1])'." }
 }
@@ -78,6 +80,19 @@ Push-Button 'SetupButton'
 Wait-Element 'LicenseText' | Out-Null
 Assert-English Lizenz
 Save-Screen lizenz
+$process | Stop-Process -Force
+$process.WaitForExit()
+
+# Fenster für Updates und Hilfe, von dort zum Melden. Gemeldet wird nichts.
+$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+Push-Button 'HelpButton'
+Wait-Element 'CheckButton' | Out-Null
+Assert-English Hilfe
+Push-Button 'CheckButton'
+Start-Sleep 5
+"Suche: $((Wait-Element 'CheckText').Current.Name)"
+$ours = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+Save-Screen hilfe
 $process | Stop-Process -Force
 $process.WaitForExit()
 

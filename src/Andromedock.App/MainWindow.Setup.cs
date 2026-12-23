@@ -67,12 +67,22 @@ public partial class MainWindow
         if (ready && _retry is { } retry) await retry();
     }
 
-    public async Task CheckForUpdateAsync()
+    /// <returns>Ergebnis für das Hilfefenster.</returns>
+    public async Task<string> CheckForUpdateAsync()
     {
-        if (await _updater.CheckAsync() is not { } version) return;
+        if (await _updater.CheckAsync() is not { } version)
+        {
+            UpdateBar.Visibility = Visibility.Collapsed; // vielleicht stand dort noch eine Version des anderen Wegs
+            return _updater.Problem ?? T("Du hast die neueste Version.");
+        }
         UpdateText.Text = F($"Andromedock {version} ist da.");
         UpdateBar.Visibility = Visibility.Visible;
+        return F($"Andromedock {version} ist da. Installieren kannst du es im Hauptfenster.");
     }
+
+    private void OnHelpClick(object sender, RoutedEventArgs e) => new HelpWindow(CheckForUpdateAsync, () => OnProblemClick(this, new RoutedEventArgs())) { Owner = this }.ShowDialog();
+
+    private async void OnProblemClick(object sender, RoutedEventArgs e) => new ReportWindow(await BuildReportAsync()) { Owner = this }.ShowDialog();
 
     private async void OnUpdateClick(object sender, RoutedEventArgs e)
     {

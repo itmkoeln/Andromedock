@@ -11,16 +11,17 @@
 ## Was es kann
 
 - Android 14, 16 und 17, dazu Android 11 für alte 32-Bit-Spiele, bis 4K und mit der Bildwiederholrate des Monitors
+- Hochskalieren mit FSR 1 auf jeder Grafikkarte
 - Bedienleiste im Spiel, Vollbild, Kiosk-Modus
-- Tasten je Spiel belegen, Steuerung mit Xbox-Gamepad
+- Tasten je Spiel belegen, Steuerung mit Xbox- und PlayStation-Gamepad
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
-- Sicherungen mit allen Spielständen
+- Sicherungen mit allen Spielständen, auch auf ein anderes Laufwerk
 - Updates auf Knopfdruck
 - Oberfläche auf Deutsch und Englisch
 
 ## Gut zu wissen
 
-- Mit echten Spielen bisher nur auf einem PC mit Intel-Prozessor und Nvidia-Grafik getestet. AMD und Intel-Grafik sollten laufen, Rückmeldungen sind willkommen.
+- Mit echten Spielen bisher nur auf einem PC mit Intel-Prozessor und Nvidia-Grafik getestet. AMD und Intel-Grafik sollten laufen, Rückmeldungen sind willkommen, am einfachsten über „Fehler melden“ in der App.
 - Der Prozessor muss Virtualisierung unterstützen. Die nötige Windows-Funktion (WHPX) schaltet Andromedock auf Knopfdruck ein.
 - Spiele, die Emulatoren ausschließen, laufen nicht.
 - Eine Sicherung enthält die Google-Anmeldung. Bitte nie weitergeben.
@@ -42,16 +43,17 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 ## Features
 
 - Android 14, 16 and 17, plus Android 11 for old 32-bit games, up to 4K and at your monitor’s refresh rate
+- Upscaling with FSR 1 on any graphics card
 - Game bar, full screen, kiosk mode
-- Key mapping per game, Xbox gamepad support
+- Key mapping per game, Xbox and PlayStation gamepad support
 - Play Store and Android desktop, installed games appear in the library automatically
-- Backups including all saved progress
+- Backups including all saved progress, also to another drive
 - One-click updates
 - German and English interface
 
 ## Good to know
 
-- So far tested with real games on one PC only, with an Intel processor and Nvidia graphics. AMD and Intel graphics should work, feedback is welcome.
+- So far tested with real games on one PC only, with an Intel processor and Nvidia graphics. AMD and Intel graphics should work, feedback is welcome. The easiest way is “Report a problem” in the app.
 - Your processor must support virtualization. Andromedock turns on the required Windows feature (WHPX) at the click of a button.
 - Games that block emulators will not run.
 - A backup contains your Google sign-in. Never share it.

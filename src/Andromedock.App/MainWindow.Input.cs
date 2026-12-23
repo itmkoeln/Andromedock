@@ -12,7 +12,7 @@ public partial class MainWindow
     private void StartInput(nint emulator)
     {
         var (width, height) = _session.ScreenSize;
-        _input = new GameInput(emulator, width, height, SendTouchesAsync);
+        _input = new GameInput(emulator, width, height, SendTouchesAsync, () => _game?.Screen ?? EmulatorWindow.BoundsOf(emulator));
         _input.BackPressed += async () => await TellAndroidAsync(() => _session.GoBackAsync());
         _input.MenuPressed += () => _bar?.Introduce();
         _input.PadPressed += input => _editor?.Assign(input);
@@ -35,11 +35,12 @@ public partial class MainWindow
     private void EditControls()
     {
         if (_editor is not null || _game is null || _input is null || _starting is not null || _current is not { } app) return;
-        _input.Paused = true;
+        _input.Paused = _game.IsEditing = true;
         var editor = _editor = new ControlsWindow(_controls.Load(app.PackageName), _game.Screen);
         editor.Closed += (_, _) =>
         {
             _editor = null;
+            if (_game is not null) _game.IsEditing = false;
             if (!_controls.TrySave(app.PackageName, editor.Bindings)) SetStatus(T("Die Tastenbelegung ließ sich nicht speichern."));
             if (_input is not { } input) return; // das Spiel ist inzwischen beendet
             UseControls();
