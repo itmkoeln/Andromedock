@@ -9,7 +9,7 @@ dotnet run --no-build --project tests/Andromedock.Tests -- --check-google 2>&1 |
 dotnet run --no-build --project tests/Andromedock.Tests -- --probe create; sed -i "s#\\\\#/#g" $ANDROID_AVD_HOME/andromedock-30.avd/config.ini; grep -E "sysdir|lcd|density" $ANDROID_AVD_HOME/andromedock-30.avd/config.ini
 cd /tmp; for p in io.appium.settings android-apidemos; do npm pack $p >/dev/null 2>&1; done; for t in *.tgz; do mkdir -p x-$t; tar xzf $t -C x-$t; done; APKS=$(find /tmp/x-* -name '*.apk'); cd - >/dev/null
 $S/emulator/emulator -avd andromedock-30 -no-window -no-audio -no-boot-anim -gpu swiftshader -memory 4096 -no-snapshot -port 5580 -grpc 8580 -grpc-use-token >emu.log 2>&1 &
-t0=$SECONDS; for i in $(seq 100); do [ "$($A shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; sleep 3; done; echo "PROBE boot $((SECONDS-t0))s"; sleep 40
+sleep 25; pgrep -f qemu-system >/dev/null || { echo "PROBE Absturz"; head -60 emu.log | cut -c1-250; cat $ANDROID_AVD_HOME/andromedock-30.ini; ls -la $ANDROID_AVD_HOME/andromedock-30.avd; cat $ANDROID_AVD_HOME/andromedock-30.avd/config.ini; exit 1; }; t0=$SECONDS; for i in $(seq 100); do [ "$($A shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; sleep 3; done; echo "PROBE boot $((SECONDS-t0))s"; sleep 40
 for k in ro.product.cpu.abilist ro.product.cpu.abilist32 ro.dalvik.vm.native.bridge ro.build.version.release sys.user.0.ce_available; do echo "PROBE $k=$($A shell getprop $k)"; done
 NDK=$(ls -d $S/ndk/* | tail -1); BT=$(ls -d $S/build-tools/* | tail -1); PL=$(ls -d $S/platforms/android-3* | tail -1); mkdir -p old/lib/armeabi-v7a; echo 'int f(){return 1;}' > f.c
 $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi30-clang -shared f.c -o old/lib/armeabi-v7a/libf.so
