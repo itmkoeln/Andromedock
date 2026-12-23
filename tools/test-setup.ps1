@@ -57,6 +57,17 @@ if ($process.MainWindowHandle -eq 0) { throw 'Die App zeigt kein Fenster.' }
 Assert-English Startseite
 Save-Screen start
 
+# Sprache umschalten: Die App startet dabei neu. Danach zurück, damit der Rest auf Englisch weitergeht.
+foreach ($step in @(@('GermanLanguage', 'App auswählen'), @('EnglishLanguage', 'Choose app'))) {
+    $old = $process
+    (Wait-Element $step[0]).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    if (-not $old.WaitForExit(15000)) { throw 'Die App startet beim Sprachwechsel nicht neu.' }
+    foreach ($i in 1..30) { $process = Get-Process Andromedock -ErrorAction SilentlyContinue | Select-Object -First 1; if ($process) { break }; Start-Sleep 1 }
+    $label = (Wait-Element 'StartButton').Current.Name
+    if ($label -ne $step[1]) { throw "Nach dem Sprachwechsel heißt der Knopf '$label' statt '$($step[1])'." }
+}
+'Sprachwechsel in Ordnung.'
+
 # Beispiel-App öffnen und bis zur Lizenz von Google durchklicken. Zugestimmt wird hier nicht.
 dotnet run --project tests/Andromedock.Tests -c Release --no-build -- --write-sample "$PWD\Releases\beispiel.apk"
 Start-Process "$app\current\Andromedock.exe" "`"$PWD\Releases\beispiel.apk`""

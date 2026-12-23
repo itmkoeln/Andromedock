@@ -15,9 +15,9 @@
                         ToolTip="{t:T 'Sprache'}">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="GermanLanguage" Content="DE" GroupName="Language" AutomationProperties.Name="Deutsch"
-                                     Style="{StaticResource TextSegment}" Click="OnLanguageClick" />
+                                     Style="{StaticResource TextSegment}" Checked="OnLanguageChecked" />
                         <RadioButton x:Name="EnglishLanguage" Content="EN" GroupName="Language" AutomationProperties.Name="English"
-                                     Style="{StaticResource TextSegment}" Click="OnLanguageClick" />
+                                     Style="{StaticResource TextSegment}" Checked="OnLanguageChecked" />
                     </StackPanel>
                 </Border>
                 <Border DockPanel.Dock="Right" Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">

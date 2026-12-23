@@ -31,7 +31,7 @@ public partial class MainWindow : Window
         }).IsChecked = true;
     }
 
-    private void OnLanguageClick(object sender, RoutedEventArgs e)
+    private void OnLanguageChecked(object sender, RoutedEventArgs e)
     {
         var choice = ReferenceEquals(sender, EnglishLanguage) ? LanguageChoice.English : LanguageChoice.German;
         if (choice == LanguageChoice.English == IsEnglish) return;
