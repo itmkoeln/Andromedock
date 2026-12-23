@@ -188,18 +188,24 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
     /// <summary>Hebt die Medienlautstärke an, falls sie auf null steht. Eine gewählte Lautstärke bleibt unverändert.</summary>
     public async Task<string> EnsureAudibleAsync(CancellationToken cancel)
     {
-        string volume = "cmd media_session volume --stream 3";
+        const string volume = "cmd media_session volume --stream 3";
         var current = ParseVolume((await ShellAsync($"{volume} --get", cancel)).Output);
-        if (current is null)
-        {
-            volume = "media volume --stream 3"; // Android 11
-            current = ParseVolume((await ShellAsync($"{volume} --get", cancel)).Output);
-        }
-        if (current is not { } found) return "unbekannt";
+        if (current is not { } found) return await EnsureAudibleOnAndroid11Async(cancel);
         if (found.Level > 0) return $"{found.Level} von {found.Max}";
         int level = Math.Max(1, found.Max * 2 / 3);
         await ShellAsync($"{volume} --set {level}", cancel);
         return $"{level} von {found.Max}, war stumm";
+    }
+
+    /// <summary>Android 11 kennt den Befehl nicht. Die Lautstärke steht dort in den Einstellungen, lauter wird es über die Taste.</summary>
+    private async Task<string> EnsureAudibleOnAndroid11Async(CancellationToken cancel)
+    {
+        const int steps = 10;
+        string text = (await ShellAsync("settings get system volume_music_speaker", cancel)).Output.Trim();
+        if (!int.TryParse(text, CultureInfo.InvariantCulture, out int level)) return "unbekannt"; // noch nie verstellt, also Androids Vorgabe
+        if (level > 0) return $"{level} von 15";
+        await ShellAsync("input keyevent " + string.Join(' ', Enumerable.Repeat("KEYCODE_VOLUME_UP", steps)), cancel);
+        return $"{steps} von 15, war stumm";
     }
 
     internal static (int Level, int Max)? ParseVolume(string output)
