@@ -38,6 +38,7 @@ function Assert-English($where) {
     $names = $names | Where-Object { $_ } | Sort-Object -Unique
     "$where`: $($names.Count) Texte: $(($names | ForEach-Object { $_.Substring(0, [Math]::Min(60, $_.Length)) }) -join ' | ')"
     $german = $names | Where-Object { $_ -ne 'Beispiel' -and $_ -cmatch '[äöüßÄÖÜ„]|\b(ist|nicht|wird|und|oder|der|die|das|kein|mit|von|noch|auf|Spiel|Abbrechen|beenden|starten|Aus|An|Fertig)\b' }
+    $german = @($german | Where-Object { $_ -notmatch 'Thomas Müller' }) # ein Name wird nicht übersetzt
     if ($german) { throw "Deutsche Reste auf $where`: $($german -join ' | ')" }
 }
 function Get-Choice($id) {
