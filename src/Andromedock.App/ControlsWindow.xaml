@@ -20,7 +20,7 @@
                                      Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
                         <RadioButton x:Name="SwipeKind" Content="{t:T 'Wischen'}" Tag="Swipe" GroupName="Kind" Focusable="False"
                                      Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
-                        <RadioButton Content="{t:T 'Stick'}" Tag="Stick" GroupName="Kind" Focusable="False"
+                        <RadioButton Content="Stick" Tag="Stick" GroupName="Kind" Focusable="False"
                                      Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
                     </StackPanel>
                 </Border>
