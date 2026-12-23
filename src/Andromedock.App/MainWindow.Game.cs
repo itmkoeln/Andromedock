@@ -41,7 +41,7 @@ public partial class MainWindow
         if (_game is { IsAlive: true })
         {
             _game.Show(_playing, GameIcon());
-            UpdateBar();
+            ShowBarState();
         }
         _windowTimer.Start();
     }
@@ -65,7 +65,7 @@ public partial class MainWindow
         _game.Show(_playing, GameIcon());
         _game.Update(_emulatorIds);
         _bar = CreateBar(emulator);
-        UpdateBar();
+        ShowBarState();
         WindowState = WindowState.Minimized;
     }
 
@@ -100,7 +100,7 @@ public partial class MainWindow
             _fullscreen = fullscreen; // für den Desktop gilt die Wahl nur dieses eine Mal
             AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Fullscreen = fullscreen });
         }
-        UpdateBar();
+        ShowBarState();
     }
 
     private void ReleaseGameWindow()

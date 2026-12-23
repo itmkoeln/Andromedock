@@ -63,7 +63,7 @@ public partial class MainWindow
     {
         _kiosk = kiosk;
         (kiosk ? KioskOn : KioskOff).IsChecked = true;
-        UpdateBar();
+        ShowBarState();
     }
 
     private GameBar CreateBar(nint emulator)
@@ -78,7 +78,7 @@ public partial class MainWindow
         return bar;
     }
 
-    private void UpdateBar() => _bar?.Update(_current is not null, _kiosk, _game?.IsFullscreen ?? false);
+    private void ShowBarState() => _bar?.Update(_current is not null, _kiosk, _game?.IsFullscreen ?? false);
 
     private async void CloseGame()
     {
@@ -87,7 +87,7 @@ public partial class MainWindow
         _game?.Show(_session.ProfileName, null);
         _game?.SetFullscreen(false);
         _game?.Minimize();
-        UpdateBar();
+        ShowBarState();
         SetStatus($"{app.Label} wird geschlossen…");
         ShowMainWindow();
         await TellAndroidAsync(() => _session.CloseGameAsync());
