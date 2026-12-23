@@ -278,6 +278,8 @@ internal static class English
         ["Entfernt Eintrag und Verknüpfung. Das Spiel und dein Spielstand bleiben in Android."] = "Removes the entry and the shortcut. The game and your progress stay in Android.",
         ["Die Sprache wechselt, sobald du Android beendest und Andromedock neu startest."] = "The language changes once you close Android and restart Andromedock.",
         ["Sprache"] = "Language",
+        ["Das Fenster lässt sich nicht abgreifen."] = "The window cannot be captured.",
+        ["Das Fenster für das Vollbild ließ sich nicht anlegen."] = "The full screen window could not be created.",
         ["Gespeichert wird in {0}"] = "Saved in {0}",
         ["Ort ändern"] = "Change location",
         ["Ordner für Sicherungen wählen"] = "Choose a folder for backups",

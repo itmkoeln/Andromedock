@@ -33,7 +33,7 @@ internal sealed class UpscaleWindow : IDisposable
         Register();
         const uint popup = 0x80000000, noActivate = 0x08000000, toolWindow = 0x80, topmost = 0x8;
         _window = CreateWindowEx(noActivate | toolWindow | topmost, ClassName, "Andromedock", popup, monitor.Left, monitor.Top, monitor.Width, monitor.Height, 0, 0, GetModuleHandle(null), 0);
-        if (_window == 0) throw new InvalidOperationException("Das Fenster für das Vollbild ließ sich nicht anlegen.");
+        if (_window == 0) throw new InvalidOperationException(T("Das Fenster für das Vollbild ließ sich nicht anlegen."));
         Open[_window] = this;
         try
         {

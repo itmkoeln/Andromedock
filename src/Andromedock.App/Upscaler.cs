@@ -93,7 +93,7 @@ internal sealed class Upscaler : IDisposable
         try { _captureDevice = MarshalInspectable<IDirect3DDevice>.FromAbi(shared); }
         finally { Marshal.Release(shared); }
 
-        var item = GraphicsCaptureItem.TryCreateFromWindowId(new Windows.UI.WindowId((ulong)source)) ?? throw new InvalidOperationException("Das Fenster lässt sich nicht abgreifen.");
+        var item = GraphicsCaptureItem.TryCreateFromWindowId(new Windows.UI.WindowId((ulong)source)) ?? throw new InvalidOperationException(T("Das Fenster lässt sich nicht abgreifen."));
         _size = item.Size;
         _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_captureDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, _size);
         _session = _pool.CreateCaptureSession(item);
