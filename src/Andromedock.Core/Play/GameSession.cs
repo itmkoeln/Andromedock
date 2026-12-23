@@ -266,6 +266,7 @@ public sealed class GameSession(AndroidSdk sdk)
         {
             if (_pinned) await UnpinAsync(adb, CancellationToken.None);
             if (package is not null) await adb.CloseAppAsync(package, letItSave: true, CancellationToken.None);
+            await FlushAsync(adb, CancellationToken.None);
             await adb.RunAsync(["emu", "kill"], TimeSpan.FromSeconds(10), CancellationToken.None);
             if (emulator is not null)
             {
@@ -276,6 +277,16 @@ public sealed class GameSession(AndroidSdk sdk)
             }
         }
         emulator?.Dispose();
+    }
+
+    /// <summary>
+    /// Android schreibt Neues erst nach und nach auf seine Platte. Der Schnellstart-Zustand merkt sich den Rest,
+    /// eine Sicherung und ein frischer Start kennen aber nur die Platte: Ohne dies fehlten dort die letzten Sekunden des Spielstands.
+    /// </summary>
+    private async Task FlushAsync(AdbClient adb, CancellationToken cancel)
+    {
+        var result = await adb.RunAsync(["shell", "sync"], TimeSpan.FromSeconds(30), cancel);
+        if (!result.Ok) _log.Add($"sync failed: {result.Output.ReplaceLineEndings(" ")}");
     }
 
     private async Task BootAsync(AndroidProfile profile, HardwarePlan plan, string graphics, bool fresh, IProgress<string> progress, CancellationToken cancel)
@@ -298,6 +309,7 @@ public sealed class GameSession(AndroidSdk sdk)
         if (await adb.RunningAvdAsync(cancel) == avd)
         {
             // Rest eines früheren Laufs: sauber beenden, damit Auflösung und RAM sicher stimmen.
+            await FlushAsync(adb, cancel);
             await adb.RunAsync(["emu", "kill"], TimeSpan.FromSeconds(10), cancel);
             for (int i = 0; i < 30 && await adb.RunningAvdAsync(cancel) is not null; i++) await Task.Delay(1000, cancel);
         }
