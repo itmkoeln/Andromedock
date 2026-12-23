@@ -47,7 +47,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
     public async Task<Backup> CreateAsync(BackupKind kind, DateTime now, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
         if (!HasData) throw new PlayException($"{profile.Name} wurde noch nie gestartet, es gibt nichts zu sichern.");
-        EnsureStopped();
+        await WaitUntilStoppedAsync(cancel);
         string folder = NewFolder(now), temp = folder + Unfinished;
         try
         {
@@ -67,7 +67,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
     /// </summary>
     public async Task RestoreAsync(Backup backup, DateTime now, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
-        EnsureStopped();
+        await WaitUntilStoppedAsync(cancel);
         Delete(Staging);
         try
         {
@@ -105,11 +105,17 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    private void EnsureStopped()
+    /// <summary>Nach dem Beenden läuft der Prozess des Emulators noch einen Moment nach.</summary>
+    private async Task WaitUntilStoppedAsync(CancellationToken cancel)
     {
-        bool running = false;
-        EmulatorProcesses.ForEach(sdk.Root, _ => running = true);
-        if (running) throw new PlayException("Android läuft noch. Beende es zuerst.");
+        for (int i = 0; ; i++)
+        {
+            bool running = false;
+            EmulatorProcesses.ForEach(sdk.Root, _ => running = true);
+            if (!running) return;
+            if (i == 20) throw new PlayException("Android läuft noch. Beende es zuerst.");
+            await Task.Delay(500, cancel);
+        }
     }
 
     private static async Task<long> CopyAsync(string from, string to, IProgress<double>? progress, CancellationToken cancel)
