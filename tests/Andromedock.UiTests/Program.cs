@@ -53,7 +53,7 @@ internal static class Program
         Check(game.IsActive, "Die Leiste nimmt dem Spiel den Fokus.");
         Check(Math.Abs(bar.Left + bar.ActualWidth / 2 - (game.Left + game.ActualWidth / 2)) < 3, "Die Leiste sitzt nicht in der Mitte.");
 
-        foreach (var button in Buttons(bar).Where(b => b.IsVisible)) Click(button);
+        foreach (var button in Buttons(bar).Where(b => b.IsVisible).ToList()) Click(button);
         Check(string.Join(", ", calls) == "Back, Home, CloseGame, Kiosk True, Fullscreen, Exit", $"Falsche Befehle: {string.Join(", ", calls)}");
         Wait(300);
         Check(game.WindowState == WindowState.Minimized && !bar.IsVisible, "Nach dem Minimieren muss die Leiste verschwinden.");
