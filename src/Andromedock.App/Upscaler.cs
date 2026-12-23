@@ -93,13 +93,13 @@ internal sealed class Upscaler : IDisposable
         try { _captureDevice = MarshalInspectable<IDirect3DDevice>.FromAbi(shared); }
         finally { Marshal.Release(shared); }
 
-        var item = GraphicsCaptureItem.TryCreateFromWindowId(new Windows.UI.WindowId((ulong)source)) ?? throw new InvalidOperationException(T("Das Fenster lässt sich nicht abgreifen."));
+        var item = ItemFor(source);
         _size = item.Size;
         _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_captureDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, _size);
         _session = _pool.CreateCaptureSession(item);
         _session.IsCursorCaptureEnabled = false;
         TrySet(() => _session.IsBorderRequired = false);                       // der gelbe Rahmen von Windows
-        TrySet(() => _session.MinUpdateInterval = TimeSpan.FromMilliseconds(1)); // sonst begrenzen neuere Windows-Versionen auf 60 Bilder
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) _session.MinUpdateInterval = TimeSpan.FromMilliseconds(1); // sonst höchstens 60 Bilder
         _pool.FrameArrived += OnFrame;
         _session.StartCapture();
     }
@@ -229,6 +229,23 @@ internal sealed class Upscaler : IDisposable
         }
     }
 
+    /// <summary>Der Weg für Programme ohne Store-Paket.</summary>
+    private static GraphicsCaptureItem ItemFor(nint window)
+    {
+        const string type = "Windows.Graphics.Capture.GraphicsCaptureItem";
+        Guid factoryId = typeof(IItemInterop).GUID, itemId = new("79C3F95B-31F7-4EC2-A464-632EF5D30760");
+        Marshal.ThrowExceptionForHR(WindowsCreateString(type, type.Length, out nint name));
+        try
+        {
+            Marshal.ThrowExceptionForHR(RoGetActivationFactory(name, ref factoryId, out var factory));
+            factory.CreateForWindow(window, ref itemId, out nint item);
+            if (item == 0) throw new InvalidOperationException(T("Das Fenster lässt sich nicht abgreifen."));
+            try { return MarshalInspectable<GraphicsCaptureItem>.FromAbi(item); }
+            finally { Marshal.Release(item); }
+        }
+        finally { _ = WindowsDeleteString(name); }
+    }
+
     /// <summary>Eigenschaften, die es erst in neueren Windows-Versionen gibt.</summary>
     private static void TrySet(Action set)
     {
@@ -239,5 +256,11 @@ internal sealed class Upscaler : IDisposable
     [ComImport, Guid("A9B3D012-3DF2-4EE3-B8D1-8695F457D3C1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface ISurfaceAccess { nint GetInterface(in Guid type); }
 
+    [ComImport, Guid("3628E81B-3CAC-4C60-B7F4-23CE0E0C3356"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IItemInterop { void CreateForWindow(nint window, ref Guid type, out nint item); }
+
+    [DllImport("combase.dll", CharSet = CharSet.Unicode)] private static extern int WindowsCreateString(string text, int length, out nint result);
+    [DllImport("combase.dll")] private static extern int WindowsDeleteString(nint text);
+    [DllImport("combase.dll")] private static extern int RoGetActivationFactory(nint type, ref Guid id, [MarshalAs(UnmanagedType.Interface)] out IItemInterop factory);
     [DllImport("d3d11.dll")] private static extern int CreateDirect3D11DeviceFromDXGIDevice(nint dxgi, out nint device);
 }
