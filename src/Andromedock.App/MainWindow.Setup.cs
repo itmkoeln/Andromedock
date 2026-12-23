@@ -76,10 +76,17 @@ public partial class MainWindow
 
     private async void OnUpdateClick(object sender, RoutedEventArgs e)
     {
-        if (_session.IsRunning || _starting is not null)
+        if (_starting is not null)
         {
-            UpdateText.Text = "Beende zuerst das Spiel, dann lässt sich das Update installieren.";
+            UpdateText.Text = "Gerade läuft noch etwas. Warte es ab oder brich es ab, dann lässt sich das Update installieren.";
             return;
+        }
+        if (_session.IsRunning)
+        {
+            if (MessageBox.Show(this, $"Für das Update wird {_current?.Label ?? _session.ProfileName} beendet.\n\nJetzt beenden und aktualisieren?",
+                    "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            CloseAfterGame = false; // sonst schlösse sich die App vor dem Update
+            await EndAsync("Android ist beendet.");
         }
         UpdateButton.IsEnabled = false;
         try
@@ -87,7 +94,7 @@ public partial class MainWindow
             await _updater.DownloadAsync(percent => Dispatcher.InvokeAsync(() => UpdateText.Text = $"Update wird geladen… {percent} %"));
             if (_session.IsRunning || _starting is not null)
             {
-                UpdateText.Text = "Das Update ist geladen. Beende das Spiel und klicke noch einmal.";
+                UpdateText.Text = "Das Update ist geladen. Klicke noch einmal, sobald du fertig bist.";
                 return;
             }
             _updater.RestartIntoUpdate();

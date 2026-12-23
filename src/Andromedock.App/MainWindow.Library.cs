@@ -143,6 +143,8 @@ public partial class MainWindow
     private void OnRemoveClick(object sender, RoutedEventArgs e)
     {
         if (_app is not { } app || _library.Find(app.PackageName) is not { } entry) return;
+        if (MessageBox.Show(this, $"{entry.App.Label} aus der Bibliothek nehmen?\n\nDas Spiel und dein Spielstand bleiben in Android. In der Bibliothek erscheint es erst wieder, wenn du es neu installierst oder die App-Datei öffnest und startest.",
+                "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _library.Remove(entry, hide: true);
         ShowHome();
     }
