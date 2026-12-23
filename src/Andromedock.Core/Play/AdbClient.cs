@@ -201,11 +201,13 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
     private async Task<string> EnsureAudibleOnAndroid11Async(CancellationToken cancel)
     {
         const int steps = 10;
-        string text = (await ShellAsync("settings get system volume_music_speaker", cancel)).Output.Trim();
-        if (!int.TryParse(text, CultureInfo.InvariantCulture, out int level)) return "unbekannt"; // noch nie verstellt, also Androids Vorgabe
+        if (await Read() is not { } level) return "unbekannt"; // noch nie verstellt, also Androids Vorgabe
         if (level > 0) return $"{level} von 15";
         await ShellAsync("input keyevent " + string.Join(' ', Enumerable.Repeat("KEYCODE_VOLUME_UP", steps)), cancel);
-        return $"{steps} von 15, war stumm";
+        await Task.Delay(1000, cancel);
+        return $"{await Read()} von 15, war stumm"; // die ersten Tastendrücke öffnen nur die Anzeige
+
+        async Task<int?> Read() => int.TryParse((await ShellAsync("settings get system volume_music_speaker", cancel)).Output.Trim(), CultureInfo.InvariantCulture, out int value) ? value : null;
     }
 
     internal static (int Level, int Max)? ParseVolume(string output)
