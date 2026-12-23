@@ -22,7 +22,10 @@ if (args is ["--probe", var file])
     }
     var a = new AdbClient(dev, "emulator-5580"); await a.StartServerAsync(no); await Task.Delay(6000);
     Console.WriteLine("PROBE Lautstärke " + await a.EnsureAudibleAsync(no));
-    Console.WriteLine("PROBE Lautstärke roh " + (await a.ShellAsync("media volume --stream 3 --get", no)).Output.ReplaceLineEndings(" | "));
+    async Task<string> V() { await Task.Delay(1500); return (await a.ShellAsync("settings get system volume_music_speaker", no)).Output.Trim(); }
+    await a.ShellAsync("input keyevent " + string.Join(' ', Enumerable.Repeat("KEYCODE_VOLUME_DOWN", 18)), no); Console.WriteLine("PROBE stumm gestellt: " + await V());
+    Console.WriteLine("PROBE Lautstärke " + await a.EnsureAudibleAsync(no) + " -> " + await V());
+    Console.WriteLine("PROBE Lautstärke " + await a.EnsureAudibleAsync(no) + " -> " + await V());
     var lib = new LibraryStore("/tmp/lib"); await new LibrarySync(lib).RunAsync(a, AndroidProfile.Android11, no);
     Console.WriteLine("PROBE Bibliothek " + string.Join(", ", lib.Load().Select(e => $"{e.App.Label} [{string.Join(' ', e.App.Abis)}] {e.Profile.Name}")));
     return 0;
