@@ -36,7 +36,7 @@ Der zweite Befehl zeigt, was Andromedock in einer App erkennt, der dritte prüft
 
 ## Neue Version veröffentlichen
 
-1. Versionsnummer in `Directory.Build.props` erhöhen.
+1. Versionsnummer in `Directory.Build.props` erhöhen und `NEUIGKEITEN.md` anpassen. Der Text erscheint öffentlich beim Release.
 2. Den Stand mit `v` und derselben Nummer markieren, zum Beispiel `v0.6.0`, und die Markierung pushen.
 3. GitHub baut, testet und legt Setup und Update in `Andromedock-Releases` ab. Dafür braucht dieses Repo das Secret `RELEASES_TOKEN`.
 

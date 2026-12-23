@@ -33,5 +33,5 @@ jobs:
           TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           if (-not $env:TOKEN) { throw 'Das Secret RELEASES_TOKEN fehlt.' }
-          vpk upload github --repoUrl $env:RELEASES --token $env:TOKEN --publish --releaseName "Andromedock $env:GITHUB_REF_NAME" --tag $env:GITHUB_REF_NAME --targetCommitish main
+          vpk upload github --repoUrl $env:RELEASES --token $env:TOKEN --publish --releaseName "Andromedock $env:GITHUB_REF_NAME Beta" --tag $env:GITHUB_REF_NAME --targetCommitish main
           if ($LASTEXITCODE -ne 0) { throw 'Das Hochladen ist fehlgeschlagen.' }
