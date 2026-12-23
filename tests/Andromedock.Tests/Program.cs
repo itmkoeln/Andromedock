@@ -3,9 +3,29 @@ using Andromedock.Core;
 using Andromedock.Core.Apk;
 using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
+using Andromedock.Core.Setup;
 using static Andromedock.Tests.Fixtures;
 
 Console.OutputEncoding = Encoding.UTF8;
+
+// Prüft gegen Googles echte Server, ob alle Pakete noch zu finden sind, und installiert das kleinste.
+if (args is ["--check-google"])
+{
+    string folder = Directory.CreateTempSubdirectory("andromedock-").FullName;
+    var sdk = new AndroidSdk(Path.Combine(folder, "sdk"), Path.Combine(folder, "avd"));
+    using var http = new HttpClient();
+    var installer = new AndroidInstaller(sdk, http);
+    foreach (var profile in AndroidProfile.All)
+    {
+        var plan = await installer.PlanAsync(profile);
+        Console.WriteLine($"{profile.Name}: {string.Join(", ", plan.Packages.Select(p => $"{p.Path} {p.Size >> 20} MB"))}, Lizenzen {plan.Licenses.Count}");
+    }
+    var tools = await new AndroidRepository(http).FindAsync("platform-tools");
+    await installer.InstallAsync(new SetupPlan(AndroidProfile.Android14, [tools]), new Progress<SetupProgress>());
+    Console.WriteLine($"platform-tools installiert: {sdk.HasPackage("platform-tools")}, adb: {File.Exists(sdk.Adb)}");
+    Directory.Delete(folder, true);
+    return 0;
+}
 
 // Mit Dateipfaden als Argument: echte Apps analysieren statt Tests ausführen.
 if (args.Length > 0)
@@ -329,14 +349,14 @@ Test("Abgestürzter Emulator und fehlende Einrichtung werden erklärt", () =>
         catch (PlayException e) { True(!session.IsRunning); return $"{e.GetType().Name}: {e.Message}\n{session.Log}"; }
         return "kein Fehler";
     }
-    True(Error(new AndroidSdk(temp, temp), AndroidProfile.Android14).Contains("setup.ps1"));
+    True(Error(new AndroidSdk(temp, temp), AndroidProfile.Android14).Contains("SetupRequiredException"));
     if (OperatingSystem.IsWindows()) return;
     var broken = FakeSdk("exit 1", "[ $1 = -accel-check ] && exit 0; echo 'Not enough disk space' >&2; sleep 0.3; exit 1", out _);
     True(Error(broken, AndroidProfile.Android14).Contains("zu wenig Platz"));
     var noWhpx = FakeSdk("exit 1", "echo 'WHPX is not installed'; exit 6", out _);
     string missing = Error(noWhpx, AndroidProfile.Android14);
     True(missing.StartsWith("HypervisorMissingException") && missing.Contains("WHPX is not installed"));
-    True(Error(broken, AndroidProfile.Android16).Contains("Android 16 ist noch nicht"));
+    True(Error(broken, AndroidProfile.Android16).Contains("Android 16 ist noch nicht eingerichtet"));
 });
 
 Test("Streikt der Grafiktreiber, startet Android im zweiten Anlauf mit automatischer Grafik", () =>
@@ -434,6 +454,57 @@ Test("Lautstärke lesen", () =>
     True(AdbClient.ParseVolume("media: not found") is null);
 });
 
+Test("Einrichtung: Pakete finden, abgebrochenen Download fortsetzen, prüfen, Gerät anlegen", () =>
+{
+    const string image = "system-images;android-34;google_apis_playstore;x86_64";
+    byte[] tools = Zip(("platform-tools/source.properties", [1]), ("platform-tools/adb.exe", [1])),
+        emulator = Zip(("emulator/source.properties", [1])), system = Zip(("x86_64/source.properties", [1]), ("x86_64/system.img", System.Security.Cryptography.RandomNumberGenerator.GetBytes(300_000)));
+    static string Sha(byte[] data) => Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(data)).ToLowerInvariant();
+    static string Entry(string path, string channel, string file, byte[] data, string? os = null, string? sha = null) => $"""
+        <remotePackage path="{path}"><uses-license ref="lizenz"/><channelRef ref="{channel}"/><archives>
+        <archive><complete><size>1</size><checksum>x</checksum><url>falsch.zip</url></complete><host-os>macosx</host-os></archive>
+        <archive><complete><size>{data.Length}</size><checksum>{sha ?? Sha(data)}</checksum><url>{file}</url></complete>{(os is null ? "" : $"<host-os>{os}</host-os>")}</archive>
+        </archives></remotePackage>
+        """;
+    static byte[] Index(params string[] entries) => Encoding.UTF8.GetBytes($"<r:repo xmlns:r=\"x\"><license id=\"lizenz\">Text</license>{string.Concat(entries)}</r:repo>");
+    var files = new Dictionary<string, byte[]>
+    {
+        ["/repository2-3.xml"] = Index(Entry("platform-tools", "channel-0", "tools.zip", tools, "windows"),
+            Entry("emulator", "channel-3", "canary.zip", tools, "windows"), Entry("emulator", "channel-0", "emulator.zip", emulator, "windows")),
+        ["/sys-img/google_apis_playstore/sys-img2-3.xml"] = Index(Entry(image, "channel-0", "image.zip", system)),
+        ["/tools.zip"] = tools, ["/emulator.zip"] = emulator, ["/sys-img/google_apis_playstore/image.zip"] = system,
+    };
+    var server = new Andromedock.Tests.FakeServer(files);
+    using var http = new HttpClient(server);
+    string folder = Path.Combine(temp, "einrichtung");
+    var sdk = new AndroidSdk(Path.Combine(folder, "sdk"), Path.Combine(folder, "avd"));
+    var installer = new AndroidInstaller(sdk, http, new Uri("https://test.invalid/"));
+    var plan = installer.PlanAsync(AndroidProfile.Android14).Result;
+    Equal("platform-tools,emulator," + image, string.Join(',', plan.Packages.Select(p => p.Path)));
+    Equal(1, plan.Licenses.Count);
+
+    server.BreakAfter = 1000; // Verbindung reißt mitten im großen Paket ab
+    try { installer.InstallAsync(plan with { Packages = [plan.Packages[2]] }, new Progress<SetupProgress>()).Wait(); } catch (AggregateException) { }
+    server.BreakAfter = null;
+    True(!sdk.HasPackage(image));
+    if (Environment.GetEnvironmentVariable("CI") is null || new DriveInfo(temp).AvailableFreeSpace > plan.DiskBytes)
+    {
+        installer.InstallAsync(plan, new Progress<SetupProgress>()).Wait();
+        True(server.Resumed);
+        True(sdk.HasPackage(image) && sdk.HasPackage("emulator") && !Directory.EnumerateFileSystemEntries(Path.Combine(sdk.Root, ".download")).Any());
+        string config = File.ReadAllText(sdk.AvdConfig(AndroidProfile.Android14));
+        True(config.Contains("image.sysdir.1=system-images\\android-34\\google_apis_playstore\\x86_64\\\n") && config.Contains("target=android-34\n"));
+        True(File.ReadAllText(Path.Combine(sdk.AvdHome, "andromedock-34.ini")).Contains("andromedock-34.avd\n"));
+        Equal(0, installer.PlanAsync(AndroidProfile.Android14).Result.Packages.Count);
+    }
+
+    // Falsche Prüfsumme: nichts installieren, Rest löschen
+    var bad = new AndroidPackage("kaputt", new Uri("https://test.invalid/tools.zip"), new string('0', 40), tools.Length, "", "");
+    string message = "";
+    try { installer.InstallAsync(new SetupPlan(AndroidProfile.Android14, [bad]), new Progress<SetupProgress>()).GetAwaiter().GetResult(); } catch (PlayException e) { message = e.Message; }
+    True(message.Contains("beschädigt") && !sdk.HasPackage("kaputt"));
+});
+
 Test("Installationsfehler werden übersetzt", () =>
 {
     True(AdbClient.ExplainInstallError("Failure [INSTALL_FAILED_OLDER_SDK: x]").Contains("neuere Android-Version"));
@@ -454,6 +525,9 @@ AndroidSdk FakeSdk(string adb, string emulator, out string log)
         File.WriteAllText(file, $"#!/bin/sh\nD='{root}'\n{script}\n");
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
+    string image = sdk.PackagePath(AndroidProfile.Android14.SystemImage);
+    Directory.CreateDirectory(image);
+    File.WriteAllText(Path.Combine(image, "source.properties"), "");
     string config = sdk.AvdConfig(AndroidProfile.Android14);
     Directory.CreateDirectory(Path.GetDirectoryName(config)!);
     File.WriteAllText(config, "image.sysdir.1=x\n");

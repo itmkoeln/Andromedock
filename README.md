@@ -4,23 +4,31 @@
 
 Android-Apps unter Windows öffnen. Portierung von [ApkStart](https://github.com/RoutineMiku/apkstart) auf C#, .NET 10 und WPF.
 
-**Stand 0.5:** Spiele laufen in einem aufgeräumten Fenster, F11 schaltet auf Vollbild. Gespielte Apps stehen in einer Bibliothek und lassen sich per Desktop-Verknüpfung starten. Andromedock liest Android-Pakete, installiert sie, startet sie im Android-Emulator und misst die Bildrate.
+Andromedock liest Android-Pakete, richtet Android ein, startet Spiele in einem aufgeräumten Fenster und misst die Bildrate.
 
-## Starten
+## Installieren
+
+`Andromedock-Setup.exe` aus [Andromedock-Releases](https://github.com/itmkoeln/Andromedock-Releases/releases) ausführen. Beim ersten Spielstart bietet Andromedock an, Android einzurichten. Fehlt die Windows-Hypervisor-Plattform (WHPX), aktiviert die App sie auf Knopfdruck.
+
+Android und Spielstände liegen in `%LocalAppData%\Andromedock`. Der Ordner bleibt bei einer Deinstallation erhalten.
+
+## Entwickeln
 
 `Andromedock.slnx` in Visual Studio 2026 öffnen (Workload „.NET-Desktopentwicklung“), `Andromedock.App` als Startprojekt festlegen, F5.
 
 ```
-dotnet run --project src/Andromedock.App
 dotnet run --project tests/Andromedock.Tests
 dotnet run --project tests/Andromedock.Tests -- C:\Pfad\app.apk
+dotnet run --project tests/Andromedock.Tests -- --check-google
 ```
 
-Der letzte Befehl zeigt, was Andromedock in einer echten App erkennt.
+Der zweite Befehl zeigt, was Andromedock in einer App erkennt, der dritte prüft Googles Paketlisten.
 
-## Android einrichten
+## Neue Version veröffentlichen
 
-`tools/setup.ps1` richtet .NET 10, Java, adb, den Emulator und die Android-Versionen ein. `-Nur14` oder `-Nur16` lädt nur eine Version. Reine ARM-Spiele brauchen Android 14. Fehlt die Windows-Hypervisor-Plattform (WHPX), aktiviert das Skript sie nach einer Administratorabfrage. Danach ist ein Neustart nötig.
+1. Versionsnummer in `Directory.Build.props` erhöhen.
+2. Den Stand mit `v` und derselben Nummer markieren, zum Beispiel `v0.6.0`, und die Markierung pushen.
+3. GitHub baut, testet und legt Setup und Update in `Andromedock-Releases` ab. Dafür braucht dieses Repo das Secret `RELEASES_TOKEN`.
 
 ## Spiele aus dem Play Store
 
@@ -51,8 +59,9 @@ Andromedock läuft mit Prozessoren von Intel und AMD und mit Grafikkarten von In
 ## Nächste Schritte
 
 1. Spielstände sichern
-2. Tastenbelegung und Gamepad, Android 11, Updates
+2. Tastenbelegung und Gamepad
+3. Android 11 für alte und 32-Bit-Apps
 
 ## Lizenz
 
-Der Lizenzhinweis von ApkStart (MIT) steht in `THIRD-PARTY-NOTICES.txt`. Eine Lizenz für Andromedock selbst ist noch nicht festgelegt.
+MIT, siehe `LICENSE.txt`. Der Lizenzhinweis von ApkStart steht in `THIRD-PARTY-NOTICES.txt`.

@@ -140,3 +140,20 @@ internal static class Fixtures
     private static byte[] U16(int v) => [(byte)v, (byte)(v >> 8)];
     private static byte[] U32(uint v) => [(byte)v, (byte)(v >> 8), (byte)(v >> 16), (byte)(v >> 24)];
 }
+
+/// <summary>Beantwortet Anfragen aus dem Speicher, samt Fortsetzen und Verbindungsabbruch.</summary>
+internal sealed class FakeServer(Dictionary<string, byte[]> files) : HttpMessageHandler
+{
+    public int? BreakAfter { get; set; }
+    public bool Resumed { get; private set; }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+    {
+        if (!files.TryGetValue(request.RequestUri!.AbsolutePath, out byte[]? data)) return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+        int from = (int)(request.Headers.Range?.Ranges.First().From ?? 0);
+        Resumed |= from > 0;
+        data = data[from..];
+        if (BreakAfter is { } limit && data.Length > limit) data = data[..limit];
+        return Task.FromResult(new HttpResponseMessage(from > 0 ? System.Net.HttpStatusCode.PartialContent : System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(data) });
+    }
+}
