@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Andromedock.Core;
+using Andromedock.Core.Apk;
 using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
 
