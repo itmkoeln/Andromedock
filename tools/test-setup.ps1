@@ -24,7 +24,9 @@ function Wait-Element($id) {
         Start-Sleep 1
     }
     Save-Screen fehler
-    throw "$id ist nicht erschienen."
+    $all = Get-Process Andromedock -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) '$($_.MainWindowTitle)' seit $($_.StartTime)" }
+    $crash = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 1 -ErrorAction SilentlyContinue
+    throw "$id ist nicht erschienen. Prozess $($process.Id) beendet: $($process.HasExited). Vorhanden: $($all -join ', '). $($crash.Message)"
 }
 # Auf dem englischen Windows von GitHub muss die Oberfläche englisch sein, ohne deutsche Reste.
 function Assert-English($where) {

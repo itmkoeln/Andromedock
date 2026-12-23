@@ -15,8 +15,8 @@
     <!-- Eigene Main-Methode in Program.cs, deshalb ist App.xaml eine gewöhnliche Seite. -->
     <ApplicationDefinition Remove="App.xaml" />
     <Page Include="App.xaml" />
-    <PackageReference Include="Vortice.Direct3D11" Version="3.*" />
-    <PackageReference Include="Vortice.D3DCompiler" Version="3.*" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.9.0" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <EmbeddedResource Include="../../tools/enable-whpx.ps1" LogicalName="enable-whpx.ps1" />
     <EmbeddedResource Include="Fsr/scale.hlsl" LogicalName="scale.hlsl" />
