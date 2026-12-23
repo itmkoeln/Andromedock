@@ -31,7 +31,9 @@ internal static class Program
 
     private static void Run()
     {
-        new Andromedock.App.App().InitializeComponent();
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        foreach (string theme in new[] { "Dark", "Controls" })
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/Andromedock;component/Themes/{theme}.xaml") });
         var game = new Window { Title = "Spiel", Width = 900, Height = 500, Left = 40, Top = 40, WindowStartupLocation = WindowStartupLocation.Manual, Background = Brushes.SteelBlue };
         game.Show();
         game.Activate();
