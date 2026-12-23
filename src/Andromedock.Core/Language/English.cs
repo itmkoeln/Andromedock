@@ -278,5 +278,10 @@ internal static class English
         ["Entfernt Eintrag und Verknüpfung. Das Spiel und dein Spielstand bleiben in Android."] = "Removes the entry and the shortcut. The game and your progress stay in Android.",
         ["Die Sprache wechselt, sobald du Android beendest und Andromedock neu startest."] = "The language changes once you close Android and restart Andromedock.",
         ["Sprache"] = "Language",
+        ["Einstellungen öffnen, ohne zu starten"] = "Open settings without starting",
+        ["Letzter Lauf ab {0:HH:mm}, {1} Messungen, Ton über {2}"] = "Last run from {0:HH:mm}, {1} measurements, sound through {2}",
+        [". Er war zu kurz, vollständige Werte oben stammen aus einem früheren Lauf."] = ". It was too short, complete values above are from an earlier run.",
+        ["{0}, eingestellt ist inzwischen {1}"] = "{0}, now set to {1}",
+        ["{0} eingestellt, Android läuft nicht"] = "set to {0}, Android is not running",
     };
 }

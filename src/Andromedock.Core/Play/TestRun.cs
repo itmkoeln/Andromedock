@@ -6,16 +6,22 @@ namespace Andromedock.Core.Play;
 public sealed record Sample(double Fps, double? CpuCores);
 
 /// <summary>Messreihe eines Spiels unter einer Android-Version.</summary>
-public sealed class TestRun(string package, string android, string render)
+public sealed class TestRun(string package, string android, string render, SoundOutput sound = SoundOutput.Standard)
 {
     private const int Warmup = 5;       // die ersten 10 Sekunden sind Laden und Übersetzen
     private const int MinimumCount = 15; // danach mindestens 30 Sekunden
 
     private readonly List<Sample> _samples = [];
+    private readonly DateTime _started = DateTime.Now;
 
     public string Package { get; } = package;
     public string Android { get; } = android;
     public string Render { get; } = render;
+
+    /// <summary>Für den Bericht: wann der Lauf war und mit welchem Ton. Zwischen zwei Läufen können Einstellungen gewechselt haben.</summary>
+    public string DescribeCircumstances()
+        => F($"Letzter Lauf ab {_started:HH:mm}, {_samples.Count} Messungen, Ton über {sound}")
+           + (IsComplete ? "" : T(". Er war zu kurz, vollständige Werte oben stammen aus einem früheren Lauf."));
 
     public void Add(Sample sample) => _samples.Add(sample);
 

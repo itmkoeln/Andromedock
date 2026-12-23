@@ -147,16 +147,23 @@ public partial class MainWindow
 
     private async void OnPlayClick(object sender, RoutedEventArgs e) => await PlayAsync();
 
-    private async void OnFreshClick(object sender, RoutedEventArgs e) => await PlayAsync(fresh: true);
+    private async void OnFreshClick(object sender, RoutedEventArgs e) => await RestartFreshAsync();
 
-    private async Task PlayAsync(bool fresh = false)
+    /// <summary>Startet, was die Seite gerade zeigt.</summary>
+    private Task PlayAsync(bool fresh = false)
+        => _app is { } app && _profile is { } profile ? PlayAsync(app, profile, _installed, fresh) : Task.CompletedTask;
+
+    /// <summary>Betrifft das laufende Spiel, auch wenn inzwischen die Seite eines anderen offen ist.</summary>
+    private Task RestartFreshAsync()
+        => _current is { } app && _session.Profile is { } profile ? PlayAsync(app, profile, installed: true, fresh: true) : PlayAsync(fresh: true);
+
+    private async Task PlayAsync(ApkInfo app, AndroidProfile profile, bool installed, bool fresh)
     {
-        if (_app is not { } app || _profile is not { } profile) return;
         _wasFresh = fresh;
         await RunAsync(app, profile, async (progress, cancel) =>
         {
-            await _session.PlayAsync(app, profile, HardwareInfo.RamGb, progress, Render, _installed, fresh, cancel);
-            Remember();
+            await _session.PlayAsync(app, profile, HardwareInfo.RamGb, progress, Render, installed, fresh, cancel);
+            Remember(app, profile);
             return _ownWindow ? F($"{app.Label} läuft. Die Bedienleiste erscheint, wenn du mit der Maus oben in die Mitte fährst.") : F($"{app.Label} läuft im Fenster des Emulators.");
         });
     }
@@ -211,7 +218,7 @@ public partial class MainWindow
             if (status is null) return;
             if (app is not null)
             {
-                _run = new TestRun(app.PackageName, profile.Name, _session.RenderLabel);
+                _run = new TestRun(app.PackageName, profile.Name, _session.RenderLabel, _session.Sound ?? _sound);
                 _runs.Add(_run);
             }
             _fpsTimer.Start();
@@ -307,7 +314,7 @@ public partial class MainWindow
             if (sample is not null) _run?.Add(sample);
             if (sample is not null) _windowInfo = EmulatorWindow.Describe(_session.EmulatorProcessIds);
             // Aus dem Play Store: erst merken, wenn das Spiel wirklich installiert ist und läuft.
-            if (sample is not null && !_installed && _run?.Package == _app?.PackageName) Remember();
+            if (sample is not null && !_installed && _run?.Package == _app?.PackageName && _current is { } current && _session.Profile is { } running) Remember(current, running);
             // Ein Ladebildschirm darf kurz stehen, 20 Sekunden fast ohne neues Bild sind verdächtig.
             _stalled = sample is null || sample.Fps < 3 ? _stalled + 1 : 0;
             _hasDrawn |= sample is { Fps: >= 3 };
@@ -315,7 +322,7 @@ public partial class MainWindow
             {
                 // Von Anfang an schwarz: Der gespeicherte Zustand ist unbrauchbar. Einmal selbst neu starten statt den Nutzer rätseln zu lassen.
                 _fpsTimer.Stop();
-                _ = PlayAsync(fresh: true);
+                _ = RestartFreshAsync();
                 return;
             }
             if (_stalled >= 10)
@@ -336,11 +343,13 @@ public partial class MainWindow
         try { android = await _session.DescribeSoundAsync(); }
         catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { android = T("nicht abfragbar"); }
 
+        string output = _session.Sound is { } used && used != _sound ? F($"{used}, eingestellt ist inzwischen {_sound}")
+            : _session.Sound is null ? F($"{_sound} eingestellt, Android läuft nicht") : $"{_sound}";
         var state = _loudest ?? HostAudio.Read(_session.EmulatorProcessIds);
         string windows = state is null ? T("der Emulator hat keine Tonausgabe geöffnet")
             : $"{state.Device}, {(state.Peak > 0.001f ? F($"Signal kommt an (Spitze {state.Peak:0%})") : T("kein Signal"))}, "
               + (state.Muted ? T("im Mixer stumm") : F($"Mixer {state.Volume:0%}"));
-        return F($"Android: {android}, Lautstärke {_session.Volume}\nWindows: {windows}\nStandardgerät: {HostAudio.DefaultDevice}\nAusgabeweg: {_sound}");
+        return F($"Android: {android}, Lautstärke {_session.Volume}\nWindows: {windows}\nStandardgerät: {HostAudio.DefaultDevice}\nAusgabeweg: {output}");
     }
 
     private async void OnReportClick(object sender, RoutedEventArgs e)
@@ -350,6 +359,7 @@ public partial class MainWindow
         try { screen = await _session.DescribeScreenAsync(); }
         catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { screen = T("nicht abfragbar"); }
         string measured = _app is null ? "" : Comparison.Describe(_runs, _app.PackageName);
+        if (_runs.LastOrDefault(r => r.Package == _app?.PackageName) is { } last) measured += "\n" + last.DescribeCircumstances();
         string report = $"""
             Andromedock {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}
             App: {_playing} {_app?.VersionName}, {string.Join(", ", _app?.Abis ?? [])}
