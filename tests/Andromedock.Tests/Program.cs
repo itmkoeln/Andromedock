@@ -9,6 +9,25 @@ using static Andromedock.Tests.Fixtures;
 Console.OutputEncoding = Encoding.UTF8;
 
 // Prüft gegen Googles echte Server, ob alle Pakete noch zu finden sind, und installiert das kleinste.
+if (args is ["--probe", var file])
+{
+    string root = Environment.GetEnvironmentVariable("ANDROID_HOME")!; var no = CancellationToken.None;
+    var dev = new AndroidSdk(root, Environment.GetEnvironmentVariable("ANDROID_AVD_HOME")!);
+    if (file == "create")
+    {
+        new AndroidInstaller(dev, new HttpClient()).CreateDevice(AndroidProfile.Android11);
+        string c = dev.AvdConfig(AndroidProfile.Android11);
+        File.WriteAllText(c, AvdConfig.Patch(File.ReadAllText(c), HardwarePlan.For(2048, AppOrientation.Landscape, 16, 8)));
+        return 0;
+    }
+    var a = new AdbClient(dev, "emulator-5580"); await a.StartServerAsync(no); await Task.Delay(6000);
+    Console.WriteLine("PROBE Lautstärke " + await a.EnsureAudibleAsync(no));
+    Console.WriteLine("PROBE Lautstärke roh " + (await a.ShellAsync("media volume --stream 3 --get", no)).Output.ReplaceLineEndings(" | "));
+    var lib = new LibraryStore("/tmp/lib"); await new LibrarySync(lib).RunAsync(a, AndroidProfile.Android11, no);
+    Console.WriteLine("PROBE Bibliothek " + string.Join(", ", lib.Load().Select(e => $"{e.App.Label} [{string.Join(' ', e.App.Abis)}] {e.Profile.Name}")));
+    return 0;
+}
+
 // Kleine Beispiel-App für den Test des Setups auf GitHub.
 if (args is ["--write-sample", var sample])
 {
