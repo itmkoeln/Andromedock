@@ -16,12 +16,12 @@
 - Tasten je Spiel belegen, Steuerung mit Xbox- und PlayStation-Gamepad
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
 - Sicherungen mit allen Spielständen, auch auf ein anderes Laufwerk
-- Updates auf Knopfdruck
+- Updates auf Knopfdruck, wahlweise stabil oder als Vorschau
 - Oberfläche auf Deutsch und Englisch
 
 ## Gut zu wissen
 
-- Mit echten Spielen bisher nur auf einem PC mit Intel-Prozessor und Nvidia-Grafik getestet. AMD und Intel-Grafik sollten laufen, Rückmeldungen sind willkommen, am einfachsten über „Fehler melden“ in der App.
+- Mit echten Spielen bisher nur auf einem PC mit Intel-Prozessor und Nvidia-Grafik getestet. AMD und Intel-Grafik sollten laufen, Rückmeldungen sind willkommen, am einfachsten über „Fehler melden“ in der App. Fragen beantworten wir auf [Discord](https://itm.ovh/discord-andromedock).
 - Der Prozessor muss Virtualisierung unterstützen. Die nötige Windows-Funktion (WHPX) schaltet Andromedock auf Knopfdruck ein.
 - Spiele, die Emulatoren ausschließen, laufen nicht.
 - Eine Sicherung enthält die Google-Anmeldung. Bitte nie weitergeben.
@@ -48,12 +48,12 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Key mapping per game, Xbox and PlayStation gamepad support
 - Play Store and Android desktop, installed games appear in the library automatically
 - Backups including all saved progress, also to another drive
-- One-click updates
+- One-click updates, stable or preview
 - German and English interface
 
 ## Good to know
 
-- So far tested with real games on one PC only, with an Intel processor and Nvidia graphics. AMD and Intel graphics should work, feedback is welcome. The easiest way is “Report a problem” in the app.
+- So far tested with real games on one PC only, with an Intel processor and Nvidia graphics. AMD and Intel graphics should work, feedback is welcome. The easiest way is “Report a problem” in the app. For questions, join us on [Discord](https://itm.ovh/discord-andromedock).
 - Your processor must support virtualization. Andromedock turns on the required Windows feature (WHPX) at the click of a button.
 - Games that block emulators will not run.
 - A backup contains your Google sign-in. Never share it.

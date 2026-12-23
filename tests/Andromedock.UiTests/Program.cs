@@ -166,6 +166,7 @@ internal static class Program
         bool reported = false;
         var help = new HelpWindow(() => Task.FromResult("fertig"), () => reported = true);
         help.Show();
+        Check(((Button)help.FindName("DiscordButton")).IsVisible, "Der Discord-Knopf fehlt.");
         Click((Button)help.FindName("CheckButton"));
         Wait(200);
         Check(((TextBlock)help.FindName("CheckText")).Text == "fertig", "Die Suche nach Updates zeigt kein Ergebnis.");
