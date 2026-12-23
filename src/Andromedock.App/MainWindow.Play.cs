@@ -1,0 +1,372 @@
+using System.ComponentModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using Andromedock.Core;
+using Andromedock.Core.Apk;
+using Andromedock.Core.Play;
+using Andromedock.Core.Runtime;
+
+namespace Andromedock.App;
+
+/// <summary>Der Teil des Fensters, der Android steuert.</summary>
+public partial class MainWindow
+{
+    private readonly GameSession _session = new(AndroidSdk.Default);
+    private readonly DispatcherTimer _fpsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly List<TestRun> _runs = [];
+    private TestRun? _run;
+    private CancellationTokenSource? _starting;
+    private ApkInfo? _app;
+    private AndroidProfile? _profile;
+    private RenderResolution _resolution;
+    private Supersampling _supersampling;
+    private bool _matchRefreshRate;
+    private SoundOutput _sound;
+    private HostAudioState? _loudest;
+    private string _playing = "";
+    private string _lastError = "";
+    private int _stalled;
+    private bool _hasDrawn, _wasFresh;
+    private bool _measuring, _closing;
+
+    private void InitializePlay()
+    {
+        var settings = AppSettings.Load(AppSettings.DefaultPath);
+        (_resolution, _supersampling, _matchRefreshRate) = (settings.Resolution, settings.Supersampling, settings.MatchRefreshRate);
+        RefreshMonitor.Content = $"Monitor ({HardwareInfo.RefreshRate} Hz)";
+        _sound = settings.Sound == SoundOutput.WinAudio ? SoundOutput.WinAudio : SoundOutput.DirectSound;
+        (_sound switch
+        {
+            SoundOutput.WinAudio => SoundWin,
+            _ => SoundDirect,
+        }).IsChecked = true;
+        (_matchRefreshRate ? RefreshMonitor : Refresh60).IsChecked = true;
+        (_resolution switch
+        {
+            RenderResolution.Qhd => QhdResolution,
+            RenderResolution.Uhd => UhdResolution,
+            _ => AutoResolution,
+        }).IsChecked = true;
+        (_supersampling switch
+        {
+            Supersampling.X15 => Super15,
+            Supersampling.X2 => Super2,
+            _ => SuperOff,
+        }).IsChecked = true;
+        ShowRenderSize();
+        InitializeGame(settings);
+        _fpsTimer.Tick += OnFpsTick;
+        Closing += OnClosing;
+    }
+
+    private void ShowPlayFor(ApkInfo app, AndroidProfile? best)
+    {
+        _app = app;
+        var reports = CompatibilityAdvisor.Evaluate(app, HardwareInfo.RamGb);
+        foreach (var (button, profile) in ProfileButtons)
+        {
+            button.IsEnabled = reports.Any(r => r.Profile == profile && r.Level != CompatibilityLevel.Blocked);
+            button.IsChecked = profile == best;
+        }
+        SelectProfile(best);
+        ShowComparison();
+    }
+
+    private (RadioButton Button, AndroidProfile Profile)[] ProfileButtons =>
+        [(Android14, AndroidProfile.Android14), (Android16, AndroidProfile.Android16), (Android17, AndroidProfile.Android17)];
+
+    private void OnProfileChecked(object sender, RoutedEventArgs e)
+        => SelectProfile(ProfileButtons.FirstOrDefault(p => ReferenceEquals(p.Button, sender)).Profile);
+
+    private void SelectProfile(AndroidProfile? profile)
+    {
+        _profile = profile;
+        PlayButton.Content = profile is null ? "Nicht spielbar" : $"Mit {profile.Name} starten";
+        PlayButton.IsEnabled = StoreButton.IsEnabled = profile is not null && _starting is null;
+    }
+
+    private void ShowComparison()
+    {
+        string text = _app is null ? "" : Comparison.Describe(_runs, _app.PackageName);
+        ComparisonText.Text = text;
+        ComparisonText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnResolutionChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse(tag, out RenderResolution choice) || choice == _resolution) return;
+        _resolution = choice;
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Resolution = choice });
+        ShowRenderSize();
+    }
+
+    private void OnSupersamplingChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse(tag, out Supersampling choice) || choice == _supersampling) return;
+        _supersampling = choice;
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Supersampling = choice });
+        ShowRenderSize();
+    }
+
+    private void OnRefreshRateChecked(object sender, RoutedEventArgs e)
+    {
+        bool match = ReferenceEquals(sender, RefreshMonitor);
+        if (match == _matchRefreshRate) return;
+        _matchRefreshRate = match;
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { MatchRefreshRate = match });
+        ShowRenderSize();
+    }
+
+    private void OnSoundChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse(tag, out SoundOutput choice) || choice == _sound) return;
+        _sound = choice;
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Sound = choice });
+        ShowRenderSize();
+    }
+
+    private RenderSettings Render => new(_resolution, _supersampling, Math.Min(HardwareInfo.Display.Width, HardwareInfo.Display.Height),
+        _matchRefreshRate ? HardwareInfo.RefreshRate : 60, _sound);
+
+    private void ShowRenderSize()
+    {
+        var (width, height) = GameSession.PreviewSize(Render, HardwareInfo.RamGb);
+        var display = HardwareInfo.Display;
+        string text = $"Rendert in {width} × {height}, dein Monitor hat {display.Width} × {display.Height}.";
+        if (_session.IsRunning) text += " Gilt nach erneutem Start des Spiels.";
+        else if (height > 2160) text += " Das braucht eine sehr starke Grafikkarte.";
+        RenderSizeText.Text = text;
+    }
+
+    private async void OnPlayClick(object sender, RoutedEventArgs e) => await PlayAsync();
+
+    private async void OnFreshClick(object sender, RoutedEventArgs e) => await PlayAsync(fresh: true);
+
+    private Task PlayAsync(bool fresh = false) => RunAsync(async (app, profile, progress, cancel) =>
+    {
+        _wasFresh = fresh;
+        await _session.PlayAsync(app, profile, HardwareInfo.RamGb, progress, Render, _installed, fresh, cancel);
+        Remember();
+        return _ownWindow ? $"{app.Label} läuft. F11 schaltet auf Vollbild, Esc ist die Zurück-Taste von Android." : $"{app.Label} läuft im Fenster des Emulators.";
+    });
+
+    private async void OnStoreClick(object sender, RoutedEventArgs e) => await RunAsync(async (app, profile, progress, cancel) =>
+    {
+        bool opened = await _session.OpenStoreAsync(app, profile, HardwareInfo.RamGb, progress, () => ConfirmRemoval(app), Render, cancel);
+        return opened
+            ? "Melde dich im Android-Fenster beim Play Store an, installiere das Spiel und öffne es dort. Die Messung läuft dann von selbst."
+            : null;
+    });
+
+    private bool ConfirmRemoval(ApkInfo app)
+    {
+        ShowMainWindow();
+        return MessageBox.Show(this,
+        $"{app.Label} wurde aus einer Datei installiert. Für die Installation aus dem Play Store muss diese Fassung samt Spielstand in Android entfernt werden.\n\nJetzt entfernen?",
+        "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+    }
+
+    /// <summary>Gemeinsamer Ablauf für alles, was Android startet. Die Aktion liefert den Statustext oder null bei Ablehnung.</summary>
+    private async Task RunAsync(Func<ApkInfo, AndroidProfile, IProgress<string>, CancellationToken, Task<string?>> action)
+    {
+        if (_app is not { } app || _profile is not { } profile || _starting is not null) return;
+
+        _starting = new CancellationTokenSource();
+        _fpsTimer.Stop();
+        _run = null;
+        _loudest = null;
+        _windowInfo = "";
+        (_playing, _lastError) = (app.Label, "");
+        _stalled = 0;
+        _hasDrawn = false;
+        FreshButton.Visibility = Visibility.Collapsed;
+        PlayButton.IsEnabled = StoreButton.IsEnabled = false;
+        ReportButton.Visibility = WhpxButton.Visibility = Visibility.Collapsed;
+        StopButton.Content = "Abbrechen";
+        StopButton.Visibility = Visibility.Visible;
+        WatchForEmulatorWindow();
+        try
+        {
+            string? status = await action(app, profile, new Progress<string>(SetStatus), _starting.Token);
+            SetStatus(status ?? "Nichts geändert.");
+            if (status is null) return;
+            _run = new TestRun(app.PackageName, profile.Name, _session.RenderLabel);
+            _runs.Add(_run);
+            _fpsTimer.Start();
+        }
+        catch (OperationCanceledException) { SetStatus("Abgebrochen."); }
+        catch (Exception error) when (error is PlayException or IOException or UnauthorizedAccessException
+            or Win32Exception or InvalidDataException)
+        {
+            _lastError = error.Message;
+            SetStatus(error.Message);
+            if (error is HypervisorMissingException) OfferWhpx();
+            ShowMainWindow();
+        }
+        finally
+        {
+            _starting.Dispose();
+            _starting = null;
+            if (!_session.IsRunning) StopWatchingWindow();
+            ShowIdleButtons();
+        }
+    }
+
+    private void OfferWhpx()
+    {
+        if (WhpxSetup.IsVirtualizationOffInFirmware)
+        {
+            SetStatus("Die Virtualisierung ist im BIOS/UEFI ausgeschaltet. Aktiviere dort Intel VT-x oder AMD SVM und versuche es erneut.");
+            return;
+        }
+        WhpxButton.Visibility = Visibility.Visible;
+    }
+
+    private async void OnWhpxClick(object sender, RoutedEventArgs e)
+    {
+        PlayButton.IsEnabled = WhpxButton.IsEnabled = false;
+        SetStatus("WHPX wird eingerichtet. Das kann ein paar Minuten dauern…");
+        var result = await WhpxSetup.EnableAsync();
+        SetStatus(result switch
+        {
+            WhpxResult.Ready => "WHPX ist eingeschaltet. Starte das Spiel erneut. Klappt es nicht, starte zuerst den PC neu.",
+            WhpxResult.RestartRequired => "WHPX ist eingerichtet. Speichere deine Arbeit und starte den PC neu, danach kann es losgehen.",
+            WhpxResult.Declined => "Ohne Administratorrechte lässt sich WHPX nicht einrichten.",
+            _ => "WHPX ließ sich nicht einrichten. Aktiviere „Windows-Hypervisor-Plattform“ unter „Windows-Features aktivieren oder deaktivieren“.",
+        });
+        WhpxButton.IsEnabled = true;
+        WhpxButton.Visibility = result is WhpxResult.Declined or WhpxResult.Failed ? Visibility.Visible : Visibility.Collapsed;
+        PlayButton.IsEnabled = _profile is not null;
+    }
+
+    private async void OnStopClick(object sender, RoutedEventArgs e)
+    {
+        if (_starting is not null) { _starting.Cancel(); return; }
+        await EndAsync("Android ist beendet.");
+    }
+
+    private async Task EndAsync(string message)
+    {
+        _fpsTimer.Stop();
+        PlayButton.IsEnabled = StoreButton.IsEnabled = StopButton.IsEnabled = false;
+        SetStatus("Android wird beendet…");
+        StopWatchingWindow();
+        try { await _session.StopAsync(); }
+        catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { message = error.Message; }
+        SetStatus(message);
+        ShowIdleButtons();
+        AfterGame();
+    }
+
+    private async void OnFpsTick(object? sender, EventArgs e)
+    {
+        if (_measuring) return; // eine langsame Messung darf sich nicht stapeln
+        if (_session.HasStopped) { await EndAsync("Android wurde geschlossen."); return; }
+        _measuring = true;
+        try
+        {
+            var audio = HostAudio.Read(_session.EmulatorProcessIds);
+            if (audio is not null && audio.Peak >= (_loudest?.Peak ?? 0)) _loudest = audio;
+            var sample = await _session.MeasureAsync();
+            if (!_fpsTimer.IsEnabled) return;
+            if (sample is not null) _run?.Add(sample);
+            if (sample is not null) _windowInfo = EmulatorWindow.Describe(_session.EmulatorProcessIds);
+            // Aus dem Play Store: erst merken, wenn das Spiel wirklich installiert ist und läuft.
+            if (sample is not null && !_installed && _run?.Package == _app?.PackageName) Remember();
+            // Ein Ladebildschirm darf kurz stehen, 20 Sekunden fast ohne neues Bild sind verdächtig.
+            _stalled = sample is null || sample.Fps < 3 ? _stalled + 1 : 0;
+            _hasDrawn |= sample is { Fps: >= 3 };
+            if (_stalled == 7 && !_hasDrawn && !_wasFresh && await _session.IsScreenBlankAsync() && _fpsTimer.IsEnabled && _starting is null)
+            {
+                // Von Anfang an schwarz: Der gespeicherte Zustand ist unbrauchbar. Einmal selbst neu starten statt den Nutzer rätseln zu lassen.
+                _fpsTimer.Stop();
+                _ = PlayAsync(fresh: true);
+                return;
+            }
+            if (_stalled >= 10)
+            {
+                SetStatus($"{_playing} zeichnet kaum noch neue Bilder. Ist das Fenster schwarz, starte Android frisch.");
+                FreshButton.Visibility = Visibility.Visible;
+            }
+            else if (sample is not null) SetStatus($"{_playing} läuft mit {sample.Fps:0} Bildern pro Sekunde.");
+            ShowComparison();
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { }
+        finally { _measuring = false; }
+    }
+
+    private async Task<string> DescribeSoundAsync()
+    {
+        string android;
+        try { android = await _session.DescribeSoundAsync(); }
+        catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { android = "nicht abfragbar"; }
+
+        var state = _loudest ?? HostAudio.Read(_session.EmulatorProcessIds);
+        string windows = state is null ? "der Emulator hat keine Tonausgabe geöffnet"
+            : $"{state.Device}, {(state.Peak > 0.001f ? $"Signal kommt an (Spitze {state.Peak:0%})" : "kein Signal")}, "
+              + (state.Muted ? "im Mixer stumm" : $"Mixer {state.Volume:0%}");
+        return $"Android: {android}, Lautstärke {_session.Volume}\nWindows: {windows}\nStandardgerät: {HostAudio.DefaultDevice}\nAusgabeweg: {_sound}";
+    }
+
+    private async void OnReportClick(object sender, RoutedEventArgs e)
+    {
+        string sound = await DescribeSoundAsync();
+        string screen;
+        try { screen = await _session.DescribeScreenAsync(); }
+        catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { screen = "nicht abfragbar"; }
+        string measured = _app is null ? "" : Comparison.Describe(_runs, _app.PackageName);
+        string report = $"""
+            Andromedock {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}
+            App: {_playing} {_app?.VersionName}, {string.Join(", ", _app?.Abis ?? [])}
+            PC: {HardwareInfo.Describe()}
+            Android: {_session.Setup}
+            Startzeit: {(_session.BootTime is { } boot ? $"{boot.TotalSeconds:0} s" : "nicht gestartet")}
+            Messungen:
+            {(measured.Length > 0 ? measured : "keine")}
+            Ton:
+            {sound}
+            Fenster ({(_ownWindow ? "Andromedock" : "Emulator")}{(_fullscreen ? ", Vollbild" : "")}):
+            {(_windowInfo.Length > 0 ? _windowInfo : "nicht erfasst")}
+            Android-Bild: {screen}
+            Fehler: {(_lastError.Length > 0 ? _lastError : "keiner")}
+
+            Emulator-Meldungen:
+            {_session.ReportLog.Replace(Environment.UserName, "<Benutzer>", StringComparison.OrdinalIgnoreCase)}
+            """;
+        try
+        {
+            Clipboard.SetText(report);
+            ReportButton.Content = "Bericht kopiert";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            ReportButton.Content = "Zwischenablage belegt, nochmal klicken";
+        }
+    }
+
+    private async void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_closing || (!_session.IsRunning && _starting is null)) return;
+        e.Cancel = true; // erst Android sauber beenden, dann schließen
+        _closing = true;
+        _starting?.Cancel();
+        while (_starting is not null) await Task.Delay(100);
+        await EndAsync("Android ist beendet.");
+        Close();
+    }
+
+    private void ShowIdleButtons()
+    {
+        ShowRenderSize();
+        PlayButton.IsEnabled = StoreButton.IsEnabled = _profile is not null && !_closing;
+        StopButton.IsEnabled = true;
+        StopButton.Content = "Android beenden";
+        StopButton.Visibility = _session.IsRunning ? Visibility.Visible : Visibility.Collapsed;
+        ReportButton.Content = "Bericht kopieren";
+        ReportButton.Visibility = Visibility.Visible;
+    }
+
+    private void SetStatus(string text) => PlayStatus.Text = text;
+}

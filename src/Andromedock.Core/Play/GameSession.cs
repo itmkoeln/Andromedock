@@ -1,0 +1,275 @@
+using System.Diagnostics;
+using Andromedock.Core.Apk;
+using Andromedock.Core.Runtime;
+
+namespace Andromedock.Core.Play;
+
+/// <summary>Der Emulator hat sich beim Start beendet, ohne einen bekannten Grund zu nennen.</summary>
+internal sealed class EmulatorCrashedException()
+    : PlayException("Android ist beim Start abgestürzt. Der Bericht enthält die Einzelheiten.");
+
+/// <summary>Startet Android, installiert eine App, öffnet sie und misst die Bildrate.</summary>
+public sealed class GameSession(AndroidSdk sdk)
+{
+    private static readonly TimeSpan BootLimit = TimeSpan.FromMinutes(6);
+
+    private const int BlankLimit = 150; // Kilobyte
+
+    private readonly EmulatorLog _log = new();
+    private Process? _emulator;
+    private AdbClient? _adb;
+    private AndroidProfile? _profile;
+    private HardwarePlan? _plan;
+    private string? _package;
+    private string _graphics = "";
+    private long _measuredFrom;
+    private double? _cpuBefore;
+    private bool _fullSpeed;
+
+    /// <summary>Bildgröße, in der ein Spiel im Querformat gerendert würde.</summary>
+    public static (int Width, int Height) PreviewSize(RenderSettings render, double hostRamGb)
+        => render.Size(HardwarePlan.AutoLines(hostRamGb, Environment.ProcessorCount));
+
+    public bool IsRunning => _adb is not null;
+    public TimeSpan? BootTime { get; private set; }
+
+    /// <summary>Letzte Meldungen des Emulators für den Fehlerbericht.</summary>
+    public string Log => _log.ToString();
+
+    /// <summary>Warnungen und Fehler vollständig, vom Rest nur die letzten Zeilen.</summary>
+    public string ReportLog => _log.Summarize();
+
+    /// <summary>Medienlautstärke in Android, zum Beispiel "5 von 15".</summary>
+    public string Volume { get; private set; } = "unbekannt";
+
+    /// <summary>Bildgröße und Bildrate, mit denen Android wirklich läuft.</summary>
+    public string RenderLabel => _plan is null ? ""
+        : $"{Math.Max(_plan.Width, _plan.Height)} × {Math.Min(_plan.Width, _plan.Height)}, {_plan.RefreshRate} Hz";
+
+    /// <summary>Größe des Android-Bildschirms in Pixeln.</summary>
+    public (int Width, int Height) ScreenSize => _plan is null ? (0, 0) : (_plan.Width, _plan.Height);
+
+    public IReadOnlyCollection<int> EmulatorProcessIds
+    {
+        get
+        {
+            var ids = new List<int>();
+            if (IsRunning) EmulatorProcesses.ForEach(sdk.Root, process => ids.Add(process.Id));
+            return ids;
+        }
+    }
+
+    public async Task<string> DescribeSoundAsync(CancellationToken cancel = default)
+        => _adb is { } adb ? await adb.DescribeSoundAsync(cancel) : "Android läuft nicht";
+
+    /// <summary>Zeigt, ob Android selbst ein Bild hat oder nur das Fenster schwarz bleibt.</summary>
+    public async Task<string> DescribeScreenAsync(CancellationToken cancel = default)
+        => _adb is not { } adb ? "Android läuft nicht"
+            : await adb.ScreenshotKilobytesAsync(cancel) is { } size ? $"Bildschirmfoto {size} KB{(size < BlankLimit ? ", vermutlich einfarbig" : "")}" : "nicht abfragbar";
+
+    public async Task<bool> IsScreenBlankAsync(CancellationToken cancel = default)
+        => _adb is { } adb && await adb.ScreenshotKilobytesAsync(cancel) is < BlankLimit;
+
+    public string Setup => _profile is null || _plan is null ? "kein Android gestartet"
+        : $"{_profile.Name}, {_plan.RamMb} MB RAM, {_plan.Cores} Kerne, {_plan.Width}×{_plan.Height}, {_plan.RefreshRate} Hz, Grafik {_graphics}, Sparmodus {(_fullSpeed ? "aus" : "unverändert")}";
+
+    public async Task PlayAsync(ApkInfo app, AndroidProfile profile, double hostRamGb, IProgress<string> progress,
+        RenderSettings? render = null, bool reuseInstalled = false, bool fresh = false, CancellationToken cancel = default)
+    {
+        if (fresh) await StopAsync();
+        var adb = await EnsureAndroidAsync(app, profile, hostRamGb, progress, render, cancel, fresh);
+        // Installationen aus dem Play Store verwaltet Google samt Zusatzdaten und Updates, die fassen wir nicht an.
+        var source = await adb.InstalledFromAsync(app.PackageName, cancel);
+        bool fromStore = source == InstallSource.PlayStore;
+        if (!fromStore && !(reuseInstalled && source == InstallSource.File))
+        {
+            if (!File.Exists(app.FilePath))
+                throw new PlayException($"{app.Label} ist in {profile.Name} nicht installiert, und die App-Datei gibt es nicht mehr. Zieh sie noch einmal ins Fenster.");
+            progress.Report($"{app.Label} wird installiert…");
+            using var files = await Task.Run(() => PackageFiles.Prepare(app), cancel);
+            await adb.InstallAsync(files.Apks, cancel);
+            await adb.PushObbAsync(app.PackageName, files.Obbs, cancel);
+        }
+
+        progress.Report($"{app.Label} wird geöffnet…");
+        await adb.CloseAppAsync(app.PackageName, letItSave: false, cancel);
+        await RetryAsync("Spielstart", "Die App ist installiert, ließ sich aber nicht starten. Der Bericht enthält Androids Antwort.",
+            () => adb.TryLaunchAsync(app.PackageName, app.LaunchActivity, cancel), cancel);
+        await StartMeasuringAsync(adb, app, cancel);
+    }
+
+    /// <summary>Öffnet die Seite der App im Play Store von Android.</summary>
+    /// <param name="confirmRemoval">Wird gefragt, bevor eine aus einer Datei installierte Fassung samt Daten entfernt wird.</param>
+    /// <returns>false, wenn das Entfernen abgelehnt wurde.</returns>
+    public async Task<bool> OpenStoreAsync(ApkInfo app, AndroidProfile profile, double hostRamGb, IProgress<string> progress,
+        Func<bool> confirmRemoval, RenderSettings? render = null, CancellationToken cancel = default)
+    {
+        var adb = await EnsureAndroidAsync(app, profile, hostRamGb, progress, render, cancel);
+        if (await adb.InstalledFromAsync(app.PackageName, cancel) == InstallSource.File)
+        {
+            // Sonst bietet der Play Store nur "Öffnen" an und das Spiel bleibt ohne Lizenz.
+            if (!confirmRemoval()) return false;
+            await adb.UninstallAsync(app.PackageName, cancel);
+        }
+        progress.Report("Play Store wird geöffnet…");
+        await RetryAsync("Play Store", "Der Play Store ließ sich nicht öffnen. Öffne ihn über das Symbol in Android.",
+            () => adb.TryOpenStoreAsync(app.PackageName, cancel), cancel);
+        await StartMeasuringAsync(adb, app, cancel);
+        return true;
+    }
+
+    /// <summary>Direkt nach dem Hochfahren nimmt Android manche Befehle noch nicht an.</summary>
+    private async Task RetryAsync(string name, string failure, Func<Task<string?>> attempt, CancellationToken cancel)
+    {
+        for (int i = 1; await attempt() is { } answer; i++)
+        {
+            _log.Add($"{name} failed, Versuch {i}: {answer.ReplaceLineEndings(" ")}");
+            if (i == 6) throw new PlayException(failure);
+            await Task.Delay(TimeSpan.FromSeconds(3), cancel);
+        }
+    }
+
+    private async Task StartMeasuringAsync(AdbClient adb, ApkInfo app, CancellationToken cancel)
+    {
+        await adb.ResetFramesAsync(cancel);
+        (_cpuBefore, _measuredFrom) = (null, Stopwatch.GetTimestamp());
+        _package = app.PackageName;
+    }
+
+    private async Task<AdbClient> EnsureAndroidAsync(ApkInfo app, AndroidProfile profile, double hostRamGb, IProgress<string> progress,
+        RenderSettings? render, CancellationToken cancel, bool fresh = false)
+    {
+        sdk.EnsureReady(profile);
+        _package = null;
+
+        var plan = HardwarePlan.For(profile.GuestRamMb, app.Orientation, hostRamGb, Environment.ProcessorCount, render);
+        if (IsRunning && (_profile != profile || _plan != plan || _emulator is { HasExited: true })) await StopAsync();
+        if (!IsRunning)
+        {
+            try
+            {
+                try { await BootAsync(profile, plan, "host", fresh, progress, cancel); }
+                catch (EmulatorCrashedException)
+                {
+                    // Manche Treiber vertragen die direkte Grafikausgabe nicht. Dann wählt der Emulator selbst.
+                    await StopAsync();
+                    progress.Report("Der Grafiktreiber macht Probleme, zweiter Versuch…");
+                    await BootAsync(profile, plan, "auto", fresh, progress, cancel);
+                }
+            }
+            catch { await StopAsync(); throw; }
+        }
+        return _adb!;
+    }
+
+    /// <summary>Durchschnitt seit der letzten Messung; null, solange die App nichts zeichnet.</summary>
+    public async Task<Sample?> MeasureAsync(CancellationToken cancel = default)
+    {
+        if (_adb is not { } adb || _package is not { } package) return null;
+        int? frames = await adb.CountFramesAsync(package, cancel);
+        double seconds = Stopwatch.GetElapsedTime(_measuredFrom).TotalSeconds;
+        double? cpu = await adb.CpuSecondsAsync(package, cancel);
+        double? used = cpu - _cpuBefore;
+        _cpuBefore = cpu;
+        await adb.ResetFramesAsync(cancel);
+        _measuredFrom = Stopwatch.GetTimestamp();
+        return frames is > 0 and var count && seconds > 0.5
+            ? new Sample(count / seconds, used is >= 0 ? used / seconds : null) : null;
+    }
+
+    public bool HasStopped => _emulator is { HasExited: true };
+
+    public async Task StopAsync()
+    {
+        var (adb, emulator, package) = (_adb, _emulator, _package);
+        (_adb, _emulator, _package) = (null, null, null);
+        if (adb is not null && emulator is not { HasExited: true })
+        {
+            if (package is not null) await adb.CloseAppAsync(package, letItSave: true, CancellationToken.None);
+            await adb.RunAsync(["emu", "kill"], TimeSpan.FromSeconds(10), CancellationToken.None);
+            if (emulator is not null)
+            {
+                // Beim Beenden sichert der Emulator den Zustand für den nächsten Schnellstart.
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                try { await emulator.WaitForExitAsync(limit.Token); }
+                catch (OperationCanceledException) { emulator.Kill(entireProcessTree: true); }
+            }
+        }
+        emulator?.Dispose();
+    }
+
+    private async Task BootAsync(AndroidProfile profile, HardwarePlan plan, string graphics, bool fresh, IProgress<string> progress, CancellationToken cancel)
+    {
+        int port = profile.ApiLevel switch { 34 => 5580, 36 => 5582, _ => 5584 };
+        string avd = AndroidSdk.AvdName(profile);
+        var adb = new AdbClient(sdk, $"emulator-{port}");
+        long started = Stopwatch.GetTimestamp();
+        if (graphics == "host") _log.Clear(); // beim zweiten Versuch bleibt der erste Fehler im Bericht
+        (_profile, _plan, _graphics) = (profile, plan, graphics);
+
+        progress.Report("Hardwarebeschleunigung wird geprüft…");
+        var acceleration = await ProcessRunner.RunAsync(sdk.Emulator, ["-accel-check"], sdk.Environment, TimeSpan.FromSeconds(30), cancel);
+        foreach (string line in acceleration.Output.Split('\n')) _log.Add(line);
+        if (!acceleration.Ok) throw new HypervisorMissingException();
+
+        progress.Report($"{profile.Name} wird gestartet…");
+        await adb.StartServerAsync(cancel);
+        if (await adb.RunningAvdAsync(cancel) == avd)
+        {
+            // Rest eines früheren Laufs: sauber beenden, damit Auflösung und RAM sicher stimmen.
+            await adb.RunAsync(["emu", "kill"], TimeSpan.FromSeconds(10), cancel);
+            for (int i = 0; i < 30 && await adb.RunningAvdAsync(cancel) is not null; i++) await Task.Delay(1000, cancel);
+        }
+
+        string config = sdk.AvdConfig(profile);
+        await File.WriteAllTextAsync(config, AvdConfig.Patch(await File.ReadAllTextAsync(config, cancel), plan), cancel);
+
+        _emulator = Process.Start(ProcessRunner.Info(sdk.Emulator,
+        [
+            "-avd", avd, "-port", $"{port}", "-gpu", graphics, "-accel", "on",
+            "-memory", $"{plan.RamMb}", "-cores", $"{plan.Cores}", "-no-boot-anim",
+            "-audio", plan.Sound == SoundOutput.WinAudio ? "winaudio" : "dsound",
+            .. fresh ? ["-no-snapshot-load"] : (string[])[],
+        ], new Dictionary<string, string>(sdk.Environment)
+        {
+            // Vorgabe des Emulators sind 10 ms Vorlauf. Kommt neuer Ton einen Moment zu spät,
+            // spielt der Ringpuffer alten noch einmal ab, und das klingt nach Hall.
+            ["QEMU_DSOUND_LATENCY_MILLIS"] = "60",
+            ["QEMU_DSOUND_BUFSIZE_OUT"] = "32768",
+        }, redirect: true))!;
+        _emulator.OutputDataReceived += (_, e) => _log.Add(e.Data);
+        _emulator.ErrorDataReceived += (_, e) => _log.Add(e.Data);
+        _emulator.BeginOutputReadLine();
+        _emulator.BeginErrorReadLine();
+        _adb = adb;
+        _fullSpeed = false;
+
+        while (true)
+        {
+            _fullSpeed = _fullSpeed || PowerThrottling.TryDisable(sdk.Root);
+            if (_emulator.HasExited) throw StartError(Log);
+            var elapsed = Stopwatch.GetElapsedTime(started);
+            if (elapsed > BootLimit) throw new PlayException("Android ist nach sechs Minuten noch nicht bereit. Der Bericht enthält die Einzelheiten.");
+
+            var state = await adb.ShellAsync("getprop sys.boot_completed", cancel);
+            if (state.Ok && state.Output.Trim() == "1") break;
+            progress.Report(state.Output.Contains("unauthorized", StringComparison.Ordinal)
+                ? "Bitte im Android-Fenster das Debugging erlauben."
+                : $"{profile.Name} wird gestartet… {elapsed.TotalSeconds:0} s. Der erste Start dauert am längsten.");
+            await Task.Delay(1000, cancel);
+        }
+        await adb.WaitUntilUnlockedAsync(cancel);
+        BootTime = Stopwatch.GetElapsedTime(started);
+        // Manche Emulator-Versionen runden ungewöhnliche Werte aus der Konfiguration.
+        await adb.ShellAsync($"wm density {plan.Dpi}", cancel);
+        Volume = await adb.EnsureAudibleAsync(cancel);
+    }
+
+    private static PlayException StartError(string log)
+    {
+        bool Has(string text) => log.Contains(text, StringComparison.OrdinalIgnoreCase);
+        if (Has("disk space")) return new("Auf dem Laufwerk ist zu wenig Platz für Android.");
+        if (Has("Running multiple emulators")) return new("Dieses Android läuft bereits. Schließe das andere Android-Fenster.");
+        return new EmulatorCrashedException();
+    }
+}

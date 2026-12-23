@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Andromedock</AssemblyName>
+    <ApplicationIcon>Assets/andromedock.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../tools/enable-whpx.ps1" LogicalName="enable-whpx.ps1" />
+    <Resource Include="Assets/logo.png" />
+    <Resource Include="Assets/andromedock.ico" />
+    <ProjectReference Include="../Andromedock.Core/Andromedock.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,110 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Andromedock.Core;
+
+namespace Andromedock.App;
+
+/// <summary>Verbindet Android mit dem Spielfenster.</summary>
+public partial class MainWindow
+{
+    private readonly DispatcherTimer _windowTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private IReadOnlyCollection<int> _emulatorIds = [];
+    private GameWindow? _game;
+    private string _windowInfo = "";
+    private bool _ownWindow, _fullscreen;
+
+    /// <summary>Über eine Verknüpfung gestartet: Mit dem Spiel endet dann auch Andromedock.</summary>
+    public bool CloseAfterGame { get; set; }
+
+    private void InitializeGame(AppSettings settings)
+    {
+        (_ownWindow, _fullscreen) = (settings.OwnWindow, settings.Fullscreen);
+        (_ownWindow ? WindowOwn : WindowEmulator).IsChecked = true;
+        _windowTimer.Tick += OnWindowTick;
+    }
+
+    private void OnWindowModeChecked(object sender, RoutedEventArgs e)
+    {
+        bool own = ReferenceEquals(sender, WindowOwn);
+        if (own == _ownWindow) return;
+        _ownWindow = own;
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { OwnWindow = own });
+        ShowRenderSize();
+    }
+
+    private void WatchForEmulatorWindow()
+    {
+        if (_ownWindow) _windowTimer.Start();
+    }
+
+    private void OnWindowTick(object? sender, EventArgs e)
+    {
+        if (_game is { IsAlive: true })
+        {
+            _game.Update(_emulatorIds);
+            // Erst wenn das Spiel offen ist, während des Hochfahrens richtet der Emulator sein Fenster noch selbst ein.
+            if (_starting is null) _game.SetFullscreen(_fullscreen);
+            return;
+        }
+
+        ReleaseGameWindow();
+        _emulatorIds = _session.EmulatorProcessIds;
+        nint emulator = EmulatorWindow.Find(_emulatorIds);
+        if (emulator == 0) return;
+        var (width, height) = _session.ScreenSize;
+        _game = new GameWindow(emulator, _playing, GameIcon(), width, height, new WindowInteropHelper(this).Handle);
+        _game.Update(_emulatorIds);
+        WindowState = WindowState.Minimized;
+    }
+
+    private string? GameIcon()
+    {
+        if (_app is not { } app || Decode(app.Icon) is not { } icon) return null;
+        string path = _library.IconPath(app.PackageName);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            Shortcut.WriteIcon(icon, path);
+            return path;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return File.Exists(path) ? path : null; }
+    }
+
+    private nint OnWindowMessage(nint window, int message, nint wParam, nint lParam, ref bool handled)
+    {
+        if (message != GameWindow.HotkeyMessage || wParam != GameWindow.HotkeyId || _starting is not null) return 0;
+        _fullscreen = !_fullscreen;
+        _game?.SetFullscreen(_fullscreen);
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Fullscreen = _fullscreen });
+        handled = true;
+        return 0;
+    }
+
+    private void ReleaseGameWindow()
+    {
+        _game?.Dispose();
+        _game = null;
+    }
+
+    private void StopWatchingWindow()
+    {
+        _windowTimer.Stop();
+        ReleaseGameWindow();
+    }
+
+    private void AfterGame()
+    {
+        if (_closing) return;
+        if (CloseAfterGame && _lastError.Length == 0) Close();
+        else ShowMainWindow();
+    }
+
+    private void ShowMainWindow()
+    {
+        if (WindowState != WindowState.Minimized) return;
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+}

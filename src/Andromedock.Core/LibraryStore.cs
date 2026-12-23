@@ -1,0 +1,77 @@
+using System.Text.Json;
+using Andromedock.Core.Apk;
+using Andromedock.Core.Runtime;
+
+namespace Andromedock.Core;
+
+/// <param name="ShortcutPath">Von Andromedock angelegte Verknüpfung, damit sie später aktualisiert oder entfernt werden kann.</param>
+public sealed record LibraryEntry(ApkInfo App, int ApiLevel, DateTime LastPlayed, string? ShortcutPath = null)
+{
+    public AndroidProfile Profile => AndroidProfile.All.First(p => p.ApiLevel == ApiLevel);
+}
+
+/// <summary>Die gespielten Apps. Eine Datei je App, damit ein Schaden nie die ganze Bibliothek trifft.</summary>
+public sealed class LibraryStore(string directory)
+{
+    public static LibraryStore Default => new(Path.Combine(Path.GetDirectoryName(AppSettings.DefaultPath)!, "library"));
+
+    public string IconPath(string package) => Path.Combine(directory, $"app-{package}.ico");
+    private string EntryPath(string package) => Path.Combine(directory, $"app-{package}.json");
+
+    /// <summary>Zuletzt gespielte zuerst.</summary>
+    public IReadOnlyList<LibraryEntry> Load()
+    {
+        if (!Directory.Exists(directory)) return [];
+        return [.. Directory.EnumerateFiles(directory, "app-*.json").Select(Read).OfType<LibraryEntry>().OrderByDescending(e => e.LastPlayed)];
+    }
+
+    public LibraryEntry? Find(string package) => ApkReader.IsValidPackageName(package) ? Read(EntryPath(package)) : null;
+
+    public bool TrySave(LibraryEntry entry)
+    {
+        try
+        {
+            Directory.CreateDirectory(directory);
+            string path = EntryPath(entry.App.PackageName), temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(entry));
+            File.Move(temp, path, overwrite: true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    public void Remove(LibraryEntry entry)
+    {
+        foreach (string? path in new[] { EntryPath(entry.App.PackageName), IconPath(entry.App.PackageName), entry.ShortcutPath })
+        {
+            try { if (path is not null) File.Delete(path); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private static LibraryEntry? Read(string path)
+    {
+        try
+        {
+            var entry = JsonSerializer.Deserialize<LibraryEntry>(File.ReadAllText(path));
+            // Paketname und Version landen in Pfaden und adb-Befehlen, deshalb auch hier prüfen.
+            return entry?.App is { Label.Length: > 0, Abis: not null, LegacyPageSizeLibraries: not null } app
+                   && ApkReader.IsValidPackageName(app.PackageName)
+                   && AndroidProfile.All.Any(p => p.ApiLevel == entry.ApiLevel) ? entry : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+}
+
+/// <summary>Was beim Start gewünscht ist: eine Datei öffnen oder ein Spiel aus der Bibliothek starten.</summary>
+public sealed record LaunchRequest(string? File, string? Package)
+{
+    public const string PlayOption = "--play";
+
+    public static LaunchRequest Parse(IReadOnlyList<string> args) => args switch
+    {
+        [PlayOption, var package, ..] when ApkReader.IsValidPackageName(package) => new(null, package),
+        [var file, ..] when !file.StartsWith("--", StringComparison.Ordinal) => new(file, null),
+        _ => new(null, null),
+    };
+}

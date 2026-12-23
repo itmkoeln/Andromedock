@@ -1,0 +1,142 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Andromedock.Core.Play;
+
+namespace Andromedock.App;
+
+/// <summary>
+/// Macht aus dem Emulator-Fenster das Spielfenster: Name und Icon des Spiels, keine Leiste, Vollbild mit F11.
+/// Das Fenster bleibt eigenständig. In ein fremdes Fenster eingebettet, zeigt der Emulator kein Bild mehr.
+/// </summary>
+internal sealed class GameWindow : IDisposable
+{
+    public const int HotkeyMessage = 0x0312, HotkeyId = 1;
+    private const int KeyF11 = 0x7A, NoRepeat = 0x4000, MaxCorrections = 3, SteadyTicks = 4;
+
+    private readonly nint _window, _icon, _hotkeyOwner;
+    private readonly string _title;
+    private readonly int _screenWidth, _screenHeight;
+    private nint _framedStyle;
+    private PixelRect _windowedBounds;
+    private PixelRect _lastWindow, _lastScreen;
+    private int _corrections, _steady;
+    private bool _hotkeyActive;
+    private Window? _backdrop;
+
+    /// <param name="hotkeyOwner">Unser eigenes Fenster. Die Tasten landen sonst im Emulator, einem fremden Prozess.</param>
+    public GameWindow(nint window, string title, string? iconFile, int screenWidth, int screenHeight, nint hotkeyOwner)
+    {
+        (_window, _title, _screenWidth, _screenHeight, _hotkeyOwner) = (window, title, screenWidth, screenHeight, hotkeyOwner);
+        if (iconFile is not null) _icon = EmulatorWindow.LoadIcon(iconFile);
+    }
+
+    public bool IsAlive => EmulatorWindow.IsAlive(_window);
+    public bool IsFullscreen { get; private set; }
+
+    public void Activate() => EmulatorWindow.Activate(_window);
+
+    /// <summary>Regelmäßig aufrufen: Der Emulator setzt Titel, Icon und Leiste gelegentlich zurück.</summary>
+    public void Update(IReadOnlyCollection<int> processIds)
+    {
+        if (EmulatorWindow.SetTitle(_window, _title) && _icon != 0) EmulatorWindow.SetIcon(_window, _icon);
+        EmulatorWindow.HideToolbar(processIds);
+        SetHotkey(EmulatorWindow.IsForeground(_window));
+        if (!IsFullscreen) return;
+
+        if (_backdrop is not null)
+        {
+            bool visible = !EmulatorWindow.IsMinimized(_window);
+            _backdrop.Visibility = visible ? Visibility.Visible : Visibility.Hidden;
+            if (visible) EmulatorWindow.PlaceBehind(new WindowInteropHelper(_backdrop).Handle, _window, EmulatorWindow.MonitorOf(_window));
+        }
+        AlignScreen();
+    }
+
+    public void SetFullscreen(bool fullscreen)
+    {
+        if (fullscreen == IsFullscreen || !IsAlive) return;
+        IsFullscreen = fullscreen;
+        if (!fullscreen)
+        {
+            CloseBackdrop();
+            EmulatorWindow.RestoreFrame(_window, _framedStyle);
+            EmulatorWindow.Move(_window, _windowedBounds);
+            return;
+        }
+
+        var monitor = EmulatorWindow.MonitorOf(_window);
+        _framedStyle = EmulatorWindow.RemoveFrame(_window);
+        _windowedBounds = EmulatorWindow.BoundsOf(_window);
+        var target = monitor.Fit(_screenWidth, _screenHeight);
+        if (target.Width < monitor.Width - 2 || target.Height < monitor.Height - 2) ShowBackdrop(monitor);
+        EmulatorWindow.Move(_window, target);
+        EmulatorWindow.Activate(_window);
+        _corrections = _steady = 0;
+    }
+
+    public void Dispose()
+    {
+        SetHotkey(false);
+        CloseBackdrop();
+        EmulatorWindow.FreeIcon(_icon);
+    }
+
+    /// <summary>
+    /// Der Emulator lässt einen Rand um das Bild, der im Vollbild aus dem Monitor geschoben wird.
+    /// Er zeichnet nach einer Größenänderung erst verzögert neu, deshalb zählt nur eine zur Ruhe gekommene Messung.
+    /// </summary>
+    private void AlignScreen()
+    {
+        if (_corrections >= MaxCorrections || EmulatorWindow.IsMinimized(_window) || EmulatorWindow.ScreenOf(_window) is not { } screen) return;
+        var window = EmulatorWindow.BoundsOf(_window);
+        _steady = window == _lastWindow && screen == _lastScreen ? _steady + 1 : 0;
+        (_lastWindow, _lastScreen) = (window, screen);
+        if (_steady < SteadyTicks) return;
+
+        var target = EmulatorWindow.MonitorOf(_window).Fit(_screenWidth, _screenHeight);
+        if (PixelRect.WindowFor(target, window, screen) is not { } wanted || wanted.IsClose(window)) return;
+        _corrections++;
+        _steady = 0;
+        EmulatorWindow.Move(_window, wanted);
+    }
+
+    /// <summary>Schwarze Fläche hinter dem Spiel, wenn der Monitor ein anderes Seitenverhältnis hat.</summary>
+    private void ShowBackdrop(PixelRect monitor)
+    {
+        _backdrop = new Window
+        {
+            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Background = Brushes.Black,
+            ShowInTaskbar = false, ShowActivated = false, Focusable = false, Width = 1, Height = 1,
+        };
+        _backdrop.Show();
+        nint handle = new WindowInteropHelper(_backdrop).Handle;
+        const int exStyle = -20;
+        const long noActivate = 0x08000000; // ein Klick auf Schwarz darf das Spiel nicht verdecken
+        SetWindowLongPtr(handle, exStyle, (nint)(GetWindowLongPtr(handle, exStyle) | noActivate));
+        EmulatorWindow.PlaceBehind(handle, _window, monitor);
+    }
+
+    private void CloseBackdrop()
+    {
+        _backdrop?.Close();
+        _backdrop = null;
+    }
+
+    private void SetHotkey(bool active)
+    {
+        if (active == _hotkeyActive) return;
+        if (active) _hotkeyActive = RegisterHotKey(_hotkeyOwner, HotkeyId, NoRepeat, KeyF11);
+        else
+        {
+            UnregisterHotKey(_hotkeyOwner, HotkeyId);
+            _hotkeyActive = false;
+        }
+    }
+
+    [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint window, int id, int modifiers, int key);
+    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(nint window, int id);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint window, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint window, int index, nint value);
+}

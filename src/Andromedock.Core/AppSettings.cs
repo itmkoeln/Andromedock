@@ -1,0 +1,89 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Andromedock.Core;
+
+public enum ThemeChoice { System, Light, Dark }
+
+/// <summary>Auflösung, in der Android rendert. Auto richtet sich nach dem PC.</summary>
+public enum RenderResolution { Auto, Qhd, Uhd }
+
+/// <summary>
+/// Über welche Windows-Schnittstelle der Emulator Ton ausgibt. Ohne Vorgabe blieb der Emulator im Test stumm,
+/// deshalb wird immer eine ausdrücklich gewählt. "Standard" aus älteren Einstellungen gilt als DirectSound.
+/// </summary>
+public enum SoundOutput { Standard, DirectSound, WinAudio }
+
+/// <summary>Rendert größer als dargestellt. Beim Verkleinern werden Kanten glatter.</summary>
+public enum Supersampling { Off, X15, X2 }
+
+/// <param name="DisplayLines">Kurze Seite des Monitors in echten Pixeln.</param>
+/// <param name="RefreshRate">Bilder pro Sekunde, die Android höchstens anzeigt.</param>
+public sealed record RenderSettings(RenderResolution Resolution, Supersampling Supersampling, int DisplayLines, int RefreshRate = 60,
+    SoundOutput Sound = SoundOutput.Standard)
+{
+    private const int MaxLines = 4320; // 8K, darüber stoßen viele Grafiktreiber an Grenzen
+
+    public static RenderSettings Default { get; } = new(RenderResolution.Auto, Supersampling.Off, 1080);
+
+    /// <summary>Bildgröße im Querformat 16:9.</summary>
+    public (int Width, int Height) Size(int autoLines)
+    {
+        int lines = Resolution switch
+        {
+            RenderResolution.Uhd => 2160,
+            RenderResolution.Qhd => 1440,
+            // Automatisch plus Supersampling heißt: über der Auflösung des Monitors.
+            _ => Supersampling == Supersampling.Off ? autoLines : Math.Clamp(DisplayLines, 720, 2160),
+        };
+        double factor = Supersampling switch { Supersampling.X15 => 1.5, Supersampling.X2 => 2, _ => 1 };
+        lines = Math.Min((int)(lines * factor), MaxLines) / 2 * 2;
+        return (lines * 16 / 9 / 2 * 2, lines);
+    }
+}
+
+public sealed record AppSettings
+{
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
+    };
+
+    public static string DefaultPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Andromedock", "settings.json");
+
+    public ThemeChoice Theme { get; init; } = ThemeChoice.System;
+    public RenderResolution Resolution { get; init; } = RenderResolution.Auto;
+    public Supersampling Supersampling { get; init; } = Supersampling.Off;
+    /// <summary>Spiel im Fenster von Andromedock zeigen statt in dem des Emulators.</summary>
+    public bool OwnWindow { get; init; } = true;
+    public bool Fullscreen { get; init; }
+    public SoundOutput Sound { get; init; } = SoundOutput.Standard;
+
+    /// <summary>Android mit der Bildwiederholrate des Monitors betreiben statt mit 60 Hz.</summary>
+    public bool MatchRefreshRate { get; init; }
+
+    /// <summary>Ändert einzelne Werte, ohne die übrigen zu verlieren.</summary>
+    public static bool TryUpdate(string path, Func<AppSettings, AppSettings> change) => change(Load(path)).TrySave(path);
+
+    /// <summary>Fehlende oder beschädigte Einstellungen dürfen den Start nicht verhindern.</summary>
+    public static AppSettings Load(string path)
+    {
+        try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json) ?? new(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+    }
+
+    public bool TrySave(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            string temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
+            File.Move(temp, path, overwrite: true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+}

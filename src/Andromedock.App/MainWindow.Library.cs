@@ -1,0 +1,124 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Media.Imaging;
+using Andromedock.Core;
+using Andromedock.Core.Runtime;
+
+namespace Andromedock.App;
+
+public sealed record LibraryCard(LibraryEntry Entry, BitmapSource? Icon)
+{
+    public string Title => Entry.App.Label;
+    public string Subtitle => Entry.Profile.Name;
+    public string Initial => Icon is null ? AppSummary.From(Entry.App, null).Initial : "";
+}
+
+/// <summary>Startseite mit den bereits gespielten Apps.</summary>
+public partial class MainWindow
+{
+    private readonly LibraryStore _library = LibraryStore.Default;
+    private bool _installed; // schon einmal gestartet, also nicht jedes Mal neu installieren
+
+    public async Task HandleAsync(LaunchRequest request)
+    {
+        if (_game is not null && request.Package is { } running && running == _run?.Package)
+        {
+            _game.Activate(); // läuft schon, also nur nach vorn holen
+            return;
+        }
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        if (request.File is { } file) await OpenAsync(file);
+        else if (request.Package is { } package)
+        {
+            if (_library.Find(package) is { } entry) await PlayEntryAsync(entry);
+            else ShowStart("Spiel nicht gefunden", "Es ist nicht mehr in der Bibliothek. Zieh die App-Datei noch einmal hierher.", canOpen: true);
+        }
+        else if (StartView.Visibility == Visibility.Visible) ShowHome();
+    }
+
+    private void ShowHome()
+    {
+        var entries = _library.Load();
+        if (entries.Count == 0)
+        {
+            ShowStart("Android-App hierher ziehen", "APK, APKS, XAPK oder APKM", canOpen: true);
+            return;
+        }
+        LibraryItems.ItemsSource = entries.Select(e => new LibraryCard(e, Decode(e.App.Icon))).ToList();
+        ShowOnly(LibraryView);
+    }
+
+    private void ShowOnly(UIElement view)
+    {
+        foreach (var other in new UIElement[] { StartView, LibraryView, AppView })
+            other.Visibility = ReferenceEquals(other, view) ? Visibility.Visible : Visibility.Collapsed;
+        OpenButton.Visibility = ReferenceEquals(view, StartView) ? Visibility.Collapsed : Visibility.Visible;
+        HomeButton.Visibility = !ReferenceEquals(view, LibraryView) && _library.Load().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnHomeClick(object sender, RoutedEventArgs e) => ShowHome();
+
+    private async void OnLibraryCardClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: LibraryCard card }) await PlayEntryAsync(card.Entry);
+    }
+
+    private async Task PlayEntryAsync(LibraryEntry entry)
+    {
+        if (_starting is not null) return; // ein anderer Start läuft noch, dessen Anzeige nicht überschreiben
+        _request++;
+        ShowDetails(entry.App, entry.Profile);
+        _installed = true;
+        await PlayAsync();
+    }
+
+    private void Remember()
+    {
+        if (_app is not { } app || _profile is not { } profile) return;
+        _installed = true;
+        string? shortcut = _library.Find(app.PackageName)?.ShortcutPath;
+        _library.TrySave(new LibraryEntry(app, profile.ApiLevel, DateTime.UtcNow, shortcut));
+        ShowLibraryButtons();
+    }
+
+    private void ShowLibraryButtons()
+    {
+        var visibility = _app is { } app && _library.Find(app.PackageName) is not null ? Visibility.Visible : Visibility.Collapsed;
+        ShortcutButton.Visibility = RemoveButton.Visibility = visibility;
+        ShortcutButton.Content = "Desktop-Verknüpfung";
+    }
+
+    private void OnShortcutClick(object sender, RoutedEventArgs e)
+    {
+        if (_app is not { } app || _library.Find(app.PackageName) is not { } entry) return;
+        try
+        {
+            string path = Shortcut.Create(entry, _library, Decode(app.Icon));
+            _library.TrySave(entry with { ShortcutPath = path });
+            ShortcutButton.Content = "Verknüpfung angelegt";
+        }
+        catch (Exception error) when (error is COMException or IOException or UnauthorizedAccessException or InvalidCastException)
+        {
+            SetStatus($"Die Verknüpfung ließ sich nicht anlegen. {error.Message}");
+        }
+    }
+
+    private void OnRemoveClick(object sender, RoutedEventArgs e)
+    {
+        if (_app is not { } app || _library.Find(app.PackageName) is not { } entry) return;
+        _library.Remove(entry);
+        ShowHome();
+    }
+
+    /// <summary>Nach einem Update liegt Andromedock woanders, vorhandene Verknüpfungen ziehen dann mit um.</summary>
+    private void RefreshShortcuts()
+    {
+        foreach (var entry in _library.Load().Where(e => File.Exists(e.ShortcutPath)))
+        {
+            try { Shortcut.Create(entry, _library, null); }
+            catch (Exception error) when (error is COMException or IOException or UnauthorizedAccessException or InvalidCastException) { }
+        }
+    }
+}

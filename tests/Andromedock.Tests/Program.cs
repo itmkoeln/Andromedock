@@ -1,0 +1,498 @@
+using System.Text;
+using Andromedock.Core;
+using Andromedock.Core.Apk;
+using Andromedock.Core.Play;
+using Andromedock.Core.Runtime;
+using static Andromedock.Tests.Fixtures;
+
+Console.OutputEncoding = Encoding.UTF8;
+
+// Mit Dateipfaden als Argument: echte Apps analysieren statt Tests ausführen.
+if (args.Length > 0)
+{
+    foreach (string path in args) Inspect(path);
+    return 0;
+}
+
+int failed = 0, passed = 0;
+string temp = Directory.CreateTempSubdirectory("andromedock-").FullName;
+
+Test("Manifest: Grunddaten, UTF-8 und UTF-16, auch ohne Attributnamen", () =>
+{
+    foreach (bool utf8 in new[] { true, false })
+    {
+        var app = Read(Zip(("AndroidManifest.xml", Axml(Manifest(), utf8))));
+        Equal("de.beispiel.app", app.PackageName);
+        Equal("Beispiel", app.Label);
+        Equal("1.2.3", app.VersionName);
+        Equal(42L, app.VersionCode);
+        Equal((26, 36), (app.MinSdk, app.TargetSdk));
+        Equal("de.beispiel.app.Start", app.LaunchActivity);
+    }
+});
+
+Test("App-Name: Wunschsprache, sonst Standard, nie eine fremde Sprache", () =>
+{
+    var apk = Zip(("AndroidManifest.xml", Axml(Manifest(label: Ref(Label, 0x7F010000)))),
+        ("resources.arsc", Table(new(1, "Horloge", "fr"), new(1, "Clock"), new(1, "Uhr", "de"))));
+    Equal("Uhr", Read(apk, "de").Label);
+    Equal("Clock", Read(apk, "es").Label);
+});
+
+Test("Ressourcen: kompakte Einträge und Verweisketten", () =>
+{
+    var apk = Zip(("AndroidManifest.xml", Axml(Manifest(label: Ref(Label, 0x7F010000)))),
+        ("resources.arsc", Table(new(1, "", Reference: 0x7F020000), new(2, "Ziel", Compact: true))));
+    Equal("Ziel", Read(apk).Label);
+});
+
+Test("Ressourcen: Verweis auf sich selbst endet", () =>
+{
+    var apk = Zip(("AndroidManifest.xml", Axml(Manifest(label: Ref(Label, 0x7F010000)))),
+        ("resources.arsc", Table(new Resource(1, "", Reference: 0x7F010000))));
+    Equal("App", Read(apk).Label);
+});
+
+Test("Icon: Bitmap gewinnt gegen XML-Icon", () =>
+{
+    var apk = Zip(("AndroidManifest.xml", Axml(Manifest(icon: Ref(IconAttr, 0x7F010000)))),
+        ("resources.arsc", Table(new(1, "res/a.xml", Density: 0xFFFE), new(1, "res/b.png", Density: 640))),
+        ("res/a.xml", [1, 2, 3]), ("res/b.png", Png));
+    True(Read(apk).Icon!.SequenceEqual(Png));
+});
+
+Test("Ausrichtung nach Android-Definition (0 = quer, 1 = hoch)", () =>
+{
+    AppOrientation Of(int? o) => Read(Zip(("AndroidManifest.xml", Axml(Manifest(orientation: o))))).Orientation;
+    Equal(AppOrientation.Landscape, Of(0));
+    Equal(AppOrientation.Portrait, Of(1));
+    Equal(AppOrientation.Landscape, Of(6));
+    Equal(AppOrientation.Portrait, Of(7));
+    Equal(AppOrientation.Any, Of(4));
+    Equal(AppOrientation.Any, Of(null));
+});
+
+Test("Split-Paket: Hauptteil und Architekturen werden zusammengeführt", () =>
+{
+    var app = Read(Zip(
+        ("config.arm64_v8a.apk", Zip(("AndroidManifest.xml", Axml(Manifest(split: "config.arm64_v8a"))), ("lib/arm64-v8a/a.so", Elf(4096)))),
+        ("base.apk", Zip(("AndroidManifest.xml", Axml(Manifest()))))));
+    True(app.IsBundle);
+    Equal("Beispiel", app.Label);
+    Equal("arm64-v8a", string.Join(',', app.Abis));
+    Equal(1, app.LegacyPageSizeLibraries["arm64-v8a"]);
+});
+
+Test("Unsichere Paketnamen werden abgelehnt", () =>
+{
+    foreach (string name in new[] { "../../x", "a.b;rm", "a.b\n", "ohnepunkt", "" })
+        Fails(() => Read(Zip(("AndroidManifest.xml", Axml(Manifest(name))))));
+});
+
+Test("Kaputte Dateien liefern eine verständliche Meldung", () =>
+{
+    Fails(() => Read(Encoding.ASCII.GetBytes("kein zip")));
+    Fails(() => Read(Zip(("readme.txt", [1]))));
+    Fails(() => Read(Zip(("AndroidManifest.xml", []))));
+});
+
+Test("Zufällig beschädigte Dateien führen nie zu fremden Ausnahmen", () =>
+{
+    var random = new Random(1);
+    byte[] manifest = Axml(Manifest(label: Ref(Label, 0x7F010000))), table = Table(new(1, "Uhr", "de"), new(1, "Clock"));
+    for (int i = 0; i < 4000; i++)
+    {
+        byte[] m = [.. manifest], t = [.. table];
+        byte[] target = i % 2 == 0 ? m : t;
+        for (int n = 0; n < 3; n++) target[random.Next(target.Length)] = (byte)random.Next(256);
+        try { Read(Zip(("AndroidManifest.xml", m), ("resources.arsc", t))); } catch (ApkFormatException) { }
+    }
+});
+
+Test("Empfehlung: normale App bekommt Android 16", () => Equal(36, Recommended(App())));
+Test("Empfehlung: reine ARM-App bekommt Android 14", () => Equal(34, Recommended(App(abis: ["arm64-v8a"]))));
+Test("Empfehlung: App für API 37 bekommt Android 17", () => Equal(37, Recommended(App(min: 37, target: 37))));
+Test("Empfehlung: Ziel-API 23 läuft nur unter Android 14", () => Equal(34, Recommended(App(min: 19, target: 23))));
+Test("Empfehlung: zu alte und reine 32-Bit-Apps bekommen keine", () =>
+{
+    Equal(null, Recommended(App(min: 9, target: 19)));
+    Equal(null, Recommended(App(abis: ["armeabi-v7a"])));
+});
+Test("Android 17 warnt bei alten Bibliotheken und wenig RAM", () =>
+{
+    var app = App(abis: ["x86_64"]) with { LegacyPageSizeLibraries = new Dictionary<string, int> { ["x86_64"] = 2 } };
+    Equal(2, CompatibilityAdvisor.Evaluate(app, 7.8).Single(r => r.Profile.ApiLevel == 37).Notes.Count);
+    Equal(1, CompatibilityAdvisor.Evaluate(app, 15.7).Single(r => r.Profile.ApiLevel == 37).Notes.Count);
+});
+
+Test("Texte für die Oberfläche", () =>
+{
+    var summary = AppSummary.From(App() with { Label = "über", SizeBytes = 1572864 }, 32);
+    Equal("Ü", summary.Initial);
+    Equal("Version 1 · 1,5 MB · ohne nativen Code", string.Join(" · ", summary.Details));
+    Equal("Empfohlen: Android 16", summary.Verdict);
+    Equal("Android 16", summary.Profiles.Single(p => p.IsRecommended).Name);
+    Equal("Diese App läuft mit keiner der drei Android-Versionen.", AppSummary.From(App(target: 19), 32).Verdict);
+});
+
+Test("Einstellungen: speichern, laden, beschädigte Datei überstehen", () =>
+{
+    string path = Path.Combine(temp, "neu", "settings.json");
+    Equal(ThemeChoice.System, AppSettings.Load(path).Theme);
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllText(path, "{\"Theme\":\"Dark\"}"); // Datei aus einer älteren Version
+    True(AppSettings.Load(path) is { OwnWindow: true, Fullscreen: false });
+    True(new AppSettings { Theme = ThemeChoice.Dark }.TrySave(path));
+    Equal(ThemeChoice.Dark, AppSettings.Load(path).Theme);
+    True(AppSettings.TryUpdate(path, s => s with { Resolution = RenderResolution.Uhd, Supersampling = Supersampling.X2 }));
+    Equal(new AppSettings { Theme = ThemeChoice.Dark, Resolution = RenderResolution.Uhd, Supersampling = Supersampling.X2 }, AppSettings.Load(path));
+    foreach (string broken in new[] { "", "{", "null", "{\"Theme\":\"Rosa\"}", "{\"Theme\":7}" })
+    {
+        File.WriteAllText(path, broken);
+        Equal(ThemeChoice.System, AppSettings.Load(path).Theme);
+    }
+});
+
+Test("Emulator-Einstellungen: eigene Werte setzen, fremde behalten", () =>
+{
+    var plan = HardwarePlan.For(2048, AppOrientation.Landscape, 15.8, 16);
+    Equal(new HardwarePlan(4096, 4, 1280, 720, 240), plan);
+    Equal(new HardwarePlan(8192, 6, 1920, 1080, 360), HardwarePlan.For(2048, AppOrientation.Landscape, 191.7, 24));
+    Equal(new HardwarePlan(3072, 2, 720, 1280, 240), HardwarePlan.For(2048, AppOrientation.Portrait, 7.8, 4));
+    Equal(new HardwarePlan(8192, 6, 2560, 1440, 480), HardwarePlan.For(2048, AppOrientation.Any, 191.7, 24, new(RenderResolution.Qhd, Supersampling.Off, 2160)));
+    Equal(new HardwarePlan(8192, 6, 2160, 3840, 720), HardwarePlan.For(2048, AppOrientation.Portrait, 191.7, 24, new(RenderResolution.Uhd, Supersampling.Off, 1440)));
+    string config = AvdConfig.Patch("image.sysdir.1=x\r\nhw.lcd.width = 320\r\nskin.name=alt\r\n", plan);
+    True(config.Contains("image.sysdir.1=x\n") && config.Contains("hw.lcd.width=1280\n"));
+    True(!config.Contains("320") && !config.Contains("skin.name"));
+    Equal(config, AvdConfig.Patch(config, plan));
+    int Hz(int rate) => HardwarePlan.For(2048, AppOrientation.Any, 16, 8, RenderSettings.Default with { RefreshRate = rate }).RefreshRate;
+    Equal((60, 144, 240), (Hz(0), Hz(144), Hz(500)));
+    True(AvdConfig.Patch(config, plan with { Dpi = 1440 }).Contains("hw.lcd.density=640\n"));
+    Equal(480, AvdConfig.BootDensity(480));
+    True(AvdConfig.Patch(config, plan with { RefreshRate = 144 }).Contains("hw.lcd.vsync=144\n"));
+});
+
+Test("Supersampling rendert über der Monitorauflösung und bleibt unter 8K", () =>
+{
+    (int, int) Size(RenderResolution r, Supersampling s, int display) => new RenderSettings(r, s, display).Size(1080);
+    Equal((1920, 1080), Size(RenderResolution.Auto, Supersampling.Off, 1440));
+    Equal((3840, 2160), Size(RenderResolution.Auto, Supersampling.X15, 1440));
+    Equal((5120, 2880), Size(RenderResolution.Auto, Supersampling.X2, 1440));
+    Equal((7680, 4320), Size(RenderResolution.Uhd, Supersampling.X2, 1440));
+    Equal((7680, 4320), Size(RenderResolution.Auto, Supersampling.X2, 4320));
+    Equal((2560, 1440), Size(RenderResolution.Auto, Supersampling.X2, 0));
+    var odd = Size(RenderResolution.Auto, Supersampling.X15, 1050);
+    True(odd.Item1 % 2 == 0 && odd.Item2 % 2 == 0);
+});
+
+Test("Bildrate: nur die Ebene des Spiels zählt", () =>
+{
+    const string dump = "totalFrames = 999\nlayerName = StatusBar#1\ntotalFrames = 500\n" +
+        "layerName = a.b/a.b.Main#2\ntotalFrames = 3\nlayerName = SurfaceView[a.b/a.b.Main](BLAST)#3\ntotalFrames = 118\n" +
+        "layerName = a.bc/x#4\ntotalFrames = 400\n";
+    Equal(118, AdbClient.ParseFrames(dump, "a.b"));
+    Equal(null, AdbClient.ParseFrames(dump, "x.y"));
+});
+
+Test("Rechenzeit aus /proc lesen, auch bei Klammern im Namen", () =>
+{
+    Equal(1.5, AdbClient.ParseCpuSeconds("12 (a) b) S 1 2 3 4 5 6 7 8 9 10 100 50 0 0"));
+    Equal(null, AdbClient.ParseCpuSeconds("cat: /proc//stat: No such file"));
+});
+
+Test("Vergleich: Bildrate zuerst, bei Gleichstand die Rechenzeit", () =>
+{
+    TestRun Run(string android, double fps, double? cpu, int count = 20, string render = "1920 × 1080")
+    {
+        var run = new TestRun("a.b", android, render);
+        for (int i = 0; i < 5; i++) run.Add(new Sample(1, 9)); // Aufwärmen zählt nicht
+        for (int i = 0; i < count; i++) run.Add(new Sample(fps, cpu));
+        return run;
+    }
+    string Text(params TestRun[] runs) => Comparison.Describe(runs, "a.b");
+    True(Text(Run("Android 14", 60, 1.2)).Contains("Android 14: 60 Bilder/s (Spitze 60), 20,0 ms Rechenzeit pro Bild"));
+    True(!Text(Run("Android 14", 60, 1.2)).Contains("Reserven") && Text(Run("Android 14", 28, 0.406)).Contains("14,5 ms Rechenzeit pro Bild, Prozessor hat Reserven"));
+    True(Text(Run("Android 14", 40, 1), Run("Android 16", 60, 1)).EndsWith("Android 16 liefert 50% mehr Bilder als Android 14.") ||
+         Text(Run("Android 14", 40, 1), Run("Android 16", 60, 1)).EndsWith("Android 16 liefert 50 % mehr Bilder als Android 14."));
+    True(Text(Run("Android 14", 60, 1), Run("Android 16", 60, 2)).Contains("Android 14 braucht 50"));
+    True(Text(Run("Android 14", 60, 1), Run("Android 16", 60, null)).EndsWith("gleich schnell."));
+    True(Text(Run("Android 14", 60, 1), Run("Android 16", 60, 1, 3)).Contains("noch zu kurz gemessen"));
+    True(!Text(Run("Android 14", 40, 1), Run("Android 16", 60, 1, render: "4K")).Contains("mehr Bilder"));
+    Equal("", Comparison.Describe([Run("Android 14", 60, 1)], "x.y"));
+});
+
+Test("Split-Paket vorbereiten: passende Teile, Zusatzdaten, Aufräumen", () =>
+{
+    byte[] Part(string? split) => Zip(("AndroidManifest.xml", Axml(Manifest(split: split))));
+    byte[] Native(string split, string abi) => Zip(("AndroidManifest.xml", Axml(Manifest(split: split))), ($"lib/{abi}/a.so", Elf(4096)));
+    var app = Read(Zip(("base.apk", Part(null)), ("a.apk", Native("config.arm64_v8a", "arm64-v8a")),
+        ("b.apk", Native("config.armeabi_v7a", "armeabi-v7a")), ("c.apk", Part("config.de")), ("c2.apk", Part("config.de")),
+        ("Android/obb/x/main.1.x.obb", [1]), ("Android/obb/x/bö;se.obb", [1])));
+    string folder;
+    using (var files = PackageFiles.Prepare(app))
+    {
+        Equal(3, files.Apks.Count);
+        Equal("main.1.x.obb", string.Join(',', files.Obbs.Select(Path.GetFileName)));
+        folder = Path.GetDirectoryName(files.Apks[0])!;
+    }
+    True(!Directory.Exists(folder));
+});
+
+Test("Ablauf mit nachgebautem Emulator: starten, installieren, messen, beenden", () =>
+{
+    if (OperatingSystem.IsWindows()) return; // die Attrappen sind Shell-Skripte
+    var sdk = FakeSdk("""
+        echo "$@" >> "$D/adb.log"
+        case "$*" in
+          *"emu avd name"*) [ -f "$D/on" ] && echo andromedock-34 || exit 1;;
+          *ce_available*) echo true;;
+          *boot_completed*) [ -f "$D/on" ] && echo 1 || { echo "device offline"; exit 1; };;
+          *"emu kill"*) rm -f "$D/on";;
+          *install*) echo Success;;
+          *-dump*) printf 'layerName = SurfaceView[de.beispiel.app/x]#1\ntotalFrames = 60\n';;
+        esac
+        """, """
+        [ "$1" = "-accel-check" ] && exit 0
+        echo "$QEMU_DSOUND_LATENCY_MILLIS" > "$D/env.log"
+        echo "$@" > "$D/emu.log"; sleep 1; touch "$D/on"; while [ -f "$D/on" ]; do sleep 0.1; done
+        """, out string log);
+    var session = new GameSession(sdk);
+    var app = Read(Zip(("AndroidManifest.xml", Axml(Manifest(orientation: 0)))));
+    session.PlayAsync(app, AndroidProfile.Android14, 16, new Progress<string>()).Wait();
+    True(session.IsRunning && session.BootTime > TimeSpan.Zero);
+    Equal("1280 × 720, 60 Hz", session.RenderLabel);
+    Equal((1280, 720), session.ScreenSize);
+    True(!File.ReadAllText(Path.Combine(log, "emu.log")).Contains("-no-snapshot-load"));
+    session.PlayAsync(app, AndroidProfile.Android14, 16, new Progress<string>(), fresh: true).Wait();
+    True(File.ReadAllText(Path.Combine(log, "emu.log")).Contains("-no-snapshot-load"));
+    Thread.Sleep(600);
+    True(session.MeasureAsync().Result is { Fps: > 1 and < 110 });
+    session.StopAsync().Wait();
+    True(!session.IsRunning);
+    string adb = File.ReadAllText(Path.Combine(log, "adb.log"));
+    True(adb.Contains("-s emulator-5580 install -r") && adb.Contains("am start -W -n 'de.beispiel.app/de.beispiel.app.Start'") && adb.Contains("wm density 240"));
+    True(adb.LastIndexOf("am force-stop de.beispiel.app") is var closed && closed > adb.LastIndexOf("am start") && closed < adb.LastIndexOf("emu kill"));
+    True(File.ReadAllText(Path.Combine(log, "emu.log")).Contains("-avd andromedock-34 -port 5580 -gpu host"));
+    True(File.ReadAllText(Path.Combine(log, "emu.log")).Contains("-audio dsound") && File.ReadAllText(Path.Combine(log, "env.log")).Trim() == "60");
+});
+
+Test("Play Store: Dateifassung nur nach Zustimmung entfernen, Store-Fassung nicht überschreiben", () =>
+{
+    const string list = "package:de.beispiel.app.pro  installer=com.android.vending\npackage:de.beispiel.app  installer=null";
+    Equal(InstallSource.File, AdbClient.ParseInstallSource(list, "de.beispiel.app"));
+    Equal(InstallSource.PlayStore, AdbClient.ParseInstallSource(list, "de.beispiel.app.pro"));
+    Equal(InstallSource.None, AdbClient.ParseInstallSource(list, "de.beispiel"));
+    if (OperatingSystem.IsWindows()) return;
+
+    var sdk = FakeSdk("""
+        echo "$@" >> "$D/adb.log"
+        case "$*" in
+          *"emu avd name"*) [ -f "$D/on" ] && echo andromedock-34 || exit 1;;
+          *ce_available*) echo true;;
+          *boot_completed*) [ -f "$D/on" ] && echo 1 || exit 1;;
+          *"emu kill"*) rm -f "$D/on";;
+          *resolve-activity*) printf 'priority=0\nde.beispiel.app/de.beispiel.app.Neu\n';;
+          *market:*) [ -f "$D/tried" ] || { touch "$D/tried"; echo "Error: Activity not started"; };;
+          *"packages -i"*) echo "package:de.beispiel.app  installer=$(cat "$D/source")";;
+          *install*) echo Success;;
+        esac
+        """, """
+        [ "$1" = "-accel-check" ] && exit 0
+        touch "$D/on"; while [ -f "$D/on" ]; do sleep 0.1; done
+        """, out string log);
+    var session = new GameSession(sdk);
+    var app = Read(Zip(("AndroidManifest.xml", Axml(Manifest()))));
+    string Commands() { string text = File.ReadAllText(Path.Combine(log, "adb.log")); File.Delete(Path.Combine(log, "adb.log")); return text; }
+    bool Open(bool agree) => session.OpenStoreAsync(app, AndroidProfile.Android14, 16, new Progress<string>(), () => agree).Result;
+
+    File.WriteAllText(Path.Combine(log, "source"), "null");
+    True(!Open(false) && !Commands().Contains("uninstall"));
+    True(Open(true));
+    string opened = Commands();
+    True(opened.Contains("uninstall de.beispiel.app") && opened.Contains("market://details?id=de.beispiel.app"));
+    Equal(3, opened.Split("market://").Length); // erster Versuch scheitert absichtlich
+    session.PlayAsync(app, AndroidProfile.Android14, 16, new Progress<string>(), reuseInstalled: true).Wait();
+    True(!Commands().Contains("install"));
+    File.WriteAllText(Path.Combine(log, "source"), "com.android.vending");
+    session.PlayAsync(app, AndroidProfile.Android14, 16, new Progress<string>()).Wait();
+    True(Commands() is var play && !play.Contains("install -r") && play.Contains("am start -W -n 'de.beispiel.app/de.beispiel.app.Neu'"));
+    session.StopAsync().Wait();
+});
+
+Test("Abgestürzter Emulator und fehlende Einrichtung werden erklärt", () =>
+{
+    var app = App() with { PackageName = "a.b" };
+    string Error(AndroidSdk sdk, AndroidProfile profile)
+    {
+        var session = new GameSession(sdk);
+        try { session.PlayAsync(app, profile, 16, new Progress<string>()).GetAwaiter().GetResult(); }
+        catch (PlayException e) { True(!session.IsRunning); return $"{e.GetType().Name}: {e.Message}\n{session.Log}"; }
+        return "kein Fehler";
+    }
+    True(Error(new AndroidSdk(temp, temp), AndroidProfile.Android14).Contains("setup.ps1"));
+    if (OperatingSystem.IsWindows()) return;
+    var broken = FakeSdk("exit 1", "[ $1 = -accel-check ] && exit 0; echo 'Not enough disk space' >&2; sleep 0.3; exit 1", out _);
+    True(Error(broken, AndroidProfile.Android14).Contains("zu wenig Platz"));
+    var noWhpx = FakeSdk("exit 1", "echo 'WHPX is not installed'; exit 6", out _);
+    string missing = Error(noWhpx, AndroidProfile.Android14);
+    True(missing.StartsWith("HypervisorMissingException") && missing.Contains("WHPX is not installed"));
+    True(Error(broken, AndroidProfile.Android16).Contains("Android 16 ist noch nicht"));
+});
+
+Test("Streikt der Grafiktreiber, startet Android im zweiten Anlauf mit automatischer Grafik", () =>
+{
+    if (OperatingSystem.IsWindows()) return;
+    var sdk = FakeSdk("""
+        case "$*" in
+          *"emu avd name"*) [ -f "$D/on" ] && echo andromedock-34 || exit 1;;
+          *ce_available*) echo true;;
+          *boot_completed*) [ -f "$D/on" ] && echo 1 || exit 1;;
+          *"emu kill"*) rm -f "$D/on";;
+          *install*) echo Success;;
+        esac
+        """, """
+        case "$*" in
+          -accel-check) exit 0;;
+          *"-gpu host"*) echo "GL driver crashed"; sleep 0.3; exit 3;;
+        esac
+        touch "$D/on"; while [ -f "$D/on" ]; do sleep 0.1; done
+        """, out _);
+    var session = new GameSession(sdk);
+    session.PlayAsync(Read(Zip(("AndroidManifest.xml", Axml(Manifest())))), AndroidProfile.Android14, 16, new Progress<string>()).Wait();
+    True(session.IsRunning && session.Setup.Contains("Grafik auto") && session.Log.Contains("GL driver crashed"));
+    session.StopAsync().Wait();
+});
+
+Test("Protokoll: Rauschen weg, Wiederholungen gezählt, Reihenfolge bleibt", () =>
+{
+    var log = new EmulatorLog();
+    foreach (string noise in new[] { "INFO | Ignore IPv6 address: a00b:7041::0", "wifi_ssid: None,", "wifi: WifiConfig {", "},", "}", "netsim I 12-23 x" }) log.Add(noise);
+    foreach (int id in new[] { 360, 401, 414 }) { log.Add($"ERROR | Failed to find ColorBuffer: {id}"); log.Add("ERROR | Failed to bind"); }
+    log.Add("INFO | fertig");
+    Equal("ERROR | Failed to find ColorBuffer: 360 (3×)\nERROR | Failed to bind (3×)\nINFO | fertig", log.ToString());
+    for (int i = 0; i < 30; i++) log.Add("INFO | " + new string((char)('a' + i % 26), i + 1));
+    string summary = log.Summarize();
+    True(summary.StartsWith("ERROR | Failed to find ColorBuffer: 360 (3×)") && !summary.Contains("fertig"));
+    Equal(10, summary.Split('\n').Length);
+});
+
+Test("Bibliothek: speichern, sortieren, entfernen, Beschädigtes überspringen", () =>
+{
+    string folder = Path.Combine(temp, "library");
+    var store = new LibraryStore(folder);
+    Equal(0, store.Load().Count);
+    var icon = new byte[] { 1, 2, 3 };
+    var older = App(abis: ["arm64-v8a"]) with { PackageName = "a.alt", Label = "Älter", Icon = icon, LegacyPageSizeLibraries = new Dictionary<string, int> { ["arm64-v8a"] = 3 } };
+    True(store.TrySave(new LibraryEntry(older, 34, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))));
+    True(store.TrySave(new LibraryEntry(older with { PackageName = "a.neu" }, 36, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc))));
+    Equal("a.neu,a.alt", string.Join(',', store.Load().Select(e => e.App.PackageName)));
+    var loaded = store.Find("a.alt")!;
+    True(loaded.App.Icon!.SequenceEqual(icon) && loaded.App.LegacyPageSizeLibraries["arm64-v8a"] == 3 && loaded.Profile == AndroidProfile.Android14);
+    foreach (string broken in new[] { "", "null", "{}", "{\"App\":{\"PackageName\":\"a.b\"},\"ApiLevel\":34}" }) File.WriteAllText(Path.Combine(folder, "app-x.y.json"), broken);
+    File.WriteAllText(Path.Combine(folder, "app-x.z.json"), File.ReadAllText(Path.Combine(folder, "app-a.alt.json")).Replace("a.alt", "a.b;reboot"));
+    Equal(2, store.Load().Count);
+    True(store.Find("../../etc") is null);
+    store.Remove(loaded);
+    Equal(1, store.Load().Count);
+});
+
+Test("Startwunsch: Datei, Spiel oder nichts", () =>
+{
+    Equal(new LaunchRequest(null, "com.ea.game.pvz2_row"), LaunchRequest.Parse(["--play", "com.ea.game.pvz2_row"]));
+    Equal(new LaunchRequest("C:\\x.apk", null), LaunchRequest.Parse(["C:\\x.apk"]));
+    foreach (string[] args in new string[][] { [], ["--play"], ["--play", "a;b"], ["--unbekannt"] }) Equal(new LaunchRequest(null, null), LaunchRequest.Parse(args));
+});
+
+Test("Tonzustand zusammenfassen und Ausgabeweg übernehmen", () =>
+{
+    const string audio = "- STREAM_MUSIC:\n   Muted: false\n  AudioPlaybackConfiguration piid:7 state:started\n  AudioPlaybackConfiguration piid:9 state:idle";
+    Equal("Soundkarte vorhanden, 1 aktive Wiedergaben", AdbClient.SummarizeSound(" 0 [VirtIOSoundCard]: virtio-snd", audio));
+    True(AdbClient.SummarizeSound("--- no soundcards ---", "- STREAM_MUSIC:\n Muted: true").StartsWith("keine Soundkarte, 0") );
+    Equal(SoundOutput.DirectSound, HardwarePlan.For(2048, AppOrientation.Any, 16, 8, RenderSettings.Default with { Sound = SoundOutput.DirectSound }).Sound);
+});
+
+Test("Vollbild: Rand ausgleichen, alte Maße nicht verwenden, stabil bleiben", () =>
+{
+    var monitor = new PixelRect(0, 0, 3840, 2160);
+    // Fenster schon groß, Bild noch in alter Größe: genau der Fall, in dem das Bild über den Monitor hinauswuchs
+    Equal(null, PixelRect.WindowFor(monitor, monitor, new PixelRect(8, 8, 1719, 971)));
+    var wanted = PixelRect.WindowFor(monitor, monitor, new PixelRect(8, 8, 3832, 2152))!.Value;
+    Equal(new PixelRect(-8, -8, 3848, 2168), wanted);
+    True(PixelRect.WindowFor(monitor, wanted, monitor)!.Value.IsClose(wanted));
+    Equal(new PixelRect(440, 0, 3000, 1440), new PixelRect(0, 0, 3440, 1440).Fit(1920, 1080));
+});
+
+Test("Startbildschirm: Antwort von Android auswerten", () =>
+{
+    Equal("a.b/.Main$1", AdbClient.ParseComponent("priority=0 preferredOrder=0 match=0x108000\na.b/.Main$1", "a.b"));
+    foreach (string answer in new[] { "No activity found", "", "a.bc/.Main", "a.b/x';reboot" }) Equal(null, AdbClient.ParseComponent(answer, "a.b"));
+});
+
+Test("Lautstärke lesen", () =>
+{
+    Equal((5, 15), AdbClient.ParseVolume("[V] will get volume\n[V] volume is 5 in range [0..15]")!.Value);
+    True(AdbClient.ParseVolume("media: not found") is null);
+});
+
+Test("Installationsfehler werden übersetzt", () =>
+{
+    True(AdbClient.ExplainInstallError("Failure [INSTALL_FAILED_OLDER_SDK: x]").Contains("neuere Android-Version"));
+    True(AdbClient.ExplainInstallError("adb: device offline").Contains("device offline"));
+});
+
+Directory.Delete(temp, true);
+Console.WriteLine($"\n{passed} bestanden, {failed} fehlgeschlagen");
+return failed == 0 ? 0 : 1;
+
+AndroidSdk FakeSdk(string adb, string emulator, out string log)
+{
+    string root = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    var sdk = new AndroidSdk(root, Path.Combine(root, "avd"));
+    foreach (var (file, script) in new[] { (sdk.Adb, adb), (sdk.Emulator, emulator) })
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, $"#!/bin/sh\nD='{root}'\n{script}\n");
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+    string config = sdk.AvdConfig(AndroidProfile.Android14);
+    Directory.CreateDirectory(Path.GetDirectoryName(config)!);
+    File.WriteAllText(config, "image.sysdir.1=x\n");
+    log = root;
+    return sdk;
+}
+
+ApkInfo Read(byte[] apk, string language = "de")
+{
+    string path = Path.Combine(temp, "test.apk");
+    File.WriteAllBytes(path, apk);
+    return ApkReader.Read(path, [language]);
+}
+
+void Test(string name, Action body)
+{
+    try { body(); passed++; Console.WriteLine($"  ok      {name}"); }
+    catch (Exception e) { failed++; Console.WriteLine($"  FEHLER  {name}\n          {e.GetType().Name}: {e.Message}\n{e.StackTrace}"); }
+}
+
+static ApkInfo App(int min = 26, int target = 36, string[]? abis = null) => new("", 0, "a.b", "A", "1", 1, min, target,
+    null, AppOrientation.Any, abis ?? [], new Dictionary<string, int>(), false, null);
+static int? Recommended(ApkInfo app) => CompatibilityAdvisor.Recommend(CompatibilityAdvisor.Evaluate(app))?.Profile.ApiLevel;
+static void Equal<T>(T expected, T actual)
+{
+    if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception($"erwartet '{expected}', erhalten '{actual}'");
+}
+static void True(bool value) => Equal(true, value);
+static void Fails(Action action)
+{
+    try { action(); } catch (ApkFormatException) { return; }
+    throw new Exception("Es wurde kein Fehler gemeldet.");
+}
+
+static void Inspect(string path)
+{
+    var app = ApkReader.Read(path);
+    Console.WriteLine($"{app.Label} | {app.PackageName} | {app.VersionName} ({app.VersionCode}) | min {app.MinSdk} target {app.TargetSdk}");
+    Console.WriteLine($"  Start {app.LaunchActivity} | {app.Orientation} | ABI {string.Join(',', app.Abis)} | Icon {app.Icon?.Length ?? 0} Bytes");
+    foreach (var report in CompatibilityAdvisor.Evaluate(app))
+        Console.WriteLine($"  {report.Profile.Name}: {report.Level} {string.Join(" ", report.Notes)}");
+}

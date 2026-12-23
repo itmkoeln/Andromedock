@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Sicherheitsprüfung von NuGet braucht Internet, darf den Build aber nicht verhindern. -->
+    <WarningsNotAsErrors>NU1900</WarningsNotAsErrors>
+    <Version>0.5.3</Version>
+    <Product>Andromedock</Product>
+  </PropertyGroup>
+</Project>
