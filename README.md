@@ -8,7 +8,7 @@ Andromedock liest Android-Pakete, richtet Android ein, startet Spiele in einem a
 
 ## Installieren
 
-`Andromedock-Setup.exe` aus [Andromedock-Releases](https://github.com/itmkoeln/Andromedock-Releases/releases) ausführen. Beim ersten Spielstart bietet Andromedock an, Android einzurichten. Fehlt die Windows-Hypervisor-Plattform (WHPX), aktiviert die App sie auf Knopfdruck.
+`itmkoeln.Andromedock-win-Setup.exe` aus [Andromedock-Releases](https://github.com/itmkoeln/Andromedock-Releases/releases) ausführen. Beim ersten Spielstart bietet Andromedock an, Android einzurichten. Fehlt die Windows-Hypervisor-Plattform (WHPX), aktiviert die App sie auf Knopfdruck.
 
 Android und Spielstände liegen in `%LocalAppData%\Andromedock`. Der Ordner bleibt bei einer Deinstallation erhalten.
 

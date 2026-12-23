@@ -9,6 +9,13 @@ using static Andromedock.Tests.Fixtures;
 Console.OutputEncoding = Encoding.UTF8;
 
 // Prüft gegen Googles echte Server, ob alle Pakete noch zu finden sind, und installiert das kleinste.
+// Kleine Beispiel-App für den Test des Setups auf GitHub.
+if (args is ["--write-sample", var sample])
+{
+    File.WriteAllBytes(sample, Zip(("AndroidManifest.xml", Axml(Manifest())), ("classes.dex", new byte[16])));
+    return 0;
+}
+
 if (args is ["--check-google"])
 {
     string folder = Directory.CreateTempSubdirectory("andromedock-").FullName;

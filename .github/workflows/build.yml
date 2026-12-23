@@ -23,8 +23,13 @@ jobs:
         continue-on-error: true
       - run: ./tools/pack.ps1
         shell: pwsh
-      - uses: actions/upload-artifact@v5
+      - run: ./tools/test-setup.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v6
+        if: always()
         with:
           name: Andromedock-Setup
-          path: Releases/*Setup.exe
+          path: |
+            Releases/*Setup.exe
+            Releases/*.png
           retention-days: 14
