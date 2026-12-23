@@ -6,7 +6,7 @@ export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
 A=$S/platform-tools/adb; $A start-server 2>/dev/null
 dotnet build tests/Andromedock.Tests 2>&1 | grep -E " error |rror\(s"
 dotnet run --no-build --project tests/Andromedock.Tests -- --check-google 2>&1 | head -8
-dotnet run --no-build --project tests/Andromedock.Tests -- --probe create; sed -i "s#\\\\#/#g" $ANDROID_AVD_HOME/andromedock-30.avd/config.ini; grep -E "sysdir|lcd|density" $ANDROID_AVD_HOME/andromedock-30.avd/config.ini
+dotnet run --no-build --project tests/Andromedock.Tests -- --probe create; sed -i "s#\\\\#/#g" $ANDROID_AVD_HOME/andromedock-30.avd/config.ini; sed -i "s/^disk.dataPartition.size=.*/disk.dataPartition.size=4G/" $ANDROID_AVD_HOME/andromedock-30.avd/config.ini; grep -E "sysdir|lcd|density" $ANDROID_AVD_HOME/andromedock-30.avd/config.ini
 cd /tmp; for p in io.appium.settings android-apidemos; do npm pack $p >/dev/null 2>&1; done; for t in *.tgz; do mkdir -p x-$t; tar xzf $t -C x-$t; done; APKS=$(find /tmp/x-* -name '*.apk'); cd - >/dev/null
 $S/emulator/emulator -avd andromedock-30 -no-window -no-audio -no-boot-anim -gpu swiftshader -memory 4096 -no-snapshot -port 5580 -grpc 8580 -grpc-use-token >emu.log 2>&1 &
 sleep 25; pgrep -f qemu-system >/dev/null || { echo "PROBE Absturz"; head -60 emu.log | cut -c1-250; cat $ANDROID_AVD_HOME/andromedock-30.ini; ls -la $ANDROID_AVD_HOME/andromedock-30.avd; cat $ANDROID_AVD_HOME/andromedock-30.avd/config.ini; exit 1; }; t0=$SECONDS; for i in $(seq 100); do [ "$($A shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && break; sleep 3; done; echo "PROBE boot $((SECONDS-t0))s"; sleep 40
