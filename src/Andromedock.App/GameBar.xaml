@@ -12,7 +12,7 @@
                     Style="{StaticResource BarIcon}" Click="OnBackClick" />
             <Button x:Name="HomeButton" Content="&#xE80F;" ToolTip="Android-Startbildschirm" AutomationProperties.Name="Android-Startbildschirm"
                     Style="{StaticResource BarIcon}" Click="OnHomeClick" />
-            <Button x:Name="CloseGameButton" Content="Spiel schließen" ToolTip="Android läuft weiter, der nächste Start geht schneller"
+            <Button x:Name="CloseGameButton" ToolTip="Android läuft weiter, der nächste Start geht schneller"
                     Style="{StaticResource BarButton}" Click="OnCloseGameClick" />
             <ToggleButton x:Name="KioskToggle" Content="Kiosk" ToolTip="Hält dich im Spiel: Home, Benachrichtigungen und andere Apps sind gesperrt"
                           Style="{StaticResource BarToggle}" Click="OnKioskClick" />
@@ -21,7 +21,7 @@
                     Style="{StaticResource BarIcon}" Click="OnMinimizeClick" />
             <Button x:Name="FullscreenButton" ToolTip="Vollbild (F11)" AutomationProperties.Name="Vollbild umschalten"
                     Style="{StaticResource BarIcon}" Click="OnFullscreenClick" />
-            <Button Content="&#xE8BB;" ToolTip="Spiel und Android beenden" AutomationProperties.Name="Spiel und Android beenden"
+            <Button x:Name="ExitButton" ToolTip="Spiel und Android beenden" AutomationProperties.Name="Spiel und Android beenden"
                     Style="{StaticResource BarIcon}" Click="OnExitClick" />
         </StackPanel>
     </Border>

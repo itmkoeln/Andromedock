@@ -59,6 +59,7 @@ public partial class MainWindow
         }).IsChecked = true;
         ShowRenderSize();
         InitializeGame(settings);
+        RepairDevices();
         InitializeAndroid(settings);
         _fpsTimer.Tick += OnFpsTick;
         Closing += OnClosing;
@@ -270,7 +271,7 @@ public partial class MainWindow
         await EndAsync("Android ist beendet.");
     }
 
-    private async Task EndAsync(string message)
+    private async Task EndAsync(string message, bool mayBackup = true)
     {
         _fpsTimer.Stop();
         _current = null;
@@ -278,7 +279,8 @@ public partial class MainWindow
         SetStatus("Android wird beendet…");
         StopWatchingWindow();
         try { await _session.StopAsync(); }
-        catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { message = error.Message; }
+        catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { (message, mayBackup) = (error.Message, false); }
+        if (mayBackup && _session.Profile is { } profile) message = await BackUpWeeklyAsync(profile) ?? message;
         SetStatus(message);
         ShowIdleButtons();
         AfterGame();

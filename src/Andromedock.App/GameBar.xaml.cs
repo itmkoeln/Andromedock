@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Andromedock.Core.Play;
@@ -16,7 +17,10 @@ public partial class GameBar : Window
 
     private readonly nint _game;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private readonly DispatcherTimer _question = new() { Interval = TimeSpan.FromSeconds(4) };
     private DateTime _hideAt;
+    private Button? _asked;
+    private bool _confirm;
     private int _dwell;
 
     public GameBar(nint game)
@@ -24,7 +28,13 @@ public partial class GameBar : Window
         InitializeComponent();
         _game = game;
         _timer.Tick += OnTick;
-        Closed += (_, _) => _timer.Stop();
+        _question.Tick += (_, _) => ResetQuestion();
+        ResetQuestion();
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            _question.Stop();
+        };
         _timer.Start();
     }
 
@@ -37,6 +47,8 @@ public partial class GameBar : Window
         CloseGameButton.Visibility = KioskToggle.Visibility = hasGame ? Visibility.Visible : Visibility.Collapsed;
         HomeButton.Visibility = hasGame && kiosk ? Visibility.Collapsed : Visibility.Visible;
         KioskToggle.IsChecked = kiosk;
+        _confirm = hasGame && kiosk;
+        ResetQuestion();
         FullscreenButton.Content = fullscreen ? "\uE923" : "\uE922";
     }
 
@@ -105,11 +117,40 @@ public partial class GameBar : Window
 
     private void OnBackClick(object sender, RoutedEventArgs e) => Back?.Invoke();
     private void OnHomeClick(object sender, RoutedEventArgs e) => Home?.Invoke();
-    private void OnCloseGameClick(object sender, RoutedEventArgs e) => CloseGame?.Invoke();
+    private void OnCloseGameClick(object sender, RoutedEventArgs e) => Confirm(CloseGameButton, "Wirklich schließen?", CloseGame);
     private void OnKioskClick(object sender, RoutedEventArgs e) => KioskChanged?.Invoke(KioskToggle.IsChecked == true);
     private void OnMinimizeClick(object sender, RoutedEventArgs e) => EmulatorWindow.Minimize(_game);
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => FullscreenToggled?.Invoke();
-    private void OnExitClick(object sender, RoutedEventArgs e) => Exit?.Invoke();
+    private void OnExitClick(object sender, RoutedEventArgs e) => Confirm(ExitButton, "Wirklich beenden?", Exit);
+
+    /// <summary>
+    /// Im Kiosk-Modus beendet erst der zweite Klick das Spiel. Gefragt wird im Knopf selbst, ein Dialog risse aus dem Spiel.
+    /// </summary>
+    private void Confirm(Button button, string question, Action? action)
+    {
+        if (!_confirm || ReferenceEquals(_asked, button))
+        {
+            ResetQuestion();
+            action?.Invoke();
+            return;
+        }
+        ResetQuestion();
+        _asked = button;
+        button.Style = (Style)FindResource("BarQuestion");
+        button.Content = question;
+        _hideAt = Later(_question.Interval);
+        _question.Start();
+    }
+
+    private void ResetQuestion()
+    {
+        _question.Stop();
+        _asked = null;
+        CloseGameButton.Style = (Style)FindResource("BarButton");
+        CloseGameButton.Content = "Spiel schließen";
+        ExitButton.Style = (Style)FindResource("BarIcon");
+        ExitButton.Content = "\uE8BB";
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Position { public int X, Y; }

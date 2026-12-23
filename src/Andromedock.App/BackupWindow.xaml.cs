@@ -1,0 +1,135 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using Andromedock.Core;
+using Andromedock.Core.Play;
+using Andromedock.Core.Runtime;
+
+namespace Andromedock.App;
+
+public sealed record BackupRow(Backup Backup)
+{
+    public string Title => Backup.Created.ToString("dddd, d. MMMM yyyy, HH:mm", CultureInfo.GetCultureInfo("de-DE"));
+    public string Details => $"{Backup.Bytes / 1e9:0.0} GB, " + Backup.Kind switch
+    {
+        BackupKind.Weekly => "automatisch",
+        BackupKind.BeforeRestore => "Stand vor dem Zurückspielen",
+        _ => "von Hand",
+    };
+}
+
+/// <summary>Sicherungen einer Android-Version anlegen, zurückspielen und löschen.</summary>
+public partial class BackupWindow : Window
+{
+    private readonly DeviceBackup _backups;
+    private readonly string _android;
+    private readonly Func<bool> _isRunning;
+    private readonly Func<Task> _stopAndroid;
+    private CancellationTokenSource? _working;
+
+    public BackupWindow(DeviceBackup backups, AndroidProfile profile, Func<bool> isRunning, Func<Task> stopAndroid)
+    {
+        InitializeComponent();
+        (_backups, _android, _isRunning, _stopAndroid) = (backups, profile.Name, isRunning, stopAndroid);
+        Title = Heading.Text = $"Sicherungen von {profile.Name}";
+        Weekly.IsChecked = AppSettings.Load(AppSettings.DefaultPath).WeeklyBackup;
+        SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
+        Closing += OnClosing;
+        ShowList();
+        if (!_backups.HasData) Status.Text = $"{_android} wurde noch nie gestartet, es gibt noch nichts zu sichern.";
+    }
+
+    private void ShowList()
+    {
+        var rows = _backups.List().Select(b => new BackupRow(b)).ToList();
+        Items.ItemsSource = rows;
+        Empty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        CreateButton.IsEnabled = _backups.HasData;
+        FolderButton.IsEnabled = rows.Count > 0;
+    }
+
+    private async void OnCreateClick(object sender, RoutedEventArgs e)
+    {
+        if (_isRunning() && !Ask("Für die Sicherung wird Android samt Spiel beendet.\n\nJetzt beenden und sichern?")) return;
+        await WorkAsync("Android wird gesichert…", "Die Sicherung ist fertig.",
+            (progress, cancel) => _backups.CreateAsync(BackupKind.Manual, DateTime.Now, progress, cancel));
+    }
+
+    private async void OnRestoreClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: BackupRow row }) return;
+        if (!Ask($"Alle Spiele in {_android} gehen auf den Stand vom {row.Title} zurück.\n\n"
+                 + "Der jetzige Stand wird vorher selbst als Sicherung abgelegt. Android wird beendet, falls es läuft.\n\nJetzt zurückspielen?")) return;
+        await WorkAsync("Die Sicherung wird zurückgespielt…", "Zurückgespielt. Der nächste Start von Android dauert einmal länger.",
+            (progress, cancel) => _backups.RestoreAsync(row.Backup, DateTime.Now, progress, cancel));
+    }
+
+    private void OnDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: BackupRow row }
+            || !Ask($"Die Sicherung vom {row.Title} endgültig löschen?")) return;
+        try { _backups.Remove(row.Backup); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Status.Text = error.Message; }
+        ShowList();
+    }
+
+    private async Task WorkAsync(string doing, string done, Func<IProgress<double>, CancellationToken, Task> action)
+    {
+        if (_working is not null) return;
+        _working = new CancellationTokenSource();
+        CreateButton.IsEnabled = Items.IsEnabled = false;
+        CancelButton.Visibility = Visibility.Visible;
+        FolderButton.Visibility = Visibility.Collapsed;
+        try
+        {
+            if (_isRunning())
+            {
+                Status.Text = "Android wird beendet…";
+                await _stopAndroid();
+            }
+            Status.Text = doing;
+            Progress.Value = 0;
+            Progress.Visibility = Visibility.Visible;
+            await action(new Progress<double>(value => Progress.Value = value), _working.Token);
+            Status.Text = done;
+        }
+        catch (OperationCanceledException) { Status.Text = "Abgebrochen, es wurde nichts verändert."; }
+        catch (Exception error) when (error is PlayException or IOException or UnauthorizedAccessException) { Status.Text = error.Message; }
+        finally
+        {
+            _working.Dispose();
+            _working = null;
+            Items.IsEnabled = true;
+            Progress.Visibility = Visibility.Hidden;
+            CancelButton.Visibility = Visibility.Collapsed;
+            FolderButton.Visibility = Visibility.Visible;
+            ShowList();
+        }
+    }
+
+    private void OnCancelClick(object sender, RoutedEventArgs e) => _working?.Cancel();
+
+    private void OnWeeklyClick(object sender, RoutedEventArgs e)
+    {
+        bool weekly = Weekly.IsChecked == true;
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { WeeklyBackup = weekly });
+    }
+
+    private void OnFolderClick(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_backups.Home}\""))?.Dispose(); }
+        catch (Win32Exception error) { Status.Text = error.Message; }
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_working is null) return;
+        e.Cancel = true; // erst sauber abbrechen
+        _working.Cancel();
+    }
+
+    private bool Ask(string question)
+        => MessageBox.Show(this, question, "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+}

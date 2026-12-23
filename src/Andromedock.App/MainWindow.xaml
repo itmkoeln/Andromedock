@@ -74,7 +74,8 @@
                     </StackPanel>
                 </Border>
                 <Button x:Name="StoreHomeButton" Content="Play Store" Style="{StaticResource QuietButton}" Click="OnStoreHomeClick" Margin="0,0,10,0" />
-                <Button x:Name="DesktopButton" Content="Android-Desktop" Style="{StaticResource QuietButton}" Click="OnDesktopClick" />
+                <Button x:Name="DesktopButton" Content="Android-Desktop" Style="{StaticResource QuietButton}" Click="OnDesktopClick" Margin="0,0,10,0" />
+                <Button x:Name="BackupsButton" Content="Sicherungen" Style="{StaticResource QuietButton}" Click="OnBackupsClick" />
             </WrapPanel>
 
             <Grid>
