@@ -1,0 +1,13 @@
+{
+  "Language": "English",
+  "Theme": "Dark",
+  "Resolution": "Uhd",
+  "Supersampling": "X2",
+  "OwnWindow": false,
+  "Fullscreen": true,
+  "Kiosk": true,
+  "LastAndroid": 34,
+  "WeeklyBackup": false,
+  "Sound": "WinAudio",
+  "MatchRefreshRate": true
+}

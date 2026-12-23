@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Andromedock.Core.Apk;
 using Andromedock.Core.Runtime;
 
@@ -7,7 +8,12 @@ namespace Andromedock.Core;
 /// <param name="ShortcutPath">Von Andromedock angelegte Verknüpfung, damit sie später aktualisiert oder entfernt werden kann.</param>
 public sealed record LibraryEntry(ApkInfo App, int ApiLevel, DateTime LastPlayed, string? ShortcutPath = null)
 {
+    [JsonIgnore]
     public AndroidProfile Profile => AndroidProfile.All.First(p => p.ApiLevel == ApiLevel);
+
+    /// <summary>Angaben einer neueren Version, siehe AppSettings.Unknown.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Unknown { get; init; }
 }
 
 /// <summary>Die gespielten Apps. Eine Datei je App, damit ein Schaden nie die ganze Bibliothek trifft.</summary>
