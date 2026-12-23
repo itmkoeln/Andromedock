@@ -189,9 +189,37 @@ internal static class Program
             Check(game.IsActive, "Ein Klick ins Vollbild nimmt dem Spiel den Fokus.");
             Console.WriteLine($"Hochskalieren in Ordnung, {big.Upscaler.Frames} Bilder.");
         }
+
+        // Dasselbe über das Spielfenster: hinein, Zoom prüfen, hinaus.
+        var screen = (Width: 320, Height: 180);
+        using (var window = new GameWindow(new WindowInteropHelper(game).Handle, screen.Width, screen.Height, 0, _ => Task.CompletedTask) { Upscale = true })
+        {
+            window.SetFullscreen(true);
+            for (int i = 0; i < 15; i++)
+            {
+                game.Opacity = i % 2 == 0 ? 1 : 0.99;
+                window.Update([]);
+                Wait(150);
+            }
+            Check(window.IsFullscreen && window.Screen.Width > screen.Width * 2, $"Das Spielbild füllt den Monitor nicht: {window.Screen}");
+            Check(window.DescribeUpscaling().StartsWith("FSR") && !window.DescribeUpscaling().Contains(" 0 "), $"Hochskalieren im Vollbild: {window.DescribeUpscaling()}");
+            var bar = new GameBar(new WindowInteropHelper(game).Handle, () => window.Screen);
+            bar.Update(hasGame: true, kiosk: false, fullscreen: true);
+            bar.Introduce();
+            Wait(800);
+            var middle = bar.PointToScreen(new Point(bar.ActualWidth / 2, bar.ActualHeight / 2));
+            Check(bar.IsVisible && WindowFromPoint((int)middle.X, (int)middle.Y) == new WindowInteropHelper(bar).Handle, "Die Leiste liegt nicht über dem hochgerechneten Bild.");
+            bar.Close();
+            window.SetFullscreen(false);
+            Check(window.Screen.Width <= screen.Width + 20 && window.DescribeUpscaling() == "aus", "Nach dem Vollbild bleibt das hochgerechnete Bild stehen.");
+        }
         game.Close();
     }
 
+    private static nint WindowFromPoint(int x, int y) => WindowFromPoint((long)(uint)x | (long)y << 32);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint WindowFromPoint(long point);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool SetCursorPos(int x, int y);
     [System.Runtime.InteropServices.DllImport("user32.dll")]

@@ -64,7 +64,7 @@ foreach ($step in @(@('GermanLanguage', 'App auswählen'), @('EnglishLanguage', 
     $old = $process
     (Wait-Element $step[0]).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     if (-not $old.WaitForExit(15000)) { throw 'Die App startet beim Sprachwechsel nicht neu.' }
-    foreach ($i in 1..30) { $process = Get-Process Andromedock -ErrorAction SilentlyContinue | Select-Object -First 1; if ($process) { break }; Start-Sleep 1 }
+    foreach ($i in 1..30) { $process = Get-Process Andromedock -ErrorAction SilentlyContinue | Where-Object Id -ne $old.Id | Select-Object -First 1; if ($process) { break }; Start-Sleep 1 }
     $label = (Wait-Element 'StartButton').Current.Name
     if ($label -ne $step[1]) { throw "Nach dem Sprachwechsel heißt der Knopf '$label' statt '$($step[1])'." }
 }
