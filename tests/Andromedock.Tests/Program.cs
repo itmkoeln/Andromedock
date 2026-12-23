@@ -503,8 +503,45 @@ Test("Fehler melden: Adresse, Kürzung, nichts Persönliches", () =>
     string lange = ProblemReport.LinkFor(new string('ä', 200), string.Join('\n', Enumerable.Range(1, 900).Select(i => $"Zeile {i}")));
     True(lange.Length <= 7000 && Uri.UnescapeDataString(lange).Contains("Zeile 1\n") && Uri.UnescapeDataString(lange).Contains("[gekürzt"));
     Equal(@"C:\Users\<Benutzer>\x auf <PC>", ProblemReport.Anonymize(@"C:\Users\itm\x auf GAMER-PC", "ITM", "Gamer-PC"));
-    Equal("Kopfhörer", ProblemReport.DeviceKind("Kopfhörer (AirPods Pro von Thomas #2)"));
+    Equal("Kopfhörer", ProblemReport.DeviceKind("Kopfhörer (Ohrhörer von Alex #2)"));
     Equal("Lautsprecher", ProblemReport.DeviceKind("Lautsprecher"));
+});
+
+Test("Hinweis des Entwicklers: Versionen, Bestätigung, nur eigene Adressen", () =>
+{
+    const string json = """
+        [ // Kommentare sind erlaubt
+          { "id": "a", "from": "0.9.0", "to": "0.15.0", "de": "Bitte aktualisieren.", "en": "Please update.", "link": "https://github.com/itmkoeln/Andromedock-Releases/releases" },
+          { "id": "b", "de": "Für alle", "en": "For everyone", "link": "https://example.com/boese" },
+          { "id": "", "de": "x", "en": "x" }, null,
+        ]
+        """;
+    Equal("a", Notice.Select(json, "0.12.1", [])!.Id);
+    Equal("a", Notice.Select(json, "0.15.0-preview.2", [])!.Id);
+    True(Notice.Select(json, "0.12.1", [])!.Link is not null);
+    True(Notice.Select(json, "0.16.0", []) is { Id: "b", Link: null, Text: "Für alle" }); // fremde Adresse fällt weg
+    True(Notice.Select(json, "0.12.1", ["a", "b"]) is null);
+    True(Notice.Select("404: Not Found", "0.1.0", []) is null && Notice.Select("null", "0.1.0", []) is null && Notice.Select("[{\"id\":\"x\"}]", "0.1.0", []) is null);
+});
+
+Test("Sicherung vor einem Update: nur bei Änderungen, zählt extra", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+    var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
+    True(!backups.HasChanged);
+    string data = Path.Combine(Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!, "userdata-qemu.img.qcow2");
+    Directory.CreateDirectory(Path.GetDirectoryName(data)!);
+    File.WriteAllText(data, "x");
+    var now = new DateTime(2026, 12, 1, 12, 0, 0);
+    for (int day = 0; day < 6; day++)
+    {
+        File.SetLastWriteTime(data, now.AddDays(day));
+        True(backups.HasChanged);
+        backups.CreateAsync(day % 2 == 0 ? BackupKind.Weekly : BackupKind.BeforeUpdate, now.AddDays(day).AddHours(1)).Wait();
+        True(!backups.HasChanged);
+    }
+    Equal("6 BeforeUpdate, 5 Weekly, 3 Weekly, 1 Weekly", string.Join(", ", backups.List().Select(b => $"{b.Created.Day} {b.Kind}")));
 });
 
 Test("Sicherung: anlegen, zurückspielen, aufräumen, unterbrochenen Tausch beenden", () =>

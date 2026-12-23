@@ -34,6 +34,6 @@ public static class ProblemReport
         return report;
     }
 
-    /// <summary>"Kopfhörer (AirPods Pro von Thomas)" wird zu "Kopfhörer". In Klammern steht oft ein Name.</summary>
+    /// <summary>"Kopfhörer (Ohrhörer von Alex)" wird zu "Kopfhörer". In Klammern steht oft ein Name.</summary>
     public static string DeviceKind(string name) => name.IndexOf(" (", StringComparison.Ordinal) is > 0 and var at ? name[..at] : name;
 }

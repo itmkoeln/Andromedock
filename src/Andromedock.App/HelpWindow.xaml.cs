@@ -7,14 +7,20 @@ namespace Andromedock.App;
 public partial class HelpWindow : Window
 {
     private readonly Func<Task<string>> _check;
+    private readonly Func<string, Action<string>, Task<string>> _goBack;
     private readonly Action _report;
+    private readonly string? _previous;
 
     /// <param name="check">Sucht nach einem Update und liefert das Ergebnis als Text.</param>
     /// <param name="report">Öffnet das Fenster zum Melden eines Fehlers.</param>
-    public HelpWindow(Func<Task<string>> check, Action report)
+    /// <param name="goBack">Wechselt zur genannten Version, meldet den Fortschritt und liefert, was schiefging.</param>
+    public HelpWindow(Func<Task<string>> check, Func<string, Action<string>, Task<string>> goBack, Action report)
     {
         InitializeComponent();
-        (_check, _report) = (check, report);
+        (_check, _goBack, _report) = (check, goBack, report);
+        _previous = AppSettings.Load(AppSettings.DefaultPath).PreviousVersion;
+        BackButton.Content = F($"Zurück zu {_previous}");
+        BackButton.Visibility = _previous is null ? Visibility.Collapsed : Visibility.Visible;
         Heading.Text = $"Andromedock {Updater.CurrentVersion}";
         (Updater.IsPreviewWanted ? PreviewChannel : StableChannel).IsChecked = true;
         DiscordButton.Visibility = HelpLinks.Discord is null ? Visibility.Collapsed : Visibility.Visible;
@@ -39,6 +45,15 @@ public partial class HelpWindow : Window
         CheckText.Text = T("Einen Moment…");
         CheckText.Text = await _check();
         CheckButton.IsEnabled = true;
+    }
+
+    private async void OnBackClick(object sender, RoutedEventArgs e)
+    {
+        if (_previous is null || MessageBox.Show(this, F($"Zurück zu Andromedock {_previous}?\n\nDeine Spielstände werden vorher gesichert. Melde das Problem danach bitte, damit es behoben wird."),
+                "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        IsEnabled = false;
+        CheckText.Text = await _goBack(_previous, text => CheckText.Text = text);
+        IsEnabled = true;
     }
 
     private void OnReportClick(object sender, RoutedEventArgs e)

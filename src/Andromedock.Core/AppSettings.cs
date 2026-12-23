@@ -58,6 +58,11 @@ public sealed record AppSettings
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Andromedock", "settings.json");
 
     public LanguageChoice Language { get; init; } = LanguageChoice.System;
+    /// <summary>Version vor dem letzten Update, für den Weg zurück.</summary>
+    public string? PreviousVersion { get; init; }
+    /// <summary>Nach dem Weg zurück nicht gleich wieder dieselbe Version anbieten.</summary>
+    public string? SkippedVersion { get; init; }
+    public string[] DismissedNotices { get; init; } = [];
     public UpdateChannel UpdateChannel { get; init; } = UpdateChannel.Auto;
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
     public RenderResolution Resolution { get; init; } = RenderResolution.Auto;

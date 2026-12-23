@@ -5,7 +5,7 @@ using Andromedock.Core.Runtime;
 
 namespace Andromedock.Core.Play;
 
-public enum BackupKind { Manual, Weekly, BeforeRestore }
+public enum BackupKind { Manual, Weekly, BeforeRestore, BeforeUpdate }
 
 /// <param name="Folder">Ordner der Sicherung.</param>
 /// <param name="Created">Ortszeit.</param>
@@ -52,6 +52,9 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
 
     public bool IsWeeklyDue(DateTime now) => HasData && !List().Any(b => b.Kind != BackupKind.BeforeRestore && now - b.Created < Week);
 
+    /// <summary>Hat sich seit der letzten Sicherung etwas getan? Sonst wäre eine weitere nur doppelt.</summary>
+    public bool HasChanged => HasData && !List().Any(b => b.Created >= File.GetLastWriteTime(Path.Combine(Device, DataFile)));
+
     /// <summary>Behält danach nur die neuesten Sicherungen. Android muss beendet sein.</summary>
     public async Task<Backup> CreateAsync(BackupKind kind, DateTime now, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
@@ -66,7 +69,9 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
             var backup = new Backup(folder, now, bytes, kind);
             WriteInfo(temp, backup);
             Directory.Move(temp, folder);
-            foreach (var old in ListIn(Home).Skip(Keep)) TryDelete(old.Folder);
+            // Sicherungen vor Updates zählen extra. Sonst verdrängten häufige Updates die wöchentlichen.
+            var kept = ListIn(Home).ToLookup(b => b.Kind == BackupKind.BeforeUpdate);
+            foreach (var old in kept[false].Skip(Keep).Concat(kept[true].Skip(1))) TryDelete(old.Folder);
             CleanUp();
             return backup;
         }
