@@ -145,7 +145,8 @@ foreach ($i in 1..30) {
 }
 Save-Screen frage
 if (-not $button) { throw 'Andromedock fragt nach dem Doppelklick nicht nach.' }
-$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+Add-Type -Namespace Test -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l);'
+[Test.Native]::PostMessage([IntPtr]$button.Current.NativeWindowHandle, 0x00F5, 0, 0) | Out-Null # klickt
 Start-Sleep 1
 if (-not (Get-Content "$data\controls\de.beispiel.app.json" -Raw).Contains('Key:49')) { throw 'Die Belegung wurde nicht übernommen.' }
 Push-Button 'MappingsButton'
