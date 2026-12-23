@@ -50,6 +50,8 @@ internal static class Program
         bar.ControlsClicked += () => calls.Add("Controls");
         bar.FullscreenToggled += () => calls.Add("Fullscreen");
         bar.Exit += () => calls.Add("Exit");
+        bar.ScreenshotClicked += () => calls.Add("Screenshot");
+        bar.RecordToggled += () => calls.Add("Record");
         bar.KioskChanged += on => calls.Add($"Kiosk {on}");
         bar.Update(hasGame: true, kiosk: false, fullscreen: false);
         bar.Introduce();
@@ -59,7 +61,7 @@ internal static class Program
         Check(Math.Abs(bar.Left + bar.ActualWidth / 2 - (game.Left + game.ActualWidth / 2)) < 3, "Die Leiste sitzt nicht in der Mitte.");
 
         foreach (var button in Buttons(bar).Where(b => b.IsVisible).ToList()) Click(button);
-        Check(string.Join(", ", calls) == "Back, Home, CloseGame, Kiosk True, Controls, Fullscreen, Exit", $"Falsche Befehle: {string.Join(", ", calls)}");
+        Check(string.Join(", ", calls) == "Back, Home, CloseGame, Kiosk True, Controls, Screenshot, Record, Fullscreen, Exit", $"Falsche Befehle: {string.Join(", ", calls)}");
         Wait(300);
         Check(game.WindowState == WindowState.Minimized && !bar.IsVisible, "Nach dem Minimieren muss die Leiste verschwinden.");
 
@@ -92,6 +94,7 @@ internal static class Program
         CheckBackups();
         CheckReport();
         CheckUpscaling();
+        CheckRecording();
 
         Texts.Use(LanguageChoice.English);
         var english = new GameBar(0);
@@ -304,6 +307,73 @@ internal static class Program
             Check(window.Screen.Width <= screen.Width + 20 && window.DescribeUpscaling() == "aus", "Nach dem Vollbild bleibt das hochgerechnete Bild stehen.");
         }
         game.Close();
+    }
+
+    private static void CheckRecording()
+    {
+        // Oben rot, unten blau: Ein auf dem Kopf stehendes Video fiele sofort auf.
+        var halves = new UniformGrid { Rows = 2 };
+        halves.Children.Add(new Border { Background = Brushes.Red });
+        halves.Children.Add(new Border { Background = Brushes.Blue });
+        var game = new Window { Title = "Spiel", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Width = 640, Height = 360, Left = 0, Top = 0, Content = halves };
+        game.Show();
+        Wait(300);
+        nint handle = new WindowInteropHelper(game).Handle;
+        string folder = Directory.CreateTempSubdirectory("andromedock-").FullName, picture = Path.Combine(folder, "bild.png");
+        Finish(Screenshot.SaveAsync(handle, picture));
+        var decoder = new System.Windows.Media.Imaging.PngBitmapDecoder(new MemoryStream(File.ReadAllBytes(picture)), default, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+        Check(decoder.Frames[0] is { PixelWidth: 640, PixelHeight: 360 } && Color(decoder.Frames[0], 0.25) is { R: > 240, B: < 15 } && Color(decoder.Frames[0], 0.75) is { R: < 15, B: > 240 }, "Das Bildschirmfoto stimmt nicht.");
+
+        var recorder = new Recorder(handle) { KeepsReplay = true };
+        string video = Path.Combine(folder, "video.mp4"), replay = Path.Combine(folder, "rueckblick.mp4");
+        Wait(1500);
+        recorder.Start(video);
+        Wait(3000);
+        Check(recorder.Error is null, $"Aufnahme: {recorder.Error}");
+        Finish(recorder.FinishAsync());
+        Finish(recorder.SaveReplayAsync(replay));
+        Wait(1000);
+        Finish(recorder.SaveReplayAsync(Path.Combine(folder, "noch einer.mp4")));
+        Console.WriteLine($"Aufnahme: Ton {(recorder.HasSound == true ? "ja" : "nein")}, {recorder.Width}×{recorder.Height}");
+        Finish(recorder.DisposeAsync().AsTask());
+        foreach (var (file, least, most) in new[] { (video, 2.5, 3.6), (replay, 3.8, 7.0), (Path.Combine(folder, "noch einer.mp4"), 4.8, 9.0) })
+        {
+            var clip = Get(Windows.Media.Editing.MediaClip.CreateFromFileAsync(Get(Windows.Storage.StorageFile.GetFileFromPathAsync(file).AsTask())).AsTask());
+            var film = new Windows.Media.Editing.MediaComposition();
+            film.Clips.Add(clip);
+            using var thumbnail = Get(film.GetThumbnailAsync(TimeSpan.FromSeconds(1.5), 640, 360, Windows.Media.Editing.VideoFramePrecision.NearestFrame).AsTask());
+            var frame = System.Windows.Media.Imaging.BitmapFrame.Create(thumbnail.AsStreamForRead(), default, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            var (top, bottom) = (Color(frame, 0.25), Color(frame, 0.75));
+            var properties = clip.GetVideoEncodingProperties();
+            Console.WriteLine($"  {Path.GetFileName(file)}: {clip.OriginalDuration.TotalSeconds:0.00} s, {properties.Subtype} {properties.Width}×{properties.Height}, Tonspuren {clip.EmbeddedAudioTracks.Count}, oben {top}, unten {bottom}, {new FileInfo(file).Length / 1024} KB");
+            Check(clip.OriginalDuration.TotalSeconds > least && clip.OriginalDuration.TotalSeconds < most, $"Falsche Länge: {clip.OriginalDuration}");
+            Check(properties is { Width: 640, Height: 360 } && clip.EmbeddedAudioTracks.Count == 1, "Größe oder Tonspur stimmt nicht.");
+            Check(top is { R: > 200, B: < 60 } && bottom is { R: < 60, B: > 200 }, $"Falsche Farben im Video: {top}, {bottom}");
+        }
+        Check(Directory.GetFiles(folder, "*.unfertig").Length == 0, "Es blieb eine unfertige Datei liegen.");
+        game.Close();
+        Console.WriteLine("Aufnahme in Ordnung.");
+
+        static (byte R, byte G, byte B) Color(System.Windows.Media.Imaging.BitmapSource image, double y)
+        {
+            byte[] pixel = new byte[4];
+            new System.Windows.Media.Imaging.FormatConvertedBitmap(image, PixelFormats.Bgr32, null, 0).CopyPixels(new Int32Rect(image.PixelWidth / 2, (int)(image.PixelHeight * y), 1, 1), pixel, 4, 0);
+            return (pixel[2], pixel[1], pixel[0]);
+        }
+    }
+
+    /// <summary>Wartet, ohne die Oberfläche anzuhalten.</summary>
+    private static void Finish(Task task)
+    {
+        for (int i = 0; i < 1200 && !task.IsCompleted; i++) Wait(50);
+        Check(task.IsCompleted, "Dauert zu lange.");
+        task.GetAwaiter().GetResult();
+    }
+
+    private static TResult Get<TResult>(Task<TResult> task)
+    {
+        Finish(task);
+        return task.Result;
     }
 
     private static nint WindowFromPoint(int x, int y) => WindowFromPoint((long)(uint)x | (long)y << 32);

@@ -12,8 +12,10 @@ namespace Andromedock.App;
 /// </summary>
 internal sealed class GameWindow : IDisposable
 {
-    public const int HotkeyMessage = 0x0312, HotkeyId = 1;
-    private const int KeyF11 = 0x7A, NoRepeat = 0x4000, MaxCorrections = 3, SteadyTicks = 4;
+    public const int HotkeyMessage = 0x0312;
+    /// <summary>Kennung und zugleich Tastencode: F8, F9, F10 und F11.</summary>
+    public const int ScreenshotKey = 0x77, RecordKey = 0x78, ReplayKey = 0x79, FullscreenKey = 0x7A;
+    private const int NoRepeat = 0x4000, MaxCorrections = 3, SteadyTicks = 4;
 
     private readonly nint _window, _hotkeyOwner;
     private nint _icon;
@@ -36,6 +38,7 @@ internal sealed class GameWindow : IDisposable
         (_window, _screenWidth, _screenHeight, _hotkeyOwner, _send) = (window, screenWidth, screenHeight, hotkeyOwner, send);
     }
 
+    public nint Handle => _window;
     public bool IsAlive => EmulatorWindow.IsAlive(_window);
     public bool IsFullscreen { get; private set; }
 
@@ -203,11 +206,11 @@ internal sealed class GameWindow : IDisposable
     private void SetHotkey(bool active)
     {
         if (active == _hotkeyActive) return;
-        if (active) _hotkeyActive = RegisterHotKey(_hotkeyOwner, HotkeyId, NoRepeat, KeyF11);
-        else
+        _hotkeyActive = active;
+        foreach (int key in new[] { ScreenshotKey, RecordKey, ReplayKey, FullscreenKey })
         {
-            UnregisterHotKey(_hotkeyOwner, HotkeyId);
-            _hotkeyActive = false;
+            if (active) RegisterHotKey(_hotkeyOwner, key, NoRepeat, key);
+            else UnregisterHotKey(_hotkeyOwner, key);
         }
     }
 

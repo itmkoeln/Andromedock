@@ -1,17 +1,10 @@
 using System.IO;
-using System.Runtime.InteropServices;
 using Andromedock.Core.Play;
 using Vortice.D3DCompiler;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
 using Vortice.Mathematics;
-using Windows.Graphics;
-using Windows.Graphics.Capture;
-using Windows.Graphics.DirectX;
-using Windows.Graphics.DirectX.Direct3D11;
-using WinRT;
-using static Vortice.Direct3D11.D3D11;
 
 namespace Andromedock.App;
 
@@ -23,13 +16,10 @@ internal sealed class Upscaler : IDisposable
 {
     private const float Sharpness = 0.2f; // in Blendenstufen, 0 wäre am schärfsten
 
-    private readonly Lock _lock = new();
+    private readonly WindowCapture _capture = new();
     private readonly ID3D11Device _device;
     private readonly ID3D11DeviceContext _context;
     private readonly IDXGISwapChain1 _swapChain;
-    private readonly IDirect3DDevice _captureDevice;
-    private readonly Direct3D11CaptureFramePool _pool;
-    private readonly GraphicsCaptureSession _session;
     private readonly ID3D11VertexShader _corner;
     private readonly ID3D11PixelShader _upscale, _sharpen;
     private readonly ID3D11SamplerState _clamped;
@@ -40,15 +30,12 @@ internal sealed class Upscaler : IDisposable
     private readonly ID3D11ShaderResourceView _scaledView;
     private ID3D11Texture2D? _input;
     private ID3D11ShaderResourceView? _inputView;
-    private SizeInt32 _size;
-    private PixelRect _crop;
-    private bool _disposed;
 
     /// <summary>Gezeigte Bilder seit dem Start.</summary>
     public int Frames { get; private set; }
 
     /// <summary>Was schiefging, seitdem steht das Bild.</summary>
-    public string? Error { get; private set; }
+    public string? Error => _capture.Error;
 
     /// <param name="target">Fenster, in dem das Ergebnis erscheint.</param>
     /// <param name="size">Größe des Zielfensters.</param>
@@ -56,13 +43,8 @@ internal sealed class Upscaler : IDisposable
     public Upscaler(nint source, nint target, (int Width, int Height) size, PixelRect area)
     {
         _area = area;
-        FeatureLevel[] levels = [FeatureLevel.Level_11_1, FeatureLevel.Level_11_0];
-        if (D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, levels, out ID3D11Device? device, out ID3D11DeviceContext? context).Failure)
-            D3D11CreateDevice(null, DriverType.Warp, DeviceCreationFlags.BgraSupport, levels, out device, out context).CheckError();
-        (_device, _context) = (device!, context!);
-
+        (_device, _context) = (_capture.Device, _capture.Context);
         using var dxgi = _device.QueryInterface<IDXGIDevice1>();
-        dxgi.MaximumFrameLatency = 1;
         using (var adapter = dxgi.GetAdapter())
         using (var factory = adapter.GetParent<IDXGIFactory2>())
         {
@@ -89,86 +71,35 @@ internal sealed class Upscaler : IDisposable
         (_scaledTarget, _outputTarget) = (_device.CreateRenderTargetView(_scaled), _device.CreateRenderTargetView(_output));
         _scaledView = _device.CreateShaderResourceView(_scaled);
 
-        Marshal.ThrowExceptionForHR(CreateDirect3D11DeviceFromDXGIDevice(dxgi.NativePointer, out nint shared));
-        try { _captureDevice = MarshalInspectable<IDirect3DDevice>.FromAbi(shared); }
-        finally { Marshal.Release(shared); }
-
-        var item = ItemFor(source);
-        _size = item.Size;
-        _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_captureDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, _size);
-        _session = _pool.CreateCaptureSession(item);
-        _session.IsCursorCaptureEnabled = false;
-        TrySet(() => _session.IsBorderRequired = false);                       // der gelbe Rahmen von Windows
-        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) _session.MinUpdateInterval = TimeSpan.FromMilliseconds(1); // sonst höchstens 60 Bilder
-        _pool.FrameArrived += OnFrame;
-        _session.StartCapture();
+        _capture.Start(source, WindowCapture.CropOf(source), Draw);
     }
 
     /// <param name="crop">Lage des Android-Bilds innerhalb des Emulator-Fensters.</param>
-    public void Use(PixelRect crop) { lock (_lock) _crop = crop; }
+    public void Use(PixelRect crop) => _capture.Use(crop);
 
     /// <summary>Farbe eines Bildpunkts im fertigen Bild, für Tests.</summary>
     public (byte R, byte G, byte B) Read(int x, int y)
     {
-        lock (_lock)
+        lock (_capture.Lock)
         {
-            var description = _output.Description;
-            (description.Usage, description.BindFlags, description.CPUAccessFlags) = (ResourceUsage.Staging, BindFlags.None, CpuAccessFlags.Read);
-            using var copy = _device.CreateTexture2D(description);
-            _context.CopyResource(copy, _output);
-            var map = _context.Map(copy, 0, MapMode.Read);
-            nint at = map.DataPointer + y * (int)map.RowPitch + x * 4;
-            var color = (Marshal.ReadByte(at, 2), Marshal.ReadByte(at, 1), Marshal.ReadByte(at));
-            _context.Unmap(copy, 0);
-            return color;
+            byte[] data = _capture.Read(_output);
+            int at = (y * _area.Width + x) * 4;
+            return (data[at + 2], data[at + 1], data[at]);
         }
     }
 
     public void Dispose()
     {
-        lock (_lock)
-        {
-            if (_disposed) return;
-            _disposed = true;
-        }
-        _pool.FrameArrived -= OnFrame;
-        _session.Dispose();
-        _pool.Dispose();
+        _capture.Stop();
         foreach (IDisposable? part in new IDisposable?[]
         {
-            _inputView, _input, _scaledView, _scaledTarget, _outputTarget, _scaled, _output, _constants, _clamped, _sharpen, _upscale, _corner, _swapChain, _context, _device,
+            _inputView, _input, _scaledView, _scaledTarget, _outputTarget, _scaled, _output, _constants, _clamped, _sharpen, _upscale, _corner, _swapChain,
         }) part?.Dispose();
-        _captureDevice.Dispose();
+        _capture.Dispose();
     }
 
-    private void OnFrame(Direct3D11CaptureFramePool pool, object? unused)
+    private void Draw(ID3D11Texture2D picture, PixelRect crop)
     {
-        lock (_lock)
-        {
-            if (_disposed || Error is not null) return;
-            try
-            {
-                using var frame = pool.TryGetNextFrame();
-                if (frame is null) return;
-                if (frame.ContentSize != _size)
-                {
-                    _size = frame.ContentSize;
-                    pool.Recreate(_captureDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, _size);
-                    return; // das nächste Bild passt wieder
-                }
-                using var picture = new ID3D11Texture2D(frame.Surface.As<ISurfaceAccess>().GetInterface(typeof(ID3D11Texture2D).GUID));
-                Draw(picture);
-            }
-            // Treiber neu gestartet oder Fenster weg. Der Aufrufer schaltet dann auf das normale Vollbild um.
-            catch (Exception e) when (e is COMException or SharpGen.Runtime.SharpGenException or ObjectDisposedException) { Error = e.Message; }
-        }
-    }
-
-    private void Draw(ID3D11Texture2D picture)
-    {
-        var whole = picture.Description;
-        var crop = new PixelRect(Math.Max(0, _crop.Left), Math.Max(0, _crop.Top), Math.Min((int)whole.Width, _crop.Right), Math.Min((int)whole.Height, _crop.Bottom));
-        if (crop.Width < 16 || crop.Height < 16) return;
         if (_input is null || _input.Description.Width != crop.Width || _input.Description.Height != crop.Height)
         {
             _inputView?.Dispose();
@@ -214,8 +145,7 @@ internal sealed class Upscaler : IDisposable
         _context.OMSetRenderTargets((ID3D11RenderTargetView)null!);
     }
 
-    private ID3D11Texture2D Texture(int width, int height, BindFlags use)
-        => _device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)width, (uint)height, 1, 1, use));
+    private ID3D11Texture2D Texture(int width, int height, BindFlags use) => _capture.Texture(width, height, use);
 
     /// <summary>AMDs Dateien liegen unverändert bei und werden hier an ihre Stelle gesetzt.</summary>
     private static string ReadShader()
@@ -228,39 +158,4 @@ internal sealed class Upscaler : IDisposable
             return reader.ReadToEnd();
         }
     }
-
-    /// <summary>Der Weg für Programme ohne Store-Paket.</summary>
-    private static GraphicsCaptureItem ItemFor(nint window)
-    {
-        const string type = "Windows.Graphics.Capture.GraphicsCaptureItem";
-        Guid factoryId = typeof(IItemInterop).GUID, itemId = new("79C3F95B-31F7-4EC2-A464-632EF5D30760");
-        Marshal.ThrowExceptionForHR(WindowsCreateString(type, type.Length, out nint name));
-        try
-        {
-            Marshal.ThrowExceptionForHR(RoGetActivationFactory(name, ref factoryId, out var factory));
-            factory.CreateForWindow(window, ref itemId, out nint item);
-            if (item == 0) throw new InvalidOperationException(T("Das Fenster lässt sich nicht abgreifen."));
-            try { return MarshalInspectable<GraphicsCaptureItem>.FromAbi(item); }
-            finally { Marshal.Release(item); }
-        }
-        finally { _ = WindowsDeleteString(name); }
-    }
-
-    /// <summary>Eigenschaften, die es erst in neueren Windows-Versionen gibt.</summary>
-    private static void TrySet(Action set)
-    {
-        try { set(); }
-        catch (Exception e) when (e is COMException or InvalidCastException or UnauthorizedAccessException or MissingMethodException) { }
-    }
-
-    [ComImport, Guid("A9B3D012-3DF2-4EE3-B8D1-8695F457D3C1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface ISurfaceAccess { nint GetInterface(in Guid type); }
-
-    [ComImport, Guid("3628E81B-3CAC-4C60-B7F4-23CE0E0C3356"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IItemInterop { void CreateForWindow(nint window, ref Guid type, out nint item); }
-
-    [DllImport("combase.dll", CharSet = CharSet.Unicode)] private static extern int WindowsCreateString(string text, int length, out nint result);
-    [DllImport("combase.dll")] private static extern int WindowsDeleteString(nint text);
-    [DllImport("combase.dll")] private static extern int RoGetActivationFactory(nint type, ref Guid id, [MarshalAs(UnmanagedType.Interface)] out IItemInterop factory);
-    [DllImport("d3d11.dll")] private static extern int CreateDirect3D11DeviceFromDXGIDevice(nint dxgi, out nint device);
 }

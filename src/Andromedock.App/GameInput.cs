@@ -78,8 +78,8 @@ public sealed class GameInput : IDisposable
         _keys = [.. bindings.SelectMany(b => b.Keys)];
     }
 
-    /// <summary>F11, Esc und die Umschalttasten haben schon eine Aufgabe.</summary>
-    public static bool CanBind(Key key) => key is not (Key.None or Key.F11 or Key.Escape or Key.LWin or Key.RWin or Key.LeftAlt or Key.RightAlt
+    /// <summary>F8 bis F11, Esc und die Umschalttasten haben schon eine Aufgabe.</summary>
+    public static bool CanBind(Key key) => key is not (Key.None or Key.F8 or Key.F9 or Key.F10 or Key.F11 or Key.Escape or Key.LWin or Key.RWin or Key.LeftAlt or Key.RightAlt
         or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.System or Key.ImeProcessed or Key.DeadCharProcessed);
 
     public static string NameOf(string input)

@@ -70,6 +70,9 @@ public partial class MainWindow
         bar.KioskChanged += kiosk => ChangeOptions(_current, o => o with { Kiosk = kiosk });
         bar.ControlsClicked += EditControls;
         bar.FullscreenToggled += ToggleFullscreen;
+        bar.ScreenshotClicked += TakeScreenshot;
+        bar.RecordToggled += ToggleRecording;
+        bar.ReplayClicked += SaveReplay;
         bar.Exit += () => OnStopClick(this, new RoutedEventArgs());
         return bar;
     }
@@ -79,6 +82,8 @@ public partial class MainWindow
     private async void CloseGame()
     {
         if (_starting is not null || _current is not { } app) return;
+        await StopRecorderAsync();
+        if (_starting is not null || _current != app) return; // inzwischen beendet
         CountPlaytime(null);
         (_current, _run) = (null, null);
         UseControls();

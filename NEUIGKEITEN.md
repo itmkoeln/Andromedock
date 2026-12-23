@@ -16,6 +16,7 @@
 - Tasten je Spiel belegen, auch mit Wischen, Schnellfeuer und Stick, und Belegungen teilen, Steuerung mit Xbox- und PlayStation-Gamepad
 - Einstellungen je Spiel, dazu Arbeitsspeicher und Prozessorkerne wählbar
 - Spielzeit in der Bibliothek
+- Bildschirmfoto (F8), Video mit Spielton (F9), auf Wunsch die letzten 30 Sekunden nachträglich (F10)
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
 - Sicherungen mit allen Spielständen, von selbst vor jedem Update, auch auf ein anderes Laufwerk
 - Updates auf Knopfdruck, wahlweise stabil oder als Vorschau
@@ -50,6 +51,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Key mapping per game, including swipes, rapid fire and stick, and sharing of key mappings, Xbox and PlayStation gamepad support
 - Settings per game, plus a choice of memory and processor cores
 - Play time in the library
+- Screenshot (F8), video with game sound (F9), optionally the last 30 seconds after the fact (F10)
 - Play Store and Android desktop, installed games appear in the library automatically
 - Backups including all saved progress, automatic before every update, also to another drive
 - One-click updates, stable or preview
