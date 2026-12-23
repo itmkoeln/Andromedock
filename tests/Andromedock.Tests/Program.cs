@@ -514,6 +514,116 @@ Test("Aufnahme: Dateinamen, Größe, lückenloser Ton", () =>
     Equal(10, sound.Take(Ms(410)).Data.Length); // zu viel auf einmal: auf die Uhr zurückholen
 });
 
+Test("Personen: erste bleibt, eigene Geräte, PIN, Spielzeit", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, path = Path.Combine(home, "people.json");
+    True(People.Load(path) is { HasPin: false, HasChildren: false, All: [{ Id: "", IsChild: false }] });
+    var kid = new Person(People.NewId(), "Mia", IsChild: true, MinutesPerDay: 60);
+    True(People.TryUpdate(path, p => p.With(kid).WithPin("4711")));
+    var people = People.Load(path);
+    True(people.HasChildren && people.Find(kid.Id) == kid && people.Find("weg").Id == "" && people.Find(null).Id == "");
+    True(people.Matches("4711") && !people.Matches("4712") && !people.Matches("") && !new People().Matches(""));
+    True(!File.ReadAllText(path).Contains("4711"));
+    True(People.IsPin("0000") && !People.IsPin("123") && !People.IsPin("12a4") && !People.IsPin("١٢٣٤"));
+    True(People.TryUpdate(path, p => p.With(kid with { MinutesPerDay = 90 }).Without("")) && People.Load(path) is { All: [_, { MinutesPerDay: 90 }] });
+    File.WriteAllText(path, """{"All":[{"Id":"../x","Name":"Böse"},{"Id":"ab","Name":"Tom","IsChild":true},{"Id":"ab","Name":"Doppelt"},null,{"Id":"","Name":"Kind","IsChild":true}],"Pin":"kaputt"}""");
+    Equal("|ab", string.Join("|", People.Load(path).All.Select(p => p.Id))); // nur gültige, die erste kommt neu dazu
+    True(!People.Load(path).Matches("kaputt"));
+
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+    Equal("andromedock-34", sdk.AvdName(AndroidProfile.Android14)); // wie immer, sonst wären alle Spielstände weg
+    Equal("andromedock-34-ab", (sdk with { Person = "ab" }).AvdName(AndroidProfile.Android14));
+    Equal(new LaunchRequest(null, "a.b", "ab"), LaunchRequest.Parse(["--play", "a.b", "--person", "ab"]));
+
+    string use = Path.Combine(home, "heute.json");
+    var today = new DateOnly(2026, 12, 24);
+    Equal(TimeSpan.FromHours(1), DayUse.Load(use, today).Left(kid));
+    True(DayUse.TryUpdate(use, today, u => u with { Seconds = u.Seconds + 3500 }));
+    Equal(TimeSpan.FromSeconds(100), DayUse.Load(use, today).Left(kid));
+    True(DayUse.TryUpdate(use, today, u => u with { Seconds = 9999 }));
+    Equal(TimeSpan.Zero, DayUse.Load(use, today).Left(kid));
+    True(DayUse.TryUpdate(use, today, u => u with { Seconds = 3600, ExtraMinutes = 15 }));
+    Equal(TimeSpan.FromMinutes(15), DayUse.Load(use, today).Left(kid));
+    Equal(TimeSpan.FromHours(1), DayUse.Load(use, today.AddDays(1)).Left(kid)); // neuer Tag
+    Equal(null, DayUse.Load(use, today).Left(kid with { MinutesPerDay = 0 }));
+    Equal(null, DayUse.Load(use, today).Left(kid with { IsChild = false }));
+});
+
+Test("Umzug: verschieben, weiter sichern, noch einmal verschieben, abbrechen, reparieren", () =>
+{
+    string root = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    string home = Directory.CreateDirectory(Path.Combine(root, "home")).FullName;
+    // Auf GitHub gibt es ein zweites Laufwerk, dort zeigt sich, ob es wirklich darüber hinweg klappt.
+    string? other = OperatingSystem.IsWindows() ? DriveInfo.GetDrives().FirstOrDefault(d => d is { DriveType: DriveType.Fixed, IsReady: true, DriveFormat: "NTFS" } && !root.StartsWith(d.Name, StringComparison.OrdinalIgnoreCase))?.Name : null;
+    string first = Directory.CreateDirectory(Path.Combine(other ?? root, "erstes ziel " + Path.GetRandomFileName())).FullName;
+    string second = Directory.CreateDirectory(Path.Combine(root, "zweites")).FullName;
+    var move = new AndroidMove(home);
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+    var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
+    string device = Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!, data = Path.Combine(device, "userdata-qemu.img.qcow2");
+    string Fails(string folder)
+    {
+        try { move.RunAsync(folder).Wait(); return "geklappt"; }
+        catch (AggregateException e) when (e.InnerException is PlayException or IOException or OperationCanceledException) { return e.InnerException.Message; }
+    }
+    True(Fails(first).Contains("nichts zu verschieben") && move.Place == home);
+
+    Directory.CreateDirectory(Path.Combine(device, "snapshots"));
+    Directory.CreateDirectory(sdk.Root);
+    File.WriteAllText(Path.Combine(sdk.Root, "tool"), "x");
+    File.WriteAllText(Path.Combine(device, "snapshots", "ram.img"), "Schnellstart");
+    File.WriteAllText(Path.Combine(device, "a.lock"), "");
+    File.WriteAllText(data, "Level 1");
+    backups.CreateAsync(BackupKind.Manual, new DateTime(2026, 12, 1)).Wait();
+    File.WriteAllText(data, "Level 2");
+    True(Fails(Path.Combine(root, "fehlt")).Contains("gibt es nicht") && Fails(home).Contains("gehört Andromedock"));
+    True(Fails(Directory.CreateDirectory(Path.Combine(root, "Spiele für mich")).FullName).Contains("Umlaute"));
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        try { move.RunAsync(first, cancel: cancelled.Token).Wait(); throw new Exception("Abbruch erwartet"); }
+        catch (AggregateException e) when (e.InnerException is OperationCanceledException) { }
+        True(Directory.GetFileSystemEntries(first).Length == 0 && File.ReadAllText(data) == "Level 2" && move.Place == home);
+    }
+
+    double last = 0;
+    move.RunAsync(first, new Andromedock.Tests.Direct(p => last = p)).Wait();
+    Equal(1.0, last);
+    Equal(Path.Combine(first, AndroidMove.FolderName), move.Place);
+    True(move.IsReachable && move.HasOld);
+    Equal("Level 2", File.ReadAllText(data)); // derselbe Pfad wie vorher
+    Equal("Level 2", File.ReadAllText(Path.Combine(first, AndroidMove.FolderName, "avd", "andromedock-34.avd", "userdata-qemu.img.qcow2")));
+    True(File.Exists(Path.Combine(device, "snapshots", "ram.img")) && Directory.Exists(Path.Combine(home, "avd.umzug-alt")));
+    if (other is not null) Equal(other, AndroidMove.DriveOf(data)!.Name);
+    move.CleanUp();
+    True(!move.HasOld && !Directory.Exists(Path.Combine(home, "avd.umzug-alt")) && File.ReadAllText(data) == "Level 2");
+
+    // Sichern und Zurückspielen benennen Ordner um, das muss auch hinter der Verknüpfung gehen.
+    backups.CreateAsync(BackupKind.Weekly, new DateTime(2026, 12, 2)).Wait();
+    backups.RestoreAsync(backups.List()[^1], new DateTime(2026, 12, 3)).Wait();
+    Equal("Level 1", File.ReadAllText(data));
+    Equal("3 BeforeRestore, 2 Weekly, 1 Manual", string.Join(", ", backups.List().Select(b => $"{b.Created.Day} {b.Kind}")));
+
+    True(Fails(first).Contains("liegt schon"));
+    move.RunAsync(second).Wait();
+    move.CleanUp();
+    True(File.ReadAllText(data) == "Level 1" && move.Place == Path.Combine(second, AndroidMove.FolderName) && !Directory.Exists(Path.Combine(first, AndroidMove.FolderName, "avd")));
+
+    File.WriteAllLines(Path.Combine(home, "umzug-alt.txt"), [Path.Combine(second, AndroidMove.FolderName, "avd"), second, home]);
+    move.CleanUp();
+    True(File.ReadAllText(data) == "Level 1" && Directory.Exists(second)); // löscht nie, was in Benutzung oder fremd ist
+
+    Directory.Move(Path.Combine(second, AndroidMove.FolderName), Path.Combine(second, "abgezogen"));
+    True(!move.IsReachable);
+    Directory.Move(Path.Combine(second, "abgezogen"), Path.Combine(second, AndroidMove.FolderName));
+    True(move.IsReachable);
+
+    string broken = Directory.CreateDirectory(Path.Combine(root, "halb", "avd.umzug-alt")).Parent!.FullName;
+    new AndroidMove(broken).Repair();
+    True(Directory.Exists(Path.Combine(broken, "avd")));
+    if (other is not null) Directory.Delete(first, true);
+});
+
 Test("Belegungen teilen: Datei, Einsendung, Liste, Fremdes abweisen", () =>
 {
     string Fails(string text)

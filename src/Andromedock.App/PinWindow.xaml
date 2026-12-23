@@ -1,0 +1,20 @@
+<Window x:Class="Andromedock.App.PinWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:t="clr-namespace:Andromedock.App"
+        Title="{t:T 'Eltern-PIN'}" Width="380" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+    <StackPanel Margin="28,24">
+        <TextBlock x:Name="Question" TextWrapping="Wrap" />
+        <PasswordBox x:Name="Pin" MaxLength="12" FontSize="20" Margin="0,14,0,0" Padding="10,8" HorizontalContentAlignment="Center"
+                     Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}"
+                     BorderBrush="{DynamicResource Line}" AutomationProperties.Name="{t:T 'Eltern-PIN'}" />
+        <TextBlock x:Name="Problem" Foreground="{DynamicResource Blocked}" TextWrapping="Wrap" Margin="0,8,0,0" MinHeight="20" AutomationProperties.LiveSetting="Assertive" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button x:Name="CancelButton" Content="{t:T 'Abbrechen'}" IsCancel="True" Style="{StaticResource QuietButton}" Margin="0,0,10,0" />
+            <Button x:Name="OkButton" Content="OK" IsDefault="True" Style="{StaticResource PrimaryButton}" Click="OnOkClick" />
+        </StackPanel>
+    </StackPanel>
+</Window>

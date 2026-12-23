@@ -91,6 +91,7 @@ internal static class Program
 
         CheckControls();
         CheckSharing();
+        CheckPeople();
         CheckBackups();
         CheckReport();
         CheckUpscaling();
@@ -190,6 +191,45 @@ internal static class Program
         game.Close();
     }
 
+    private static void CheckPeople()
+    {
+        string path = Path.Combine(Directory.CreateTempSubdirectory("andromedock-").FullName, "people.json");
+        People.TryUpdate(path, p => p.With(new Person("ab", "Mia", IsChild: true, MinutesPerDay: 60)).With(new Person("cd", "Tom")).WithPin("4711"));
+        Person? removed = null;
+        var window = new PeopleWindow("", locked: false, p => { removed = p; return Task.CompletedTask; }, path);
+        window.Show();
+        Wait(300);
+        var rows = (ItemsControl)window.FindName("Rows");
+        var visible = Buttons(rows).Where(b => b.IsVisible).ToList();
+        Check(string.Join(" ", visible.Select(b => b.Content)) == "Aktiv Auswählen Entfernen − + Auswählen Entfernen", $"Falsche Knöpfe: {string.Join(" ", visible.Select(b => b.Content))}");
+        Click(visible.First(b => b.Content is "+"));
+        Check(People.Load(path).Find("ab").MinutesPerDay == 75, "Die Spielzeit lässt sich nicht ändern.");
+        ((TextBox)window.FindName("NameBox")).Text = "Papa";
+        Click((Button)window.FindName("AddButton"));
+        Check(People.Load(path).All.Length == 4 && removed is null, "Anlegen wirkt nicht.");
+        window.Close();
+
+        // Ein Kind sieht nur die Auswahl, und zu Erwachsenen kommt es nur mit PIN.
+        var locked = new PeopleWindow("ab", locked: true, path: path);
+        locked.Show();
+        Wait(300);
+        Check(!((UIElement)locked.FindName("AddPanel")).IsVisible && !Buttons((ItemsControl)locked.FindName("Rows")).Any(b => b.IsVisible && b.Content is "Entfernen" or "+"), "Ein Kind kann Profile verwalten.");
+        string? asked = null;
+        locked.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+        {
+            var pin = Application.Current.Windows.OfType<PinWindow>().Single();
+            ((PasswordBox)pin.FindName("Pin")).Password = "1111";
+            Click((Button)pin.FindName("OkButton"));
+            asked = ((TextBlock)pin.FindName("Problem")).Text;
+            pin.Close();
+        });
+        Click(Buttons((ItemsControl)locked.FindName("Rows")).Last(b => b.IsVisible && b.Content is "Auswählen"));
+        Wait(500);
+        Check(asked == "Die PIN stimmt nicht." && locked.Chosen is null, $"Ohne PIN zum Erwachsenen gewechselt: {asked}");
+        locked.Close();
+        Console.WriteLine("Personen in Ordnung.");
+    }
+
     private static void CheckSharing()
     {
         SharedControls Of(string package, string author) => new(package, "Beispiel", [new TouchBinding("Key:49", 0.5, 0.5), new TouchBinding("Key:50", 0.5, 0.6)], author);
@@ -233,7 +273,7 @@ internal static class Program
         Check(opened?.Contains("title=Bild%20ist%20schwarz") == true && opened.Contains("Andromedock%20Test") && !window.IsVisible, $"Falsche Adresse: {opened}");
 
         bool reported = false;
-        var help = new HelpWindow(() => Task.FromResult("fertig"), (_, _) => Task.FromResult(""), () => reported = true);
+        var help = new HelpWindow(() => Task.FromResult("fertig"), (_, _) => Task.FromResult(""), (_, _) => Task.FromResult(""), () => reported = true);
         help.Show();
         Check(((Button)help.FindName("DiscordButton")).IsVisible, "Der Discord-Knopf fehlt.");
         Click((Button)help.FindName("CheckButton"));

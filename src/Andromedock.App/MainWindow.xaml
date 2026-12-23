@@ -14,6 +14,9 @@
                 <Button x:Name="HelpButton" DockPanel.Dock="Right" Content="&#xE897;" FontFamily="{StaticResource IconFont}" Padding="11,9" Margin="8,0,0,0"
                         ToolTip="{t:T 'Updates und Hilfe'}" AutomationProperties.Name="{t:T 'Updates und Hilfe'}"
                         Style="{StaticResource QuietButton}" Click="OnHelpClick" />
+                <Button x:Name="PeopleButton" DockPanel.Dock="Right" Content="&#xE716;" FontFamily="{StaticResource IconFont}" Padding="11,9" Margin="8,0,0,0"
+                        ToolTip="{t:T 'Personen'}" AutomationProperties.Name="{t:T 'Personen'}"
+                        Style="{StaticResource QuietButton}" Click="OnPeopleClick" />
                 <Border DockPanel.Dock="Right" Background="{DynamicResource Raised}" CornerRadius="10" Padding="3" Margin="10,0,0,0"
                         ToolTip="{t:T 'Sprache'}">
                     <StackPanel Orientation="Horizontal">
@@ -39,8 +42,10 @@
                         Visibility="Collapsed" Style="{StaticResource QuietButton}" Click="OnHomeClick" />
                 <Image Source="Assets/logo.png" Width="36" Height="36" Margin="0,0,12,0"
                        RenderOptions.BitmapScalingMode="HighQuality" />
-                <TextBlock Text="Andromedock" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Andromedock" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="PersonText" Foreground="{DynamicResource Muted}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
             </DockPanel>
 
             <Border x:Name="NoticeBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource Surface}"
@@ -197,7 +202,7 @@
                             </DockPanel>
                         </Border>
 
-                        <WrapPanel Margin="0,18,0,0">
+                        <WrapPanel x:Name="OptionsPanel" Margin="0,18,0,0">
                             <StackPanel Orientation="Horizontal" Margin="0,0,24,8">
                                 <TextBlock Text="Android" VerticalAlignment="Center" Margin="2,0,12,0" />
                                 <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">

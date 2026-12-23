@@ -29,6 +29,12 @@ public partial class MainWindow
 
     public async Task HandleAsync(LaunchRequest request)
     {
+        if (request.Package is not null && People.Load(People.DefaultPath).Find(request.Person) is var owner && owner.Id != _person.Id)
+        {
+            ShowMainWindow();
+            SetStatus(F($"Dieses Spiel gehört zu {owner.Name}. Wechsle zuerst die Person."));
+            return;
+        }
         if (_game is not null && request.Package is { } running && running == _run?.Package)
         {
             _game.Activate(); // läuft schon, also nur nach vorn holen
@@ -50,7 +56,8 @@ public partial class MainWindow
         var entries = _library.Load();
         if (entries.Count == 0)
         {
-            ShowStart(T("Android-App hierher ziehen"), T("APK, APKS, XAPK oder APKM. Oder installiere ein Spiel über den Play Store."), canOpen: true);
+            if (IsLocked) ShowStart(T("Noch keine Spiele"), T("Deine Eltern können hier über „Personen“ welche für dich einrichten."), canOpen: false);
+            else ShowStart(T("Android-App hierher ziehen"), T("APK, APKS, XAPK oder APKM. Oder installiere ein Spiel über den Play Store."), canOpen: true);
             _atHome = true;
             return;
         }
@@ -64,8 +71,8 @@ public partial class MainWindow
         _atHome = false;
         foreach (var other in new UIElement[] { StartView, LibraryView, AppView })
             other.Visibility = ReferenceEquals(other, view) ? Visibility.Visible : Visibility.Collapsed;
-        AndroidBar.Visibility = ReferenceEquals(view, AppView) ? Visibility.Collapsed : Visibility.Visible;
-        OpenButton.Visibility = ReferenceEquals(view, StartView) ? Visibility.Collapsed : Visibility.Visible;
+        AndroidBar.Visibility = IsLocked || ReferenceEquals(view, AppView) ? Visibility.Collapsed : Visibility.Visible;
+        OpenButton.Visibility = IsLocked || ReferenceEquals(view, StartView) ? Visibility.Collapsed : Visibility.Visible;
         HomeButton.Visibility = !ReferenceEquals(view, LibraryView) && _library.Load().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -130,7 +137,8 @@ public partial class MainWindow
     private void ShowLibraryButtons()
     {
         var visibility = _app is { } app && _library.Find(app.PackageName) is not null ? Visibility.Visible : Visibility.Collapsed;
-        ShortcutButton.Visibility = RemoveButton.Visibility = visibility;
+        ShortcutButton.Visibility = visibility;
+        RemoveButton.Visibility = IsLocked ? Visibility.Collapsed : visibility;
         ShortcutButton.Content = T("Desktop-Verknüpfung");
     }
 
@@ -139,7 +147,7 @@ public partial class MainWindow
         if (_app is not { } app || _library.Find(app.PackageName) is not { } entry) return;
         try
         {
-            string path = Shortcut.Create(entry, _library, Decode(app.Icon));
+            string path = Shortcut.Create(entry, _library, Decode(app.Icon), _person.Id);
             _library.TrySave(entry with { ShortcutPath = path });
             ShortcutButton.Content = T("Verknüpfung angelegt");
         }
@@ -163,7 +171,7 @@ public partial class MainWindow
     {
         foreach (var entry in _library.Load().Where(e => File.Exists(e.ShortcutPath)))
         {
-            try { Shortcut.Create(entry, _library, null); }
+            try { Shortcut.Create(entry, _library, null, _person.Id); }
             catch (Exception error) when (error is COMException or IOException or UnauthorizedAccessException or InvalidCastException) { }
         }
     }

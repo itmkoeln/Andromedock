@@ -15,6 +15,8 @@
 - Bedienleiste im Spiel, Vollbild, Kiosk-Modus
 - Tasten je Spiel belegen, auch mit Wischen, Schnellfeuer und Stick, und Belegungen teilen, Steuerung mit Xbox- und PlayStation-Gamepad
 - Einstellungen je Spiel, dazu Arbeitsspeicher und Prozessorkerne wählbar
+- Profile für die Familie mit eigenem Google-Konto und eigenen Spielständen, für Kinder mit PIN und täglicher Spielzeit
+- Android auf ein anderes Laufwerk verschieben
 - Spielzeit in der Bibliothek
 - Bildschirmfoto (F8), Video mit Spielton (F9), auf Wunsch die letzten 30 Sekunden nachträglich (F10)
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
@@ -50,6 +52,8 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Game bar, full screen, kiosk mode
 - Key mapping per game, including swipes, rapid fire and stick, and sharing of key mappings, Xbox and PlayStation gamepad support
 - Settings per game, plus a choice of memory and processor cores
+- Family profiles with their own Google account and saved games, with PIN and daily time limit for children
+- Move Android to another drive
 - Play time in the library
 - Screenshot (F8), video with game sound (F9), optionally the last 30 seconds after the fact (F10)
 - Play Store and Android desktop, installed games appear in the library automatically

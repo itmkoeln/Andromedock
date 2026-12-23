@@ -11,11 +11,13 @@ public partial class MainWindow
 {
     private void RepairDevices()
     {
-        foreach (var profile in AndroidProfile.All) BackupsOf(profile).Repair();
+        foreach (var person in People.Load(People.DefaultPath).All)
+            foreach (var profile in AndroidProfile.All) BackupsOf(profile, person.Id).Repair();
     }
 
-    private static DeviceBackup BackupsOf(AndroidProfile profile)
-        => new(AndroidSdk.Default, profile, AppSettings.Load(AppSettings.DefaultPath).BackupFolder);
+    /// <param name="person">null = wer gerade spielt.</param>
+    private static DeviceBackup BackupsOf(AndroidProfile profile, string? person = null)
+        => new(person is null ? AndroidSdk.Default : AndroidSdk.Default with { Person = person }, profile, AppSettings.Load(AppSettings.DefaultPath).BackupFolder);
 
     private void OnBackupsClick(object sender, RoutedEventArgs e)
     {

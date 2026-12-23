@@ -15,11 +15,13 @@ public sealed class SetupRequiredException(AndroidProfile profile) : PlayExcepti
     public AndroidProfile Profile { get; } = profile;
 }
 
+/// <param name="Person">Kennung aus People. Jede Person hat eigene virtuelle Geräte, Emulator und Android-Image teilen sich alle.</param>
 /// <summary>Kennt die Orte, an denen Andromedock den Emulator und die Android-Versionen ablegt.</summary>
-public sealed record AndroidSdk(string Root, string AvdHome)
+public sealed record AndroidSdk(string Root, string AvdHome, string Person = "")
 {
     /// <summary>Eigener Port, damit Andromedock und Android Studio sich nicht gegenseitig stören.</summary>
     private const string AdbServerPort = "5044";
+    internal const string NamePrefix = "andromedock-";
     private static readonly string Exe = OperatingSystem.IsWindows() ? ".exe" : "";
 
     public static AndroidSdk Default
@@ -27,14 +29,14 @@ public sealed record AndroidSdk(string Root, string AvdHome)
         get
         {
             string home = Path.GetDirectoryName(AppSettings.DefaultPath)!;
-            return new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+            return new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"), People.Current.Id);
         }
     }
 
     public string Adb => Path.Combine(Root, "platform-tools", "adb" + Exe);
     public string Emulator => Path.Combine(Root, "emulator", "emulator" + Exe);
 
-    public static string AvdName(AndroidProfile profile) => $"andromedock-{profile.ApiLevel}";
+    public string AvdName(AndroidProfile profile) => NamePrefix + profile.ApiLevel + (Person.Length > 0 ? "-" + Person : "");
     public string AvdConfig(AndroidProfile profile) => Path.Combine(AvdHome, AvdName(profile) + ".avd", "config.ini");
 
     public IReadOnlyDictionary<string, string> Environment => new Dictionary<string, string>

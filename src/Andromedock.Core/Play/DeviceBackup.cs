@@ -29,10 +29,10 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
     private string Staging => Device + ".neu";
 
     /// <summary>Hier landen neue Sicherungen dieser Android-Version.</summary>
-    public string Home => target is null ? Local : Path.Combine(target, "Andromedock-Backups", AndroidSdk.AvdName(profile));
+    public string Home => target is null ? Local : Path.Combine(target, "Andromedock-Backups", sdk.AvdName(profile));
 
     /// <summary>Neben Android. Der Stand vor dem Zurückspielen bleibt immer hier, denn dorthin genügt Umbenennen.</summary>
-    private string Local => Path.Combine(Path.GetDirectoryName(sdk.AvdHome)!, "backups", AndroidSdk.AvdName(profile));
+    private string Local => Path.Combine(Path.GetDirectoryName(sdk.AvdHome)!, "backups", sdk.AvdName(profile));
 
     /// <summary>false, solange dieses Android noch nie gestartet wurde.</summary>
     public bool HasData => File.Exists(Path.Combine(Device, DataFile));
@@ -110,6 +110,16 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         Directory.Move(Staging, Device);
     }
 
+    /// <summary>Löscht dieses Android samt Spielständen und allen Sicherungen.</summary>
+    public void DeleteEverything()
+    {
+        Delete(Device);
+        Delete(Staging);
+        File.Delete(Path.ChangeExtension(Device, ".ini"));
+        Delete(Local);
+        Delete(Home);
+    }
+
     public void Remove(Backup backup) => Delete(backup.Folder);
 
     /// <summary>Beim Programmstart aufrufen: beendet ein Zurückspielen, das mitten im Tausch unterbrochen wurde.</summary>
@@ -140,7 +150,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         var files = Files(from).ToList();
         long total = files.Sum(f => f.Length), done = 0;
         Directory.CreateDirectory(to);
-        var drive = DriveOf(to);
+        var drive = AndroidMove.DriveOf(to);
         if (drive?.DriveFormat == "FAT32" && files.Exists(f => f.Length > uint.MaxValue))
             throw new PlayException(T("Dieses Laufwerk ist mit FAT32 formatiert und kann keine Dateien über 4 GB speichern. Nimm eins mit NTFS oder exFAT."));
         if (drive?.AvailableFreeSpace < total + Reserve)
@@ -165,13 +175,6 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         }
         if (done != total) throw new IOException(T("Die Dateien haben sich während des Kopierens geändert. Versuche es noch einmal."));
         return total;
-    }
-
-    /// <returns>null bei Netzwerkordnern, dort lässt sich der Platz nicht vorab erfragen.</returns>
-    private static DriveInfo? DriveOf(string folder)
-    {
-        try { return new DriveInfo(Path.GetFullPath(folder)) is { IsReady: true } drive ? drive : null; }
-        catch (ArgumentException) { return null; }
     }
 
     /// <summary>

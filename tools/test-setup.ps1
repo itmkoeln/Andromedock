@@ -169,6 +169,32 @@ if ($text -notmatch 'GB') { throw "Arbeitsspeicher fehlt: $text" }
 $process | Stop-Process -Force
 $process.WaitForExit()
 
+# Mit einem Kinderprofil fragt Andromedock zuerst, wer spielt, und zeigt dem Kind nur seine Spiele.
+Set-Content "$data\people.json" '{"All":[{"Id":"","Name":"Alex"},{"Id":"ab","Name":"Mia","IsChild":true,"MinutesPerDay":60}],"Pin":"AAAA:AAAA"}'
+$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+$rows = Wait-Element 'Rows'
+Save-Screen personen
+Assert-English Personen
+$isButton = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'Button')
+$choose = @($rows.FindAll('Descendants', $isButton) | Where-Object { $_.Current.Name -eq 'Select' -and -not $_.Current.IsOffscreen })
+if ($choose.Count -ne 2) { throw "Erwartet waren zwei Personen, zu sehen sind $($choose.Count)." }
+$choose[1].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+$name = (Wait-Element 'PersonText').Current.Name
+Start-Sleep 2
+Assert-English Kind
+Save-Screen kind
+$ours = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+foreach ($id in 'StoreHomeButton', 'BackupsButton', 'HelpButton', 'OpenButton') {
+    $hidden = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
+    foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $ours)) {
+        if ($window.FindFirst('Descendants', $hidden)) { throw "Ein Kind sieht $id." }
+    }
+}
+if ($name -ne 'Mia') { throw "Falsche Person: $name" }
+'Kinderprofil in Ordnung.'
+$process | Stop-Process -Force
+$process.WaitForExit()
+
 # Android und Spielstände müssen eine Deinstallation überstehen.
 New-Item "$data\avd" -ItemType Directory -Force | Out-Null
 Set-Content "$data\avd\spielstand.txt" 'bleibt'

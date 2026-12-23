@@ -81,6 +81,8 @@ public partial class MainWindow
         ComparisonText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private static string MissingDrive => T("Das Laufwerk mit Android ist nicht da. Schließ es an und versuche es noch einmal.");
+
     private async void OnPlayClick(object sender, RoutedEventArgs e) => await PlayAsync();
 
     private async void OnFreshClick(object sender, RoutedEventArgs e) => await RestartFreshAsync();
@@ -129,6 +131,8 @@ public partial class MainWindow
     private async Task RunAsync(ApkInfo? app, AndroidProfile profile, Func<IProgress<string>, CancellationToken, Task<string?>> action)
     {
         if (_starting is not null) return;
+        if (!AndroidMove.Default.IsReachable) { SetStatus(MissingDrive); return; }
+        if (TimeLeft == TimeSpan.Zero) { SetStatus(T("Die Spielzeit für heute ist um. Morgen geht es weiter.")); return; }
 
         _retry = () => RunAsync(app, profile, action);
         _starting = new CancellationTokenSource();
@@ -153,6 +157,7 @@ public partial class MainWindow
             SetStatus(status ?? T("Nichts geändert."));
             DesktopButtons.First(b => b.Profile == profile).Button.IsChecked = true;
             AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { LastAndroid = profile.ApiLevel });
+            if (AndroidMove.Default is { HasOld: true } moved) _ = Task.Run(moved.CleanUp); // am neuen Ort läuft es
             if (status is null) return;
             if (app is not null)
             {

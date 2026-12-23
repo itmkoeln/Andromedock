@@ -38,7 +38,7 @@ public sealed record GameData(PlayOptions? Options, double PlayedSeconds)
 /// <summary>Eigene Einstellungen und Spielzeit je Spiel. Übersteht das Entfernen aus der Bibliothek.</summary>
 public sealed class GameStore(string directory)
 {
-    public static GameStore Default => new(Path.Combine(Path.GetDirectoryName(AppSettings.DefaultPath)!, "games"));
+    public static GameStore Default => new(Path.Combine(People.HomeOf(People.Current.Id), "games"));
 
     private string FileOf(string package) => Path.Combine(directory, $"{package}.json");
 

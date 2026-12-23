@@ -54,6 +54,8 @@ public sealed record AppSettings
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Andromedock", "settings.json");
 
     public LanguageChoice Language { get; init; } = LanguageChoice.System;
+    /// <summary>Kennung der Person, die zuletzt gespielt hat, siehe People.</summary>
+    public string Person { get; init; } = "";
     /// <summary>Version vor dem letzten Update, für den Weg zurück.</summary>
     public string? PreviousVersion { get; init; }
     /// <summary>Nach dem Weg zurück nicht gleich wieder dieselbe Version anbieten.</summary>
