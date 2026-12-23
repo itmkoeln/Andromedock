@@ -350,6 +350,8 @@
                             <Button x:Name="StoreButton" Content="{t:T 'Im Play Store öffnen'}" Style="{StaticResource QuietButton}"
                                     ToolTip="{t:T 'Für Spiele, die eine Lizenz oder Zusatzdaten aus dem Play Store brauchen'}"
                                     Click="OnStoreClick" Margin="0,0,10,8" />
+                            <Button x:Name="MappingsButton" Content="{t:T 'Belegungen'}" Style="{StaticResource QuietButton}" Click="OnMappingsClick" Margin="0,0,10,8"
+                                    ToolTip="{t:T 'Tastenbelegung als Datei weitergeben oder eine von anderen übernehmen'}" />
                             <Button x:Name="ShortcutButton" Visibility="Collapsed"
                                     Style="{StaticResource QuietButton}" Click="OnShortcutClick" Margin="0,0,10,8" />
                             <Button x:Name="RemoveButton" Content="{t:T 'Aus Bibliothek entfernen'}" Visibility="Collapsed"

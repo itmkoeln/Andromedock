@@ -13,7 +13,7 @@
 - Android 14, 16 und 17, dazu Android 11 für alte 32-Bit-Spiele, bis 4K und mit der Bildwiederholrate des Monitors
 - Hochskalieren mit FSR 1 auf jeder Grafikkarte
 - Bedienleiste im Spiel, Vollbild, Kiosk-Modus
-- Tasten je Spiel belegen, Steuerung mit Xbox- und PlayStation-Gamepad
+- Tasten je Spiel belegen, auch mit Wischen, Schnellfeuer und Stick, und Belegungen teilen, Steuerung mit Xbox- und PlayStation-Gamepad
 - Einstellungen je Spiel, dazu Arbeitsspeicher und Prozessorkerne wählbar
 - Spielzeit in der Bibliothek
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
@@ -47,7 +47,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Android 14, 16 and 17, plus Android 11 for old 32-bit games, up to 4K and at your monitor’s refresh rate
 - Upscaling with FSR 1 on any graphics card
 - Game bar, full screen, kiosk mode
-- Key mapping per game, Xbox and PlayStation gamepad support
+- Key mapping per game, including swipes, rapid fire and stick, and sharing of key mappings, Xbox and PlayStation gamepad support
 - Settings per game, plus a choice of memory and processor cores
 - Play time in the library
 - Play Store and Android desktop, installed games appear in the library automatically

@@ -9,7 +9,7 @@ internal static class Program
     private static void Main()
     {
         // Muss ganz am Anfang stehen: Bei Installation, Update und Deinstallation startet Velopack die App mit eigenen Argumenten.
-        VelopackApp.Build().Run();
+        VelopackApp.Build().OnBeforeUninstallFastCallback(_ => FileType.Unregister()).Run();
 
         Texts.Use(AppSettings.Load(AppSettings.DefaultPath).Language);
         var app = new App();

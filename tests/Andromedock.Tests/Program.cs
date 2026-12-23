@@ -22,6 +22,21 @@ if (args is ["--write-library", var target])
     return new LibraryStore(target).TrySave(new LibraryEntry(app, 34, DateTime.UtcNow)) ? 0 : 1;
 }
 
+// Nimmt eine Einsendung in die öffentliche Liste auf, siehe belegung.yml.
+if (args is ["--accept-controls", var happening, var listFile])
+{
+    using var data = System.Text.Json.JsonDocument.Parse(File.ReadAllText(happening));
+    var issue = data.RootElement.GetProperty("issue");
+    try
+    {
+        var entry = SharedControls.FromSubmission(issue.GetProperty("body").GetString() ?? "", issue.GetProperty("user").GetProperty("login").GetString()!);
+        File.WriteAllText(listFile, SharedControls.AddToList(File.ReadAllText(listFile), entry));
+        Console.WriteLine($"{entry.Package}: {entry.Bindings.Count} Tasten");
+        return 0;
+    }
+    catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
+}
+
 if (args is ["--check-google"])
 {
     string folder = Directory.CreateTempSubdirectory("andromedock-").FullName;
@@ -393,11 +408,12 @@ Test("Steuerung: Belegung speichern, Finger verteilen, Zeiger bewegen, Nachricht
     True(store.TrySave("a.b", []) && store.Load("a.b").Count == 0);
 
     var mapper = new TouchMapper([one, pad], 1920, 1080);
-    Equal(new Contact(480, 540, 1, true), mapper.Change("Key:49", true)!.Value);
-    True(mapper.Change("Key:49", true) is null && mapper.Change("Key:50", true) is null);
-    Equal(new Contact(1919, 1079, 2, true), mapper.Change("Pad:X", true)!.Value);
-    Equal(new Contact(480, 540, 1, false), mapper.Change("Key:49", false)!.Value);
-    Equal(1, mapper.Change("Key:49", true)!.Value.Finger); // frei gewordener Finger wird wiederverwendet
+    Equal(new Contact(480, 540, 1, true), mapper.Change("Key:49", true, 0).Single());
+    True(mapper.Change("Key:49", true, 0).Length == 0 && mapper.Change("Key:50", true, 0).Length == 0);
+    Equal(new Contact(1919, 1079, 2, true), mapper.Change("Pad:X", true, 0).Single());
+    Equal(new Contact(480, 540, 1, false), mapper.Change("Key:49", false, 0).Single());
+    Equal(1, mapper.Change("Key:49", true, 0).Single().Finger); // frei gewordener Finger wird wiederverwendet
+    True(!mapper.IsMoving);
     True(mapper.ReleaseAll() is { Length: 2 } lifted && lifted.All(t => !t.Down) && !mapper.IsAnyDown);
 
     var screen = new PixelRect(0, 0, 1920, 1080);
@@ -413,6 +429,96 @@ Test("Steuerung: Belegung speichern, Finger verteilen, Zeiger bewegen, Nachricht
     var emulatorLog = new EmulatorLog();
     emulatorLog.Add(@"INFO         | Advertising in: C:\Users\A B\AppData\Local\Temp\avd\running\pid_12.ini");
     Equal(@"C:\Users\A B\AppData\Local\Temp\avd\running\pid_12.ini", emulatorLog.ControlFile);
+});
+
+Test("Steuerung: Einrasten, Schnellfeuer, Wischen und Stick", () =>
+{
+    var latch = new TouchBinding("Key:49", 0.1, 0.1) { Kind = BindingKind.Latch };
+    var rapid = new TouchBinding("Key:50", 0.2, 0.2) { Kind = BindingKind.Rapid };
+    var swipe = new TouchBinding("Pad:X", 0.5, 0.5) { Kind = BindingKind.Swipe, ToX = 0.5, ToY = 0.1 };
+    var keys = new TouchBinding("Stick:Wasd", 0.2, 0.8) { Kind = BindingKind.Stick, ToX = 0.3, ToY = 0.8 };
+    var pad = keys with { Input = "Stick:Pad" };
+    string Show(IEnumerable<Contact> touches) => string.Join(" ", touches.Select(t => $"{t.X},{t.Y},{t.Finger}{(t.Down ? "+" : "-")}"));
+
+    var store = new ControlStore(Path.Combine(temp, Path.GetRandomFileName()));
+    TouchBinding[] all = [latch, rapid, swipe, keys, pad];
+    True(store.TrySave("a.b", [.. all, new("Key:87", 0, 0), swipe with { Input = "Key:1", ToX = null }, latch with { Input = "Key:2", ToX = 0.5 }, keys with { Input = "Key:3" }, new("Stick:Pad", 0, 0)]));
+    True(store.Load("a.b").SequenceEqual(all)); // W gehört schon dem Stick, der Rest ist ungültig
+    var folder = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    File.WriteAllText(Path.Combine(folder, "a.b.json"), """[{"Input":"Key:49","X":0.1,"Y":0.2},{"Input":"Key:50","X":0.1,"Y":0.2,"Kind":"Kreisen"},null,7,{"Input":"Key:51","X":0.3,"Y":0.2,"Neu":1}]""");
+    Equal("Key:49 Key:51", string.Join(" ", new ControlStore(folder).Load("a.b").Select(b => b.Input))); // eine unbekannte Art kostet nur sich selbst
+
+    var mapper = new TouchMapper(all, 1000, 1000);
+    True(mapper.UsesPadStick);
+    Equal("100,100,1+", Show(mapper.Change("Key:49", true, 0)));
+    Equal("", Show(mapper.Change("Key:49", true, 0)) + Show(mapper.Change("Key:49", false, 0))); // Wiederholung löst nicht
+    Equal("100,100,1-", Show(mapper.Change("Key:49", true, 0)));
+    mapper.Change("Key:49", false, 0);
+
+    Equal("200,200,1+", Show(mapper.Change("Key:50", true, 0)));
+    True(mapper.IsMoving);
+    Equal("|200,200,1-||200,200,1+", string.Join("|", new long[] { 20, 50, 80, 100 }.Select(t => Show(mapper.Tick(t)))));
+    Equal("200,200,1-", Show(mapper.Change("Key:50", false, 110)));
+    mapper.Change("Key:50", true, 200);
+    mapper.Tick(250);
+    Equal("", Show(mapper.Change("Key:50", false, 260))); // war gerade schon abgehoben
+    True(!mapper.IsMoving && !mapper.IsAnyDown);
+
+    Equal("500,500,1+", Show(mapper.Change("Pad:X", true, 1000)));
+    Equal("", Show(mapper.Change("Pad:X", false, 1010)));
+    Equal("500,300,1+", Show(mapper.Tick(1060)));
+    Equal("500,100,1+", Show(mapper.Tick(1500)));
+    Equal("500,100,1-", Show(mapper.Tick(1510)));
+    True(!mapper.IsAnyDown);
+
+    Equal("200,800,1+", Show(mapper.Change("Key:87", true, 0)));
+    Equal("200,700,1+", Show(mapper.Tick(5)));
+    Equal("271,729,1+", Show(mapper.Change("Key:68", true, 0))); // schräg nicht weiter als gerade
+    Equal("300,800,1+", Show(mapper.Change("Key:87", false, 0)));
+    Equal("300,800,1-", Show(mapper.Change("Key:68", false, 0)));
+    Equal("200,800,1+", Show(mapper.MovePadStick(0.5, 0)));
+    Equal("", Show(mapper.MovePadStick(0, -0.5))); // vor dem ersten Ziehen nur das Ziel ändern
+    Equal("200,850,1+", Show(mapper.Tick(5)));
+    mapper.Change("Key:49", true, 0);
+    Equal("200,850,1- 100,100,2-", Show(mapper.ReleaseAll()));
+    Equal("", Show(mapper.MovePadStick(0.1, 0.1)));
+});
+
+Test("Belegungen teilen: Datei, Einsendung, Liste, Fremdes abweisen", () =>
+{
+    string Fails(string text)
+    {
+        try { SharedControls.Read(text); return "gelesen"; }
+        catch (InvalidDataException e) { return e.Message; }
+    }
+    var shared = new SharedControls("com.ea.game.pvz2_row", "PvZ™ 2: \"Es\" / <b>\u202E\n```",
+        [new("Key:49", 1 / 3.0, 0.5), new("Stick:Pad", 0.2, 0.8) { Kind = BindingKind.Stick, ToX = 0.3, ToY = 0.8 }]);
+    var read = SharedControls.Read(shared.Write());
+    Equal("PvZ™ 2: \"Es\" / <b>'''", read.Game);
+    True(read.Bindings.SequenceEqual([shared.Bindings[0] with { X = 0.3333 }, shared.Bindings[1]]) && read.Package == shared.Package);
+    Equal("PvZ 2 Es  b.andromap", shared.FileName);
+    string link = shared.SubmissionLink()!;
+    True(link.StartsWith("https://github.com/itmkoeln/Andromedock/issues/new?title=Belegung", StringComparison.Ordinal));
+    string body = Uri.UnescapeDataString(link[(link.IndexOf("&body=", StringComparison.Ordinal) + 6)..]);
+    var sent = SharedControls.FromSubmission(body.Replace("\n", "\r\n"), "itmkoeln");
+    True(sent.Author == "itmkoeln" && sent.Bindings.SequenceEqual(read.Bindings));
+    True((shared with { Bindings = [.. Enumerable.Range(1, 40).Select(i => new TouchBinding($"Key:{i}", 0.1234, 0.5678) { Kind = BindingKind.Swipe, ToX = 0.4321, ToY = 0.8765 })] }).SubmissionLink() is null or { Length: <= 7500 });
+
+    string list = SharedControls.AddToList(SharedControls.AddToList("[]", sent), sent with { Author = "andere", Game = "Zwei" });
+    list = SharedControls.AddToList(list, sent with { Game = "Neu" }); // ersetzt die eigene ältere
+    Equal("Zwei andere, Neu itmkoeln", string.Join(", ", SharedControls.ReadList(list).Select(e => $"{e.Game} {e.Author}")));
+    Equal(1, SharedControls.ReadList($"[{{}}, 5, {shared.Write()}]").Count);
+    Equal(0, SharedControls.ReadList("404: Not Found").Count);
+
+    const string foreign = "Das ist keine Belegung von Andromedock.";
+    foreach (string text in new[] { "", "[]", "{}", "PK", """{"Format":"andromedock-belegung"}""", """{"Format":"andromedock-belegung","Version":"1"}""" }) Equal(foreign, Fails(text));
+    True(Fails(shared.Write().Replace("\"Version\": 1", "\"Version\": 2")).Contains("neueren Version"));
+    True(Fails((shared with { Package = "../x" }).Write()).Contains("beschädigt") && Fails((shared with { Bindings = [] }).Write()).Contains("beschädigt"));
+    foreach (var (text, author) in new[] { ("ohne Block", "a"), (body, "a b"), (body, "../x"), (body, "") })
+    {
+        try { SharedControls.FromSubmission(text, author); throw new Exception("Fehler erwartet"); }
+        catch (InvalidDataException) { }
+    }
 });
 
 Test("Englisch: jeder Text ist übersetzt, die Platzhalter stimmen, nichts ist überflüssig", () =>
