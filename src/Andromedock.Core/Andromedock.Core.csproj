@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Setup/avd-config.ini" LogicalName="avd-config.ini" />
     <InternalsVisibleTo Include="Andromedock.Tests" />
   </ItemGroup>
 </Project>

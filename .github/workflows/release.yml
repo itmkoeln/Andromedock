@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      RELEASES: https://github.com/itmkoeln/Andromedock-Releases
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Versionsnummer prüfen
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Markierung $env:GITHUB_REF_NAME passt nicht zu Version $version." }
+      - run: dotnet build Andromedock.slnx -c Release
+      - run: dotnet run --project tests/Andromedock.Tests -c Release --no-build
+      - run: ./tools/pack.ps1 -Previous $env:RELEASES
+        shell: pwsh
+      - name: Veröffentlichen
+        shell: pwsh
+        env:
+          TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if (-not $env:TOKEN) { throw 'Das Secret RELEASES_TOKEN fehlt.' }
+          vpk upload github --repoUrl $env:RELEASES --token $env:TOKEN --publish --releaseName "Andromedock $env:GITHUB_REF_NAME" --tag $env:GITHUB_REF_NAME --targetCommitish main
+          if ($LASTEXITCODE -ne 0) { throw 'Das Hochladen ist fehlgeschlagen.' }

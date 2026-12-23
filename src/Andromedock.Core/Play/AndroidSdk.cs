@@ -9,7 +9,13 @@ public class PlayException(string message) : Exception(message);
 public sealed class HypervisorMissingException()
     : PlayException("Android braucht die Windows-Hypervisor-Plattform (WHPX), sie ist aber nicht aktiv.");
 
-/// <summary>Kennt die Orte, an denen tools/setup.ps1 Android ablegt.</summary>
+/// <summary>Android fehlt noch ganz oder teilweise. Die Oberfläche bietet daraufhin die Einrichtung an.</summary>
+public sealed class SetupRequiredException(AndroidProfile profile) : PlayException($"{profile.Name} ist noch nicht eingerichtet.")
+{
+    public AndroidProfile Profile { get; } = profile;
+}
+
+/// <summary>Kennt die Orte, an denen Andromedock den Emulator und die Android-Versionen ablegt.</summary>
 public sealed record AndroidSdk(string Root, string AvdHome)
 {
     /// <summary>Eigener Port, damit Andromedock und Android Studio sich nicht gegenseitig stören.</summary>
@@ -39,11 +45,16 @@ public sealed record AndroidSdk(string Root, string AvdHome)
         ["ANDROID_ADB_SERVER_PORT"] = AdbServerPort,
     };
 
+    public string PackagePath(string package) => Path.Combine([Root, .. package.Split(';')]);
+
+    /// <summary>Jedes Paket bringt diese Datei mit. Weil es erst fertig entpackt an seinen Platz kommt, ist es dann vollständig.</summary>
+    public bool HasPackage(string package) => File.Exists(Path.Combine(PackagePath(package), "source.properties"));
+
+    public bool IsReady(AndroidProfile profile)
+        => File.Exists(Adb) && File.Exists(Emulator) && HasPackage(profile.SystemImage) && File.Exists(AvdConfig(profile));
+
     public void EnsureReady(AndroidProfile profile)
     {
-        if (!File.Exists(Adb) || !File.Exists(Emulator))
-            throw new PlayException("Android ist noch nicht eingerichtet. Führe einmal tools\\setup.ps1 aus.");
-        if (!File.Exists(AvdConfig(profile)))
-            throw new PlayException($"{profile.Name} ist noch nicht eingerichtet. Führe tools\\setup.ps1 erneut aus, Vorhandenes wird übersprungen.");
+        if (!IsReady(profile)) throw new SetupRequiredException(profile);
     }
 }

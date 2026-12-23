@@ -183,7 +183,7 @@ public partial class MainWindow
         _hasDrawn = false;
         FreshButton.Visibility = Visibility.Collapsed;
         PlayButton.IsEnabled = StoreButton.IsEnabled = false;
-        ReportButton.Visibility = WhpxButton.Visibility = Visibility.Collapsed;
+        ReportButton.Visibility = WhpxButton.Visibility = SetupButton.Visibility = Visibility.Collapsed;
         StopButton.Content = "Abbrechen";
         StopButton.Visibility = Visibility.Visible;
         WatchForEmulatorWindow();
@@ -203,6 +203,7 @@ public partial class MainWindow
             _lastError = error.Message;
             SetStatus(error.Message);
             if (error is HypervisorMissingException) OfferWhpx();
+            if (error is SetupRequiredException missing) OfferSetup(missing.Profile);
             ShowMainWindow();
         }
         finally

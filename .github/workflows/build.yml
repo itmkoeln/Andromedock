@@ -1,6 +1,9 @@
 name: Build
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -9,9 +12,24 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
       - run: dotnet build Andromedock.slnx -c Release
       - run: dotnet run --project tests/Andromedock.Tests -c Release --no-build
+      # Eine Störung bei Google soll den Build nicht rot machen.
+      - run: dotnet run --project tests/Andromedock.Tests -c Release --no-build -- --check-google
+        continue-on-error: true
+      - run: ./tools/pack.ps1
+        shell: pwsh
+      - run: ./tools/test-setup.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Andromedock-Setup
+          path: |
+            Releases/*Setup.exe
+            Releases/*.png
+          retention-days: 14

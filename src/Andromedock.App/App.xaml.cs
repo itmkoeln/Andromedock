@@ -18,6 +18,7 @@ public partial class App : Application
         var request = LaunchRequest.Parse(e.Args);
         window.CloseAfterGame = request.Package is not null;
         _ = window.HandleAsync(request);
+        _ = window.CheckForUpdateAsync();
         _ = SingleInstance.ListenAsync(args => _ = window.HandleAsync(LaunchRequest.Parse(args)));
     }
 }

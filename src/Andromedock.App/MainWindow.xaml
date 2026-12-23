@@ -30,6 +30,15 @@
                            TextTrimming="CharacterEllipsis" />
             </DockPanel>
 
+            <Border x:Name="UpdateBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource Surface}"
+                    BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="12" Padding="18,8" Margin="0,0,12,16">
+                <DockPanel>
+                    <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="Installieren und neu starten"
+                            Style="{StaticResource PrimaryButton}" Padding="16,7" Click="OnUpdateClick" />
+                    <TextBlock x:Name="UpdateText" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+                </DockPanel>
+            </Border>
+
             <Grid>
                 <Border x:Name="StartView" Background="{DynamicResource Surface}" CornerRadius="16" Margin="0,0,12,0">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Margin="24">
@@ -191,6 +200,8 @@
 
                         <WrapPanel Margin="0,14,0,0">
                             <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Click="OnPlayClick" Margin="0,0,10,8" />
+                            <Button x:Name="SetupButton" Visibility="Collapsed" Style="{StaticResource PrimaryButton}"
+                                    Click="OnSetupClick" Margin="0,0,10,8" />
                             <Button x:Name="FreshButton" Content="Android frisch starten" Visibility="Collapsed"
                                     ToolTip="Verwirft den gespeicherten Zustand von Android. Spiele und Spielstände bleiben erhalten."
                                     Style="{StaticResource PrimaryButton}" Click="OnFreshClick" Margin="0,0,10,8" />
@@ -212,6 +223,8 @@
                         </WrapPanel>
                         <TextBlock x:Name="PlayStatus" TextWrapping="Wrap" Margin="2,2,0,0" MinHeight="20"
                                    AutomationProperties.LiveSetting="Polite" />
+                        <ProgressBar x:Name="SetupBar" Visibility="Collapsed" Maximum="1" Height="6" Margin="2,10,0,0"
+                                     Background="{DynamicResource Raised}" Foreground="{DynamicResource Accent}" BorderThickness="0" />
                         <TextBlock x:Name="ComparisonText" Visibility="Collapsed" TextWrapping="Wrap" LineHeight="22"
                                    Foreground="{DynamicResource Muted}" Margin="2,8,0,0" />
 
