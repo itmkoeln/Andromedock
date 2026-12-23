@@ -622,6 +622,8 @@ Test("Umzug: verschieben, weiter sichern, noch einmal verschieben, abbrechen, re
     new AndroidMove(broken).Repair();
     True(Directory.Exists(Path.Combine(broken, "avd")));
     if (other is not null) Directory.Delete(first, true);
+    // .NET kann einen Ordner mit Junctions darin nicht am Stück löschen.
+    foreach (string link in new[] { "sdk", "avd", "backups" }) Directory.Delete(Path.Combine(home, link));
 });
 
 Test("Belegungen teilen: Datei, Einsendung, Liste, Fremdes abweisen", () =>
