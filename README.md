@@ -18,6 +18,8 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 
 - **Spiel schließen** beendet nur das Spiel. Android läuft weiter.
 - **Kiosk** heftet das Spiel an. Android sperrt dann Home, Benachrichtigungen und andere Apps. Wischt man in Android 14 oder 16 von unten hinaus, holt Andromedock das Spiel nach etwa einer Sekunde zurück.
+  Im Kiosk-Modus fragen „Spiel schließen“ und das X in der Leiste nach.
+- **Sicherungen** kopiert das ganze Android einer Version mit allen Spielen und Spielständen, auf Knopfdruck und einmal pro Woche nach dem Beenden. Die neuesten drei bleiben erhalten. Die Google-Anmeldung steckt mit darin, eine Sicherung gehört deshalb nicht in fremde Hände.
 - **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen.
 
 ## Entwickeln
@@ -66,9 +68,8 @@ Andromedock läuft mit Prozessoren von Intel und AMD und mit Grafikkarten von In
 
 ## Nächste Schritte
 
-1. Spielstände sichern
-2. Tastenbelegung und Gamepad
-3. Android 11 für alte und 32-Bit-Apps
+1. Tastenbelegung und Gamepad
+2. Android 11 für alte und 32-Bit-Apps
 
 ## Lizenz
 

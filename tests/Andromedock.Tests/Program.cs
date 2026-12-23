@@ -303,6 +303,58 @@ Test("Ablauf mit nachgebautem Emulator: starten, installieren, messen, beenden",
     True(File.ReadAllText(Path.Combine(log, "emu.log")).Contains("-audio dsound") && File.ReadAllText(Path.Combine(log, "env.log")).Trim() == "60");
 });
 
+Test("Sicherung: anlegen, zurückspielen, aufräumen, unterbrochenen Tausch beenden", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+    var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
+    string device = Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!, data = Path.Combine(device, "userdata-qemu.img.qcow2");
+    var now = new DateTime(2026, 12, 23, 14, 30, 0);
+    True(!backups.HasData && !backups.IsWeeklyDue(now) && backups.List().Count == 0);
+    try { backups.CreateAsync(BackupKind.Manual, now).Wait(); throw new Exception("Fehler erwartet"); }
+    catch (AggregateException e) when (e.InnerException is PlayException) { }
+
+    Directory.CreateDirectory(Path.Combine(device, "snapshots", "default_boot"));
+    Directory.CreateDirectory(Path.Combine(device, "modem_simulator"));
+    File.WriteAllText(Path.Combine(device, "snapshots", "default_boot", "ram.img"), "riesig");
+    File.WriteAllText(Path.Combine(device, "multiinstance.lock"), "");
+    File.WriteAllText(Path.Combine(device, "modem_simulator", "sim.xml"), "sim");
+    File.WriteAllText(sdk.AvdConfig(AndroidProfile.Android14), "config");
+    File.WriteAllText(data, "Level 1");
+    True(backups.IsWeeklyDue(now));
+    var first = backups.CreateAsync(BackupKind.Weekly, now).Result;
+    Equal(16L, first.Bytes);
+    True(!Directory.Exists(Path.Combine(first.Folder, "snapshots")) && !File.Exists(Path.Combine(first.Folder, "multiinstance.lock")));
+    True(File.Exists(Path.Combine(device, "snapshots", "default_boot", "ram.img"))); // das laufende Android behält seinen Schnellstart
+    True(!backups.IsWeeklyDue(now.AddDays(6)) && backups.IsWeeklyDue(now.AddDays(8)));
+
+    File.WriteAllText(data, "Level 9");
+    backups.RestoreAsync(backups.List()[0], now.AddHours(1)).Wait();
+    Equal("Level 1", File.ReadAllText(data));
+    True(!Directory.Exists(Path.Combine(device, "snapshots")) && !File.Exists(Path.Combine(device, "sicherung.json")) && !Directory.Exists(device + ".neu"));
+    var before = backups.List()[0];
+    Equal(BackupKind.BeforeRestore, before.Kind);
+    Equal("Level 9", File.ReadAllText(Path.Combine(before.Folder, "userdata-qemu.img.qcow2")));
+    Equal("sim", File.ReadAllText(Path.Combine(device, "modem_simulator", "sim.xml")));
+
+    Directory.CreateDirectory(Path.Combine(backups.Home, "2026-01-01 00-00-00.unfertig"));
+    for (int day = 1; day <= 3; day++) backups.CreateAsync(BackupKind.Manual, now.AddDays(day)).Wait();
+    Equal("26, 25, 24", string.Join(", ", backups.List().Select(b => b.Created.Day)));
+    Equal(3, Directory.GetDirectories(backups.Home).Length);
+
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        try { backups.RestoreAsync(backups.List()[0], now, cancel: cancelled.Token).Wait(); throw new Exception("Abbruch erwartet"); }
+        catch (AggregateException e) when (e.InnerException is OperationCanceledException) { }
+        Equal("Level 1", File.ReadAllText(data)); // abgebrochen heißt unverändert
+    }
+
+    Directory.Move(device, device + ".neu");
+    backups.Repair();
+    Equal("Level 1", File.ReadAllText(data));
+});
+
 Test("Kiosk, Android-Desktop und Play Store ohne Spiel", () =>
 {
     const string list = """

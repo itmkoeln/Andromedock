@@ -31,6 +31,7 @@ public sealed class GameSession(AndroidSdk sdk)
         => render.Size(HardwarePlan.AutoLines(hostRamGb, Environment.ProcessorCount));
 
     public bool IsRunning => _adb is not null;
+    public AndroidProfile? Profile => _profile;
     public string ProfileName => _profile?.Name ?? "";
     public TimeSpan? BootTime { get; private set; }
 

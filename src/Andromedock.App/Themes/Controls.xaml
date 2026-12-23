@@ -74,6 +74,11 @@
         <Setter Property="Template" Value="{StaticResource BarTemplate}" />
     </Style>
     <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource BarBase}" />
+    <Style x:Key="BarQuestion" TargetType="Button" BasedOn="{StaticResource BarBase}">
+        <Setter Property="Background" Value="{DynamicResource Raised}" />
+        <Setter Property="Foreground" Value="{DynamicResource Blocked}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
     <Style x:Key="BarToggle" TargetType="ToggleButton" BasedOn="{StaticResource BarBase}" />
     <Style x:Key="BarIcon" TargetType="Button" BasedOn="{StaticResource BarBase}">
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />

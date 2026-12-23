@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
@@ -7,6 +8,8 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Andromedock.App;
+using Andromedock.Core.Play;
+using Andromedock.Core.Runtime;
 
 namespace Andromedock.UiTests;
 
@@ -63,8 +66,46 @@ internal static class Program
         bar.Update(hasGame: false, kiosk: true, fullscreen: false);
         Check(((UIElement)bar.FindName("CloseGameButton")).Visibility == Visibility.Collapsed
               && ((UIElement)bar.FindName("HomeButton")).Visibility == Visibility.Visible, "Auf dem Desktop fehlt Home oder es bleibt der Spiel-Knopf.");
+
+        // Im Kiosk-Modus beendet erst der zweite Klick.
+        game.WindowState = WindowState.Normal;
+        game.Activate();
+        bar.Update(hasGame: true, kiosk: true, fullscreen: true);
+        bar.Introduce();
+        Wait(800);
+        calls.Clear();
+        var exit = (Button)bar.FindName("ExitButton");
+        Click(exit);
+        Check(calls.Count == 0 && exit.Content is "Wirklich beenden?", "Das X fragt im Kiosk-Modus nicht nach.");
+        Wait(5000);
+        Check(exit.Content is not "Wirklich beenden?", "Die Rückfrage verfällt nicht.");
+        Click(exit);
+        Click(exit);
+        Check(string.Join(", ", calls) == "Exit", $"Falsche Befehle nach der Rückfrage: {string.Join(", ", calls)}");
         bar.Close();
         game.Close();
+
+        CheckBackups();
+    }
+
+    private static void CheckBackups()
+    {
+        string home = Directory.CreateTempSubdirectory("andromedock-").FullName;
+        var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+        string device = Directory.CreateDirectory(Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!).FullName;
+        File.WriteAllText(Path.Combine(device, "userdata-qemu.img.qcow2"), "Level 1");
+        var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
+        bool running = false;
+        var window = new BackupWindow(backups, AndroidProfile.Android14, () => running, () => Task.CompletedTask);
+        window.Show();
+        Click((ButtonBase)window.FindName("CreateButton"));
+        Wait(1500);
+        Check(backups.List().Count == 1, $"Keine Sicherung angelegt: {((TextBlock)window.FindName("Status")).Text}");
+        Check(((ItemsControl)window.FindName("Items")).Items.Count == 1, "Die Sicherung steht nicht in der Liste.");
+        window.UpdateLayout();
+        Check(Buttons(window).Count(b => b.IsVisible && b.Content is "Zurückspielen" or "Löschen") == 2, "Die Knöpfe der Sicherung fehlen.");
+        window.Close();
+        Directory.Delete(home, true);
     }
 
     private static void Click(ButtonBase button)
