@@ -20,7 +20,7 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Kiosk** heftet das Spiel an. Android sperrt dann Home, Benachrichtigungen und andere Apps. Wischt man in Android 14 oder 16 von unten hinaus, holt Andromedock das Spiel nach etwa einer Sekunde zurück.
   Im Kiosk-Modus fragen „Spiel schließen“ und das X in der Leiste nach.
 - **Sicherungen** kopiert das ganze Android einer Version mit allen Spielen und Spielständen, auf Knopfdruck und einmal pro Woche nach dem Beenden. Die neuesten drei bleiben erhalten. Die Google-Anmeldung steckt mit darin, eine Sicherung gehört deshalb nicht in fremde Hände.
-- **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen.
+- **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen. Was du dort installierst, erscheint von selbst in der Bibliothek, Deinstalliertes verschwindet wieder.
 
 ## Entwickeln
 

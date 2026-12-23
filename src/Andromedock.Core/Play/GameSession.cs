@@ -25,6 +25,7 @@ public sealed class GameSession(AndroidSdk sdk)
     private long _measuredFrom;
     private double? _cpuBefore;
     private bool _fullSpeed, _pinned;
+    private LibrarySync? _sync;
 
     /// <summary>Bildgröße, in der ein Spiel im Querformat gerendert würde.</summary>
     public static (int Width, int Height) PreviewSize(RenderSettings render, double hostRamGb)
@@ -86,7 +87,9 @@ public sealed class GameSession(AndroidSdk sdk)
         if (!fromStore && !(reuseInstalled && source == InstallSource.File))
         {
             if (!File.Exists(app.FilePath))
-                throw new PlayException($"{app.Label} ist in {profile.Name} nicht installiert, und die App-Datei gibt es nicht mehr. Zieh sie noch einmal ins Fenster.");
+                throw new PlayException(app.FilePath.Length == 0
+                    ? $"{app.Label} ist in {profile.Name} nicht installiert. Installiere es über „Im Play Store öffnen“."
+                    : $"{app.Label} ist in {profile.Name} nicht installiert, und die App-Datei gibt es nicht mehr. Zieh sie noch einmal ins Fenster.");
             progress.Report($"{app.Label} wird installiert…");
             using var files = await Task.Run(() => PackageFiles.Prepare(app), cancel);
             await adb.InstallAsync(files.Apks, cancel);
@@ -146,6 +149,11 @@ public sealed class GameSession(AndroidSdk sdk)
         if (kiosk && _package is { } package) _pinned |= await adb.PinAsync(package, onlyVisible: !_pinned, cancel);
         else if (_pinned) await UnpinAsync(adb, cancel);
     }
+
+    /// <summary>Nimmt neu installierte Apps in die Bibliothek auf und entfernt deinstallierte.</summary>
+    public async Task<SyncResult> SyncLibraryAsync(LibraryStore library, CancellationToken cancel = default)
+        => _adb is { } adb && _profile is { } profile && !HasStopped && BootTime is not null
+            ? await (_sync ??= new LibrarySync(library)).RunAsync(adb, profile, cancel) : new([], false);
 
     public Task GoBackAsync(CancellationToken cancel = default) => _adb?.PressAsync("KEYCODE_BACK", cancel) ?? Task.CompletedTask;
 
@@ -258,7 +266,7 @@ public sealed class GameSession(AndroidSdk sdk)
         var adb = new AdbClient(sdk, $"emulator-{port}");
         long started = Stopwatch.GetTimestamp();
         if (graphics == "host") _log.Clear(); // beim zweiten Versuch bleibt der erste Fehler im Bericht
-        (_profile, _plan, _graphics) = (profile, plan, graphics);
+        (_profile, _plan, _graphics, BootTime) = (profile, plan, graphics, null);
 
         progress.Report("Hardwarebeschleunigung wird geprüft…");
         var acceleration = await ProcessRunner.RunAsync(sdk.Emulator, ["-accel-check"], sdk.Environment, TimeSpan.FromSeconds(30), cancel);

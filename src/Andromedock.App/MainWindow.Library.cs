@@ -1,8 +1,11 @@
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Andromedock.Core;
+using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
 
 namespace Andromedock.App;
@@ -18,6 +21,9 @@ public sealed record LibraryCard(LibraryEntry Entry, BitmapSource? Icon)
 public partial class MainWindow
 {
     private readonly LibraryStore _library = LibraryStore.Default;
+    private readonly DispatcherTimer _syncTimer = new() { Interval = TimeSpan.FromSeconds(10) };
+    private Task _sync = Task.CompletedTask;
+    private bool _atHome;
     private bool _installed; // schon einmal gestartet, also nicht jedes Mal neu installieren
 
     public async Task HandleAsync(LaunchRequest request)
@@ -43,15 +49,18 @@ public partial class MainWindow
         var entries = _library.Load();
         if (entries.Count == 0)
         {
-            ShowStart("Android-App hierher ziehen", "APK, APKS, XAPK oder APKM", canOpen: true);
+            ShowStart("Android-App hierher ziehen", "APK, APKS, XAPK oder APKM. Oder installiere ein Spiel über den Play Store.", canOpen: true);
+            _atHome = true;
             return;
         }
         LibraryItems.ItemsSource = entries.Select(e => new LibraryCard(e, Decode(e.App.Icon))).ToList();
         ShowOnly(LibraryView);
+        _atHome = true;
     }
 
     private void ShowOnly(UIElement view)
     {
+        _atHome = false;
         foreach (var other in new UIElement[] { StartView, LibraryView, AppView })
             other.Visibility = ReferenceEquals(other, view) ? Visibility.Visible : Visibility.Collapsed;
         AndroidBar.Visibility = ReferenceEquals(view, AppView) ? Visibility.Collapsed : Visibility.Visible;
@@ -73,6 +82,31 @@ public partial class MainWindow
         ShowDetails(entry.App, entry.Profile);
         _installed = true;
         await PlayAsync();
+    }
+
+    private void InitializeSync()
+    {
+        _syncTimer.Tick += (_, _) =>
+        {
+            // Nicht während eines Spiels: Der Abgleich könnte Bilder kosten, und Neues installiert man dabei nicht.
+            bool playing = _current is { } app && _library.Find(app.PackageName) is not null;
+            if (_session.IsRunning && _starting is null && !playing && _sync.IsCompleted) _sync = SyncLibraryAsync();
+        };
+        _syncTimer.Start();
+    }
+
+    private async Task SyncLibraryAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        try
+        {
+            var result = await _session.SyncLibraryAsync(_library, limit.Token);
+            if (!result.Changed) return;
+            if (_atHome) ShowHome();
+            if (result.Added.Count > 0 && _starting is null) SetStatus($"Neu in der Bibliothek: {string.Join(", ", result.Added)}");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
+            or Win32Exception or PlayException or OperationCanceledException) { } // beim nächsten Mal wieder
     }
 
     private void Remember()
@@ -109,7 +143,7 @@ public partial class MainWindow
     private void OnRemoveClick(object sender, RoutedEventArgs e)
     {
         if (_app is not { } app || _library.Find(app.PackageName) is not { } entry) return;
-        _library.Remove(entry);
+        _library.Remove(entry, hide: true);
         ShowHome();
     }
 
