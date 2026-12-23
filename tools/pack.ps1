@@ -18,6 +18,7 @@ if ($Previous) {
 # Eigene Kennung statt "Andromedock": Der gleichnamige Ordner in LocalAppData gehört Android und den Spielständen
 # und würde sonst bei einer Deinstallation gelöscht.
 vpk pack --packId itmkoeln.Andromedock --packVersion $version --packDir publish --mainExe Andromedock.exe `
-    --packTitle Andromedock --packAuthors 'Thomas Müller (itm)' --icon src/Andromedock.App/Assets/andromedock.ico
+    --packTitle Andromedock --packAuthors 'Thomas Müller (itm)' --icon src/Andromedock.App/Assets/andromedock.ico `
+    --releaseNotes NEUIGKEITEN.md
 Assert-Exit 'vpk pack'
 Get-ChildItem Releases | Format-Table Name, Length
