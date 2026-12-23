@@ -344,7 +344,7 @@ public sealed class GameSession(AndroidSdk sdk)
     private static PlayException StartError(string log)
     {
         bool Has(string text) => log.Contains(text, StringComparison.OrdinalIgnoreCase);
-        if (Has("disk space")) return new("Auf dem Laufwerk ist zu wenig Platz für Android.");
+        if (Has("disk space") || Has("Not enough space")) return new("Auf dem Laufwerk ist zu wenig Platz. Beim ersten Start braucht Android etwa 20 GB frei.");
         if (Has("Running multiple emulators")) return new("Dieses Android läuft bereits. Schließe das andere Android-Fenster.");
         return new EmulatorCrashedException();
     }

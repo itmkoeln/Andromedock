@@ -582,7 +582,7 @@ Test("Abgestürzter Emulator und fehlende Einrichtung werden erklärt", () =>
     }
     True(Error(new AndroidSdk(temp, temp), AndroidProfile.Android14).Contains("SetupRequiredException"));
     if (OperatingSystem.IsWindows()) return;
-    var broken = FakeSdk("exit 1", "[ $1 = -accel-check ] && exit 0; echo 'Not enough disk space' >&2; sleep 0.3; exit 1", out _);
+    var broken = FakeSdk("exit 1", "[ $1 = -accel-check ] && exit 0; echo 'FATAL | Not enough space to create userdata partition.' >&2; sleep 0.3; exit 1", out _);
     True(Error(broken, AndroidProfile.Android14).Contains("zu wenig Platz"));
     var noWhpx = FakeSdk("exit 1", "echo 'WHPX is not installed'; exit 6", out _);
     string missing = Error(noWhpx, AndroidProfile.Android14);
