@@ -89,6 +89,7 @@ internal static class Program
 
         CheckControls();
         CheckBackups();
+        CheckUpscaling();
 
         Texts.Use(LanguageChoice.English);
         var english = new GameBar(0);
@@ -148,6 +149,53 @@ internal static class Program
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
+
+    private static void CheckUpscaling()
+    {
+        // Links rot, rechts blau: Das verrät, ob Bild, Ausschnitt und Maus stimmen.
+        var halves = new UniformGrid { Columns = 2 };
+        halves.Children.Add(new Border { Background = Brushes.Red });
+        halves.Children.Add(new Border { Background = Brushes.Blue });
+        var game = new Window { Title = "Spiel", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Width = 320, Height = 180, Left = 0, Top = 0, Content = halves };
+        game.Show();
+        game.Activate();
+        Wait(500);
+        var touches = new List<Contact>();
+        var monitor = new PixelRect(0, 0, 800, 600); // höher als das Spiel, oben und unten bleibt es schwarz
+        using (var big = new UpscaleWindow(new WindowInteropHelper(game).Handle, monitor, (320, 180), t => { lock (touches) touches.AddRange(t); return Task.CompletedTask; }))
+        {
+            for (int i = 0; i < 20 && big.Upscaler.Frames == 0; i++)
+            {
+                game.Opacity = i % 2 == 0 ? 1 : 0.99; // ohne Änderung schickt Windows kein neues Bild
+                Wait(200);
+            }
+            Check(big.Error is null, $"Hochskalieren: {big.Error}");
+            Check(big.Upscaler.Frames > 0, "Es kam kein Bild an.");
+            var (left, right) = (big.Upscaler.Read(200, 200), big.Upscaler.Read(600, 200));
+            Check(left is { R: > 240, B: < 15 } && right is { R: < 15, B: > 240 }, $"Falsche Farben: {left}, {right}");
+            Check(game.IsActive, "Das Vollbild nimmt dem Spiel den Fokus.");
+            foreach (var (x, y) in new[] { (600, 300), (400, 10) }) // rechts in der Mitte, dann auf dem schwarzen Rand
+            {
+                SetCursorPos(x, y);
+                mouse_event(2, 0, 0, 0, 0);
+                Wait(100);
+                SetCursorPos(x - 200, y);
+                Wait(100);
+                mouse_event(4, 0, 0, 0, 0);
+                Wait(100);
+            }
+            string seen = string.Join(" ", touches.Select(t => $"{t.X},{t.Y},{t.Finger}{(t.Down ? "+" : "-")}").Distinct());
+            Check(seen == "240,90,0+ 160,90,0+ 160,90,0-", $"Falsche Berührungen im Vollbild: {seen}");
+            Check(game.IsActive, "Ein Klick ins Vollbild nimmt dem Spiel den Fokus.");
+            Console.WriteLine($"Hochskalieren in Ordnung, {big.Upscaler.Frames} Bilder.");
+        }
+        game.Close();
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, uint x, uint y, uint data, nuint extra);
 
     private static void CheckBackups()
     {
