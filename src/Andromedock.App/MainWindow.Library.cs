@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Andromedock.Core;
+using Andromedock.Core.Apk;
 using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
 
@@ -75,6 +76,15 @@ public partial class MainWindow
         if (sender is FrameworkElement { DataContext: LibraryCard card }) await PlayEntryAsync(card.Entry);
     }
 
+    /// <summary>Öffnet die Seite des Spiels, ohne es zu starten.</summary>
+    private void OnSettingsClick(object sender, RoutedEventArgs e)
+    {
+        if (_starting is not null || sender is not FrameworkElement { DataContext: LibraryCard { Entry: var entry } }) return;
+        _request++;
+        ShowDetails(entry.App, entry.Profile);
+        _installed = true;
+    }
+
     private async Task PlayEntryAsync(LibraryEntry entry)
     {
         if (_starting is not null) return; // ein anderer Start läuft noch, dessen Anzeige nicht überschreiben
@@ -109,10 +119,9 @@ public partial class MainWindow
             or Win32Exception or PlayException or OperationCanceledException) { } // beim nächsten Mal wieder
     }
 
-    private void Remember()
+    private void Remember(ApkInfo app, AndroidProfile profile)
     {
-        if (_app is not { } app || _profile is not { } profile) return;
-        _installed = true;
+        if (app.PackageName == _app?.PackageName) _installed = true;
         string? shortcut = _library.Find(app.PackageName)?.ShortcutPath;
         _library.TrySave(new LibraryEntry(app, profile.ApiLevel, DateTime.UtcNow, shortcut));
         ShowLibraryButtons();

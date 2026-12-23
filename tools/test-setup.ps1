@@ -81,6 +81,22 @@ Save-Screen lizenz
 $process | Stop-Process -Force
 $process.WaitForExit()
 
+# Zahnrad auf der Karte: Seite öffnen, ohne das Spiel zu starten.
+dotnet run --project tests/Andromedock.Tests -c Release --no-build -- --write-library "$data\library"
+$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+Push-Button 'SettingsButton'
+Wait-Element 'SoundDirect' | Out-Null
+Start-Sleep 2
+Assert-English Bibliothek
+$ours = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+$status = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'SetupButton')
+foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $ours)) {
+    if ($window.FindFirst('Descendants', $status)) { throw 'Das Zahnrad hat das Spiel gestartet.' }
+}
+Save-Screen bibliothek
+$process | Stop-Process -Force
+$process.WaitForExit()
+
 # Android und Spielstände müssen eine Deinstallation überstehen.
 New-Item "$data\avd" -ItemType Directory -Force | Out-Null
 Set-Content "$data\avd\spielstand.txt" 'bleibt'

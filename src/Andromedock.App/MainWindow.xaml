@@ -116,23 +116,28 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Style="{StaticResource LibraryCard}" Click="OnLibraryCardClick" ToolTip="{Binding Title}"
-                                        AutomationProperties.Name="{Binding Title}">
-                                    <StackPanel>
-                                        <Border Width="96" Height="96" CornerRadius="20" Background="{DynamicResource Raised}">
-                                            <Grid>
-                                                <TextBlock Text="{Binding Initial, Mode=OneWay}" FontSize="38" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource AccentText}"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                <Image Source="{Binding Icon}" Margin="8" RenderOptions.BitmapScalingMode="HighQuality" />
-                                            </Grid>
-                                        </Border>
-                                        <TextBlock Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" TextAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" Margin="0,12,0,0" />
-                                        <TextBlock Text="{Binding Subtitle, Mode=OneWay}" FontSize="13" TextAlignment="Center"
-                                                   Foreground="{DynamicResource Muted}" />
-                                    </StackPanel>
-                                </Button>
+                                <Grid>
+                                    <Button Style="{StaticResource LibraryCard}" Click="OnLibraryCardClick" ToolTip="{Binding Title}"
+                                            AutomationProperties.Name="{Binding Title}">
+                                        <StackPanel>
+                                            <Border Width="96" Height="96" CornerRadius="20" Background="{DynamicResource Raised}">
+                                                <Grid>
+                                                    <TextBlock Text="{Binding Initial, Mode=OneWay}" FontSize="38" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentText}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    <Image Source="{Binding Icon}" Margin="8" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" TextAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" Margin="0,12,0,0" />
+                                            <TextBlock Text="{Binding Subtitle, Mode=OneWay}" FontSize="13" TextAlignment="Center"
+                                                       Foreground="{DynamicResource Muted}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="SettingsButton" Content="&#xE713;" Style="{StaticResource BarIcon}" Click="OnSettingsClick"
+                                            Focusable="True" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,20,0"
+                                            ToolTip="{t:T 'Einstellungen öffnen, ohne zu starten'}" AutomationProperties.Name="{t:T 'Einstellungen öffnen, ohne zu starten'}" />
+                                </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

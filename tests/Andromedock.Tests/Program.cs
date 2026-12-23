@@ -16,6 +16,12 @@ if (args is ["--write-sample", var sample])
     return 0;
 }
 
+if (args is ["--write-library", var target])
+{
+    var app = App() with { PackageName = "de.beispiel.app", Label = "Beispiel" };
+    return new LibraryStore(target).TrySave(new LibraryEntry(app, 34, DateTime.UtcNow)) ? 0 : 1;
+}
+
 if (args is ["--check-google"])
 {
     string folder = Directory.CreateTempSubdirectory("andromedock-").FullName;

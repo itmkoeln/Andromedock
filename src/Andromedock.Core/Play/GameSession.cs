@@ -74,6 +74,9 @@ public sealed class GameSession(AndroidSdk sdk)
     public async Task<bool> IsScreenBlankAsync(CancellationToken cancel = default)
         => _adb is { } adb && await adb.ScreenshotKilobytesAsync(cancel) is < BlankLimit;
 
+    /// <summary>Tonausgabe, mit der Android wirklich läuft. Eine geänderte Einstellung gilt erst nach einem Neustart.</summary>
+    public SoundOutput? Sound => IsRunning ? _plan?.Sound : null;
+
     public string Setup => _profile is null || _plan is null ? T("kein Android gestartet")
         : F($"{_profile.Name}, {_plan.RamMb} MB RAM, {_plan.Cores} Kerne, {_plan.Width}×{_plan.Height}, {_plan.RefreshRate} Hz, Grafik {_graphics}, Sparmodus {(_fullSpeed ? T("aus") : T("unverändert"))}");
 
