@@ -293,7 +293,7 @@ public sealed class GameSession(AndroidSdk sdk)
     {
         // adb findet Emulatoren von selbst nur auf den Ports 5554 bis 5584.
         int port = profile.ApiLevel switch { 30 => 5578, 34 => 5580, 36 => 5582, _ => 5584 };
-        string avd = AndroidSdk.AvdName(profile);
+        string avd = sdk.AvdName(profile);
         var adb = new AdbClient(sdk, $"emulator-{port}");
         long started = Stopwatch.GetTimestamp();
         if (graphics == "host") _log.Clear(); // beim zweiten Versuch bleibt der erste Fehler im Bericht
@@ -306,7 +306,7 @@ public sealed class GameSession(AndroidSdk sdk)
 
         progress.Report(F($"{profile.Name} wird gestartet…"));
         await adb.StartServerAsync(cancel);
-        if (await adb.RunningAvdAsync(cancel) == avd)
+        if ((await adb.RunningAvdAsync(cancel))?.StartsWith(AndroidSdk.NamePrefix, StringComparison.Ordinal) == true)
         {
             // Rest eines früheren Laufs: sauber beenden, damit Auflösung und RAM sicher stimmen.
             await FlushAsync(adb, cancel);

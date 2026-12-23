@@ -11,7 +11,7 @@ namespace Andromedock.App;
 internal static class Shortcut
 {
     /// <returns>Pfad der Verknüpfung auf dem Desktop.</returns>
-    public static string Create(LibraryEntry entry, LibraryStore library, BitmapSource? icon)
+    public static string Create(LibraryEntry entry, LibraryStore library, BitmapSource? icon, string person)
     {
         string path = entry.ShortcutPath ?? FreeDesktopPath(entry.App.Label);
         string executable = Environment.ProcessPath!;
@@ -20,7 +20,7 @@ internal static class Shortcut
 
         var link = (IShellLinkW)new ShellLink();
         link.SetPath(executable);
-        link.SetArguments($"{LaunchRequest.PlayOption} {entry.App.PackageName}");
+        link.SetArguments($"{LaunchRequest.PlayOption} {entry.App.PackageName}" + (person.Length > 0 ? $" {LaunchRequest.PersonOption} {person}" : ""));
         link.SetWorkingDirectory(Path.GetDirectoryName(executable)!);
         link.SetDescription(F($"{entry.App.Label} mit Andromedock starten"));
         link.SetIconLocation(File.Exists(iconPath) ? iconPath : executable, 0);

@@ -21,8 +21,11 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         InitializePlay();
+        InitializePeople();
         RefreshShortcuts();
         ShowHome();
+        ApplyLock();
+        if (!AndroidMove.Default.IsReachable) SetStatus(MissingDrive);
         (IsEnglish ? EnglishLanguage : GermanLanguage).IsChecked = true;
         (ThemeManager.Choice switch
         {
@@ -44,7 +47,7 @@ public partial class MainWindow : Window
             return;
         }
         SingleInstance.Release();
-        System.Diagnostics.Process.Start(Environment.ProcessPath!)?.Dispose();
+        System.Diagnostics.Process.Start(Environment.ProcessPath!, App.ChosenOption).Dispose();
         Application.Current.Shutdown();
     }
 
@@ -60,6 +63,11 @@ public partial class MainWindow : Window
         if (IsMapping(path))
         {
             OpenMapping(path);
+            return;
+        }
+        if (IsLocked)
+        {
+            SetStatus(T("Neue Spiele fügen die Eltern hinzu."));
             return;
         }
         int request = ++_request;
@@ -119,6 +127,7 @@ public partial class MainWindow : Window
 
     private async Task ChooseFileAsync()
     {
+        if (IsLocked) return;
         var dialog = new OpenFileDialog
         {
             Title = T("Android-App öffnen"),

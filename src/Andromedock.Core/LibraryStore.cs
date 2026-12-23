@@ -19,7 +19,7 @@ public sealed record LibraryEntry(ApkInfo App, int ApiLevel, DateTime LastPlayed
 /// <summary>Die gespielten Apps. Eine Datei je App, damit ein Schaden nie die ganze Bibliothek trifft.</summary>
 public sealed class LibraryStore(string directory)
 {
-    public static LibraryStore Default => new(Path.Combine(Path.GetDirectoryName(AppSettings.DefaultPath)!, "library"));
+    public static LibraryStore Default => new(Path.Combine(People.HomeOf(People.Current.Id), "library"));
 
     public string IconPath(string package) => Path.Combine(directory, $"app-{package}.ico");
     private string EntryPath(string package) => Path.Combine(directory, $"app-{package}.json");
@@ -94,12 +94,13 @@ public sealed class LibraryStore(string directory)
 }
 
 /// <summary>Was beim Start gewünscht ist: eine Datei öffnen oder ein Spiel aus der Bibliothek starten.</summary>
-public sealed record LaunchRequest(string? File, string? Package)
+public sealed record LaunchRequest(string? File, string? Package, string Person = "")
 {
-    public const string PlayOption = "--play";
+    public const string PlayOption = "--play", PersonOption = "--person";
 
     public static LaunchRequest Parse(IReadOnlyList<string> args) => args switch
     {
+        [PlayOption, var package, PersonOption, var person] when ApkReader.IsValidPackageName(package) => new(null, package, person),
         [PlayOption, var package, ..] when ApkReader.IsValidPackageName(package) => new(null, package),
         [var file, ..] when !file.StartsWith("--", StringComparison.Ordinal) => new(file, null),
         _ => new(null, null),

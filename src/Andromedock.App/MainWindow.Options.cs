@@ -22,13 +22,22 @@ public partial class MainWindow
     private PlayOptions OptionsFor(ApkInfo? app)
     {
         var options = (app is null ? null : _games.Load(app.PackageName).Options) ?? AppSettings.Load(AppSettings.DefaultPath).Options;
-        return options with { Sound = options.Sound == SoundOutput.WinAudio ? SoundOutput.WinAudio : SoundOutput.DirectSound };
+        return options with
+        {
+            Sound = options.Sound == SoundOutput.WinAudio ? SoundOutput.WinAudio : SoundOutput.DirectSound,
+            Kiosk = options.Kiosk || IsLocked, // Kinder bleiben im Spiel
+        };
     }
 
     private bool HasOwnOptions(ApkInfo? app) => app is not null && _games.Load(app.PackageName).Options is not null;
 
     private void ChangeOptions(ApkInfo? app, Func<PlayOptions, PlayOptions> change)
     {
+        if (IsLocked)
+        {
+            ShowBarState(); // der Schalter in der Leiste springt zurück
+            return;
+        }
         if (HasOwnOptions(app)) _games.TryUpdate(app!.PackageName, g => g with { Options = change(g.Options ?? OptionsFor(app)) });
         else AppSettings.TryUpdate(AppSettings.DefaultPath, s => s.With(change(s.Options)));
         ApplyOptions();

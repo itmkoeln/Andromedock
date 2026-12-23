@@ -84,7 +84,7 @@ public partial class MainWindow
         return F($"Andromedock {version} ist da. Installieren kannst du es im Hauptfenster.");
     }
 
-    private void OnHelpClick(object sender, RoutedEventArgs e) => new HelpWindow(() => CheckForUpdateAsync(), GoBackAsync, () => OnProblemClick(this, new RoutedEventArgs())) { Owner = this }.ShowDialog();
+    private void OnHelpClick(object sender, RoutedEventArgs e) => new HelpWindow(() => CheckForUpdateAsync(), GoBackAsync, MoveAndroidAsync, () => OnProblemClick(this, new RoutedEventArgs())) { Owner = this }.ShowDialog();
 
     private async void OnProblemClick(object sender, RoutedEventArgs e) => new ReportWindow(await BuildReportAsync()) { Owner = this }.ShowDialog();
 
@@ -92,9 +92,9 @@ public partial class MainWindow
     /// <returns>false, wenn der Nutzer nach einem Fehler lieber nicht wechseln will.</returns>
     private async Task<bool> SecureAsync(Action<string> report)
     {
-        foreach (var profile in AndroidProfile.All)
+        foreach (var (person, profile) in People.Load(People.DefaultPath).All.SelectMany(p => AndroidProfile.All.Select(a => (p, a))))
         {
-            var backups = BackupsOf(profile);
+            var backups = BackupsOf(profile, person.Id);
             if (!backups.HasChanged) continue;
             try
             {

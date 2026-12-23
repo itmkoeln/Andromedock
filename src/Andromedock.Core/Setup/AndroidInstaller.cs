@@ -42,7 +42,7 @@ public sealed class AndroidInstaller(AndroidSdk sdk, HttpClient http, Uri? repos
     public async Task InstallAsync(SetupPlan plan, IProgress<SetupProgress> progress, CancellationToken cancel = default)
     {
         Directory.CreateDirectory(sdk.Root);
-        long free = new DriveInfo(Path.GetFullPath(sdk.Root)).AvailableFreeSpace;
+        long free = AndroidMove.DriveOf(sdk.Root)?.AvailableFreeSpace ?? long.MaxValue;
         if (plan.Packages.Count > 0 && free < plan.DiskBytes)
             throw new PlayException(F($"Auf dem Laufwerk sind nur {free >> 30} GB frei, nötig sind etwa {(plan.DiskBytes >> 30) + 1} GB."));
 
@@ -127,7 +127,7 @@ public sealed class AndroidInstaller(AndroidSdk sdk, HttpClient http, Uri? repos
 
     public void CreateDevice(AndroidProfile profile)
     {
-        string config = sdk.AvdConfig(profile), folder = Path.GetDirectoryName(config)!, name = AndroidSdk.AvdName(profile);
+        string config = sdk.AvdConfig(profile), folder = Path.GetDirectoryName(config)!, name = sdk.AvdName(profile);
         if (File.Exists(config)) return;
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("avd-config.ini")!;
         using var reader = new StreamReader(stream);
