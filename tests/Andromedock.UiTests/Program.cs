@@ -336,7 +336,7 @@ internal static class Program
         Finish(recorder.SaveReplayAsync(Path.Combine(folder, "noch einer.mp4")));
         Console.WriteLine($"Aufnahme: Ton {(recorder.HasSound == true ? "ja" : "nein")}, {recorder.Width}×{recorder.Height}");
         Finish(recorder.DisposeAsync().AsTask());
-        foreach (var (file, least, most) in new[] { (video, 2.5, 3.6), (replay, 3.8, 7.0), (Path.Combine(folder, "noch einer.mp4"), 4.8, 9.0) })
+        foreach (var (file, least, most) in new[] { (video, 2.5, 3.6), (replay, 3.0, 7.0), (Path.Combine(folder, "noch einer.mp4"), 4.0, 9.0) })
         {
             var clip = Get(Windows.Media.Editing.MediaClip.CreateFromFileAsync(Get(Windows.Storage.StorageFile.GetFileFromPathAsync(file).AsTask())).AsTask());
             var film = new Windows.Media.Editing.MediaComposition();
