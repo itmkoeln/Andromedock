@@ -6,10 +6,25 @@
         Topmost="True" ShowInTaskbar="False" UseLayoutRounding="True" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" PreviewKeyDown="OnKeyDown">
     <Grid>
-        <Canvas x:Name="Board" Background="#99000000" ClipToBounds="True" MouseLeftButtonDown="OnBoardClick" />
+        <Canvas x:Name="Board" Background="#99000000" ClipToBounds="True" MouseLeftButtonDown="OnBoardDown" MouseMove="OnBoardMove" MouseLeftButtonUp="OnBoardUp" />
         <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,16,0,0" Padding="20,14" CornerRadius="12"
                 Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" MaxWidth="560">
             <StackPanel>
+                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3" HorizontalAlignment="Center" Margin="0,0,0,6">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="HoldKind" Content="{t:T 'Halten'}" Tag="Hold" GroupName="Kind" Focusable="False"
+                                     Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
+                        <RadioButton Content="{t:T 'Einrasten'}" Tag="Latch" GroupName="Kind" Focusable="False"
+                                     Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
+                        <RadioButton Content="{t:T 'Schnellfeuer'}" Tag="Rapid" GroupName="Kind" Focusable="False"
+                                     Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
+                        <RadioButton x:Name="SwipeKind" Content="{t:T 'Wischen'}" Tag="Swipe" GroupName="Kind" Focusable="False"
+                                     Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
+                        <RadioButton Content="{t:T 'Stick'}" Tag="Stick" GroupName="Kind" Focusable="False"
+                                     Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="KindText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" FontSize="13" Margin="0,0,0,10" />
                 <TextBlock x:Name="Hint" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,12" FontSize="13"
                            Text="{t:T 'Rechtsklick auf einen Kreis entfernt ihn. Beim Gamepad sind A oder Kreuz (Tippen), B oder Kreis (Zurück), Menü oder Options (Bedienleiste) und der linke Stick (Zeiger) fest belegt.'}" />

@@ -29,7 +29,7 @@ public sealed class GameInput : IDisposable
     private readonly Func<PixelRect> _screen;
     private readonly int _width, _height;
     private readonly Func<Contact[], Task> _send;
-    private readonly Channel<(string? Input, bool Down)> _changes = Channel.CreateUnbounded<(string?, bool)>(new() { SingleReader = true });
+    private readonly Channel<Func<TouchMapper, long, Contact[]>> _changes = Channel.CreateUnbounded<Func<TouchMapper, long, Contact[]>>(new() { SingleReader = true });
     private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
     private readonly CancellationTokenSource _stop = new();
     private readonly HashSet<int> _swallowed = [];
@@ -63,15 +63,19 @@ public sealed class GameInput : IDisposable
         set
         {
             _paused = value;
-            if (value) _changes.Writer.TryWrite((null, false));
+            if (value) _changes.Writer.TryWrite((mapper, _) => mapper.ReleaseAll());
         }
     }
 
     public void Use(IReadOnlyList<TouchBinding> bindings)
     {
-        _changes.Writer.TryWrite((null, false));
-        _mapper = new TouchMapper(bindings, _width, _height);
-        _keys = [.. bindings.Where(b => b.Input.StartsWith("Key:", StringComparison.Ordinal)).Select(b => int.Parse(b.Input[4..]))];
+        // Der alte hebt erst seine Finger ab, sonst blieben sie auf dem Bildschirm liegen.
+        _changes.Writer.TryWrite((mapper, _) =>
+        {
+            _mapper = new TouchMapper(bindings, _width, _height);
+            return mapper.ReleaseAll();
+        });
+        _keys = [.. bindings.SelectMany(b => b.Keys)];
     }
 
     /// <summary>F11, Esc und die Umschalttasten haben schon eine Aufgabe.</summary>
@@ -80,6 +84,8 @@ public sealed class GameInput : IDisposable
 
     public static string NameOf(string input)
     {
+        if (input.StartsWith("Stick:", StringComparison.Ordinal))
+            return input switch { "Stick:Wasd" => "WASD", "Stick:Arrows" => "↑←↓→", _ => T("Linker Stick") };
         if (input.StartsWith("Pad:", StringComparison.Ordinal))
             return (input[4..], _isPlayStation) switch
             {
@@ -105,21 +111,35 @@ public sealed class GameInput : IDisposable
     public void Dispose()
     {
         _stop.Cancel();
-        _changes.Writer.TryWrite((null, false));
+        _changes.Writer.TryWrite((mapper, _) => mapper.ReleaseAll());
         _changes.Writer.TryComplete();
         if (_hookThread != 0) PostThreadMessage(_hookThread, Quit, 0, 0);
     }
 
     private bool IsActive => !_paused && !_stop.IsCancellationRequested && EmulatorWindow.IsForeground(_game);
 
+    private void Press(string input, bool down) => _changes.Writer.TryWrite((mapper, now) => mapper.Change(input, down, now));
+
     private async Task SendAsync()
     {
-        await foreach (var (input, down) in _changes.Reader.ReadAllAsync())
+        var changes = _changes.Reader;
+        Task<bool>? waiting = null;
+        while (true)
         {
-            var mapper = _mapper;
-            Contact[] touches = input is null ? mapper.ReleaseAll() : mapper.Change(input, down) is { } touch ? [touch] : [];
-            if (touches.Length > 0) await _send(touches);
+            waiting ??= changes.WaitToReadAsync().AsTask();
+            // Wischen und Schnellfeuer laufen weiter, auch wenn keine Taste kommt.
+            if (_mapper.IsMoving) await Task.WhenAny(waiting, Task.Delay(8));
+            else await waiting;
+            if (waiting.IsCompleted)
+            {
+                if (!await waiting) return;
+                waiting = null;
+                while (changes.TryRead(out var change)) await SendAsync(change(_mapper, Environment.TickCount64));
+            }
+            if (_mapper.IsMoving) await SendAsync(_mapper.Tick(Environment.TickCount64));
         }
+
+        Task SendAsync(Contact[] touches) => touches.Length > 0 ? _send(touches) : Task.CompletedTask;
     }
 
     // ---- Tastatur ----
@@ -144,13 +164,13 @@ public sealed class GameInput : IDisposable
                 // Loslassen immer verarbeiten, auch wenn das Spiel inzwischen im Hintergrund ist.
                 if (_swallowed.Remove(key))
                 {
-                    _changes.Writer.TryWrite(($"Key:{key}", false));
+                    Press($"Key:{key}", false);
                     return 1;
                 }
             }
             else if (message is KeyDown or SysKeyDown && _keys.Contains(key) && (_swallowed.Contains(key) || (!HasModifier() && IsActive)))
             {
-                if (_swallowed.Add(key)) _changes.Writer.TryWrite(($"Key:{key}", true));
+                if (_swallowed.Add(key)) Press($"Key:{key}", true);
                 return 1;
             }
         }
@@ -165,7 +185,8 @@ public sealed class GameInput : IDisposable
     private void RunPad()
     {
         PadButton before = PadButton.None;
-        bool dragging = false;
+        bool dragging = false, pushed = false;
+        (double X, double Y) stick = default;
         long last = Stopwatch.GetTimestamp();
         (double X, double Y) pointer = default;
         (int X, int Y) shown = (int.MinValue, 0);
@@ -177,6 +198,7 @@ public sealed class GameInput : IDisposable
                 if (!pads.TryRead(out var state))
                 {
                     Release();
+                    Steer(0, 0);
                     before = PadButton.None;
                     if (!pads.TryFind(out bool playStation) && _stop.Token.WaitHandle.WaitOne(2000)) return; // die Suche ist teuer
                     _isPlayStation = playStation;
@@ -189,12 +211,26 @@ public sealed class GameInput : IDisposable
                 var now = active || _paused ? state.Buttons : PadButton.None;
                 Buttons(now, before, active);
                 before = now;
-                if (active) Point(state, seconds, (now & PadButton.A) != 0);
+                bool steers = _mapper.UsesPadStick;
+                Steer(active && steers ? state.X : 0, active && steers ? state.Y : 0);
+                if (active) Point(steers ? state with { X = 0, Y = 0 } : state, seconds, (now & PadButton.A) != 0);
                 else Release();
+                bool far = Math.Abs(state.X) + Math.Abs(state.Y) > 0.7;
+                if (far && !pushed) Tell(() => PadPressed?.Invoke("Stick:Pad"));
+                pushed = far;
                 _stop.Token.WaitHandle.WaitOne(active ? 7 : 60);
             }
         }
         finally { Release(); }
+
+        void Steer(double x, double y)
+        {
+            // Kleines Zittern nicht weitergeben, die Mitte aber immer genau treffen.
+            if (Math.Abs(x) + Math.Abs(y) < 0.2) (x, y) = (0, 0);
+            if ((x, y) == stick || ((x, y) != (0, 0) && Math.Abs(x - stick.X) + Math.Abs(y - stick.Y) < 0.03)) return;
+            stick = (x, y);
+            _changes.Writer.TryWrite((mapper, _) => mapper.MovePadStick(x, y));
+        }
 
         void Point(PadState state, double seconds, bool press)
         {
@@ -228,7 +264,7 @@ public sealed class GameInput : IDisposable
                 bool down = (now & button) != 0;
                 if (down == ((old & button) != 0)) continue;
                 if (down) Tell(() => PadPressed?.Invoke($"Pad:{button}"));
-                if (active || !down) _changes.Writer.TryWrite(($"Pad:{button}", down));
+                if (active || !down) Press($"Pad:{button}", down);
             }
             if (!active) return;
             var fresh = now & ~old;

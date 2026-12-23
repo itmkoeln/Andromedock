@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using Andromedock.Core;
 using Andromedock.Core.Apk;
+using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
 
 namespace Andromedock.App;
@@ -56,6 +57,11 @@ public partial class MainWindow : Window
 
     public async Task OpenAsync(string path)
     {
+        if (IsMapping(path))
+        {
+            OpenMapping(path);
+            return;
+        }
         int request = ++_request;
         ShowStart(T("Einen Moment…"), T("Die App wird gelesen."), canOpen: false);
         try
@@ -116,7 +122,7 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = T("Android-App öffnen"),
-            Filter = "Android-Apps|" + string.Join(';', ApkReader.SupportedExtensions.Select(x => "*" + x)),
+            Filter = "Android-Apps|" + string.Join(';', ApkReader.SupportedExtensions.Select(x => "*" + x)) + $"|{T("Belegung für Andromedock")}|*{SharedControls.Extension}",
         };
         if (dialog.ShowDialog(this) == true) await OpenAsync(dialog.FileName);
     }
@@ -138,7 +144,9 @@ public partial class MainWindow : Window
     }
 
     private static string? DroppedApp(DragEventArgs e) => (e.Data.GetData(DataFormats.FileDrop) as string[])?
-        .FirstOrDefault(f => ApkReader.SupportedExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
+        .FirstOrDefault(f => IsMapping(f) || ApkReader.SupportedExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
+
+    private static bool IsMapping(string path) => Path.GetExtension(path).Equals(SharedControls.Extension, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Ohne passenden Codec (etwa WebP auf älteren Systemen) bleibt der Anfangsbuchstabe stehen.</summary>
     private static BitmapImage? Decode(byte[]? data)

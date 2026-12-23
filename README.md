@@ -25,6 +25,8 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Tasten und Gamepad belegen** (Symbol in der Leiste): Stelle im Spiel anklicken, dann Taste oder Knopf drücken. Gespeichert wird das je Spiel. Beim Gamepad bewegt der linke Stick den Zeiger, A tippt, B ist Zurück, Menü zeigt die Leiste. Unterstützt werden Xbox-Gamepads und alles, was sich in Windows so meldet, dazu DualShock 4 und DualSense per USB oder Bluetooth.
 - **Hochskalieren** rechnet das Bild im Vollbild mit FSR 1 hoch. Mit 1080p oder 1440p auf einem 4K-Monitor spart das viel Leistung. Es läuft auf jeder Grafikkarte mit Direct3D 11.
 - **Sicherungen** kopiert das ganze Android einer Version mit allen Spielen und Spielständen, auf Knopfdruck und einmal pro Woche nach dem Beenden. Die neuesten drei bleiben erhalten. Der Ort lässt sich ändern, etwa auf ein anderes Laufwerk. Die Google-Anmeldung steckt mit darin, eine Sicherung gehört deshalb nicht in fremde Hände.
+- **Steuerung** je Spiel: Halten, Einrasten, Schnellfeuer, Wischen und Stick (WASD, Pfeiltasten oder linker Stick am Gamepad).
+- **Belegungen teilen** als `.andromap`-Datei oder über die Liste in der App.
 - **Einstellungen je Spiel:** „Gilt für: Nur dieses Spiel“ merkt sich Auflösung, Bildrate, Ton, Hochskalieren, Kiosk, Arbeitsspeicher und Kerne für dieses Spiel.
 - **Spielzeit** in der Bibliothek, gezählt wird nur, solange das Spiel Bilder zeichnet.
 - Vor jedem Update sichert Andromedock deine Spielstände. Macht die neue Version Probleme, führt „Zurück zu …“ im Hilfefenster zur vorherigen.
@@ -62,11 +64,13 @@ Im Code steht immer der deutsche Text: `T("Fertig")`, mit Werten `F($"{name} lä
    "link": "https://github.com/itmkoeln/Andromedock-Releases/releases" }]
 ```
 
+**Belegungen annehmen:** Einsendungen kommen als [Issue](https://github.com/itmkoeln/Andromedock/issues). Ansehen und das Etikett `belegung-angenommen` vergeben, dann landet sie von selbst in `belegungen/liste.json` und damit bei allen. Zum Entfernen den Eintrag dort löschen.
+
 ## Datenschutz / Privacy
 
-Andromedock hat keine Konten, keine Werbung und keine Statistik. Es verbindet sich nur mit GitHub (Updates, Hinweise) und Google (Android herunterladen). Berichte verlassen den PC erst, wenn du sie selbst abschickst. Für Android, den Play Store und die Spiele gelten die Bestimmungen ihrer Anbieter.
+Andromedock hat keine Konten, keine Werbung und keine Statistik. Es verbindet sich nur mit GitHub (Updates, Hinweise, Liste der Belegungen) und Google (Android herunterladen). Berichte verlassen den PC erst, wenn du sie selbst abschickst. Für Android, den Play Store und die Spiele gelten die Bestimmungen ihrer Anbieter.
 
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it, except for downloading updates and notices from GitHub and Android from Google. Android, the Play Store and games are subject to their providers’ terms.
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it, except for downloading updates, notices and the list of key mappings from GitHub and Android from Google. Android, the Play Store and games are subject to their providers’ terms.
 
 ## Signatur / Code signing
 

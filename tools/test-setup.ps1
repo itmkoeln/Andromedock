@@ -128,6 +128,23 @@ $process = Start-Process "$app\current\Andromedock.exe" -PassThru
 Push-Button 'SettingsButton'
 Start-Sleep 2
 foreach ($id in 'ScopeOwn', 'KioskOn') { if (-not (Get-Choice $id).Current.IsSelected) { throw "$id ist nach dem Neustart nicht gewählt." } }
+
+# Eine Belegung per Doppelklick: Windows kennt die Endung, Andromedock fragt nach und speichert.
+Set-Content "$PWD\Releases\beispiel.andromap" '{"Format":"andromedock-belegung","Version":1,"Package":"de.beispiel.app","Game":"Beispiel","Bindings":[{"Input":"Key:49","X":0.5,"Y":0.5}]}'
+Start-Process "$PWD\Releases\beispiel.andromap"
+Push-Button '6' # Ja
+Start-Sleep 1
+if (-not (Get-Content "$data\controls\de.beispiel.app.json" -Raw).Contains('Key:49')) { throw 'Die Belegung wurde nicht übernommen.' }
+Push-Button 'MappingsButton'
+Wait-Element 'ListText' | Out-Null
+Start-Sleep 3
+Assert-English Belegungen
+Save-Screen belegungen
+$process | Stop-Process -Force
+$process.WaitForExit()
+$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+Push-Button 'SettingsButton'
+Start-Sleep 2
 Select-Choice 'ScopeAll'
 Start-Sleep 1
 if (-not (Get-Choice 'KioskOff').Current.IsSelected) { throw 'Die gemeinsamen Einstellungen gelten nicht wieder.' }
@@ -142,6 +159,7 @@ New-Item "$data\avd" -ItemType Directory -Force | Out-Null
 Set-Content "$data\avd\spielstand.txt" 'bleibt'
 Start-Process "$app\Update.exe" '--uninstall', '--silent' -Wait
 Start-Sleep 5
+if (Test-Path 'HKCU:\Software\Classes\.andromap') { throw 'Die Dateiendung ist nach der Deinstallation noch eingetragen.' }
 if (Test-Path "$app\current\Andromedock.exe") { throw 'Die App ist nach der Deinstallation noch da.' }
 if (-not (Test-Path "$data\avd\spielstand.txt")) { throw 'Die Deinstallation hat Spielstände gelöscht.' }
 'Setup in Ordnung.'

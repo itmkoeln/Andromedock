@@ -88,6 +88,7 @@ internal static class Program
         game.Close();
 
         CheckControls();
+        CheckSharing();
         CheckBackups();
         CheckReport();
         CheckUpscaling();
@@ -145,7 +146,72 @@ internal static class Program
         keybd_event(49, 0, 2, 0);
         Wait(200);
         Check(touches.Count == 4 && typed.Text == "21", "Während der Bearbeitung darf die Belegung nicht wirken.");
+        input.Paused = false;
+
+        // Wischen, Schnellfeuer und Stick laufen von selbst weiter.
+        editor = new ControlsWindow([], new PixelRect(40, 40, 940, 540)) { Kind = BindingKind.Swipe };
+        editor.Show();
+        editor.Place(0.5, 0.5);
+        editor.Assign("Key:49"); // ohne Ziehen gibt es kein Ziel
+        editor.Place(new Point(0.1, 0.5), new Point(0.9, 0.5));
+        editor.Assign("Key:49");
+        editor.Kind = BindingKind.Rapid;
+        editor.Place(0.5, 0.2);
+        editor.Assign("Key:50");
+        editor.Kind = BindingKind.Stick;
+        editor.Place(0.2, 0.8);
+        editor.Assign("Key:70"); // F ist kein Stick
+        editor.Assign("Key:87");
+        Wait(200);
+        Check(string.Join(" ", editor.Bindings.Select(b => $"{b.Input}/{b.Kind}")) == "Key:49/Swipe Key:50/Rapid Stick:Wasd/Stick", "Die neuen Arten der Belegung stimmen nicht.");
+        input.Use(editor.Bindings);
+        editor.Close();
+        game.Activate();
+        typed.Focus();
+        Wait(300);
+        string Press(byte key, int time)
+        {
+            lock (touches) touches.Clear();
+            keybd_event(key, 0, 0, 0);
+            Wait(time);
+            keybd_event(key, 0, 2, 0);
+            Wait(300);
+            lock (touches) return string.Join(" ", touches.Select(t => $"{t.X},{t.Y},{t.Finger}{(t.Down ? "+" : "-")}"));
+        }
+        string swipe = Press(49, 20), rapid = Press(50, 400), stick = Press(68, 100);
+        Check(swipe.StartsWith("100,250,1+ ") && swipe.EndsWith(" 900,250,1+ 900,250,1-") && swipe.Split(' ').Length >= 5, $"Falscher Wisch: {swipe}");
+        Check(rapid.Split('-').Length - 1 is >= 3 and <= 6 && rapid.EndsWith('-'), $"Falsches Schnellfeuer: {rapid}");
+        Check(stick == "200,400,1+ 265,400,1+ 265,400,1-", $"Falscher Stick: {stick}");
+        Check(typed.Text == "21", "Belegte Tasten kommen noch im Fenster an.");
+        Console.WriteLine($"Wischen mit {swipe.Split(' ').Length} Berührungen, Schnellfeuer {rapid.Split('-').Length - 1} Mal in 0,4 s.");
         game.Close();
+    }
+
+    private static void CheckSharing()
+    {
+        SharedControls Of(string package, string author) => new(package, "Beispiel", [new TouchBinding("Key:49", 0.5, 0.5), new TouchBinding("Key:50", 0.5, 0.6)], author);
+        SharedControls? taken = null;
+        string? opened = null;
+        var window = new SharingWindow(Of("a.b", "") with { Bindings = [], Author = null }, () => Task.FromResult<IReadOnlyList<SharedControls>>([Of("a.b", "alex"), Of("c.d", "kim")]),
+            shared => { taken = shared; return true; }, link => opened = link);
+        window.Show();
+        Wait(300);
+        var submit = (Button)window.FindName("SubmitButton");
+        Check(!submit.IsEnabled, "Eine leere Belegung lässt sich nicht einreichen.");
+        var entries = (ItemsControl)window.FindName("Entries");
+        Check(entries.Items.Count == 1, "Die Liste zeigt andere Spiele.");
+        Click(Buttons(entries).Single());
+        Wait(100);
+        Check(taken?.Author == "alex" && submit.IsEnabled, "Übernehmen wirkt nicht.");
+        Click(submit);
+        Wait(100);
+        Check(opened?.StartsWith("https://github.com/itmkoeln/Andromedock/issues/new?") == true && !opened.Contains("alex"), $"Falsche Einsendung: {opened}");
+        window.Close();
+        var offline = new SharingWindow(Of("a.b", "x"), () => throw new System.Net.Http.HttpRequestException("aus"), _ => true, _ => { });
+        offline.Show();
+        Wait(200);
+        Check(((TextBlock)offline.FindName("ListText")).Text.Contains("nicht erreichbar"), "Ohne Internet fehlt der Hinweis.");
+        offline.Close();
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]

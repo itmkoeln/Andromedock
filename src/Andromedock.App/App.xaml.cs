@@ -13,6 +13,7 @@ public partial class App : Application
             return;
         }
         ThemeManager.Start(this);
+        if (Updater.IsInstalled) FileType.Register();
         var window = new MainWindow();
         window.Show();
         var request = LaunchRequest.Parse(e.Args);

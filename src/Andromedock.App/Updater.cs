@@ -25,6 +25,9 @@ internal sealed class Updater
         _ => CurrentVersion.Contains('-'),
     };
 
+    /// <summary>false bei einem Start aus dem Ordner des Quellcodes.</summary>
+    public static bool IsInstalled => new UpdateManager(new GithubSource(ProblemReport.Repository, null, prerelease: false)).IsInstalled;
+
     /// <summary>Warum es kein Ergebnis gibt, sonst null.</summary>
     public string? Problem { get; private set; }
 
