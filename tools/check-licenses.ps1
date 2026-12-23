@@ -17,5 +17,16 @@ foreach ($name in $assets.libraries.Keys | Sort-Object) {
     if (-not $notices.Contains($id)) { $missing += $id }
 }
 "Dateien: $((Get-ChildItem $Folder -Recurse -File | ForEach-Object { $_.Name }) -join ' ')"
+$velopack = ($assets.libraries.Keys | Where-Object { $_ -like 'Velopack/*' }).Split('/')[1]
+if (-not (Get-Content "$Folder/licenses/velopack-rust.txt" -TotalCount 1).StartsWith("Velopack ${velopack}:")) {
+    throw "licenses/velopack-rust.txt passt nicht zu Velopack $velopack. Neu erzeugen mit tools/velopack-licenses.py."
+}
+foreach ($file in 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'licenses/dotnet-LICENSE.txt', 'licenses/dotnet-THIRD-PARTY-NOTICES.txt', 'licenses/dotnet-desktop-LICENSE.txt') {
+    if (-not (Test-Path "$Folder/$file") -or (Get-Item "$Folder/$file").Length -lt 1000) { throw "$file fehlt im Paket." }
+}
+# Dateien, die weder von uns noch aus .NET oder einem genannten Paket stammen, hätten sonst niemand bemerkt.
+$known = '^(Andromedock|System\.|Microsoft\.|Presentation|Windows|WinRT\.Runtime|UIAutomation|clr|coreclr|mscor|msquic|host|createdump|netstandard|Accessibility|DirectWriteForwarder|D3DCompiler_47_cor3|PenImc_cor3|ReachFramework|vcruntime140_cor3|wpfgfx_cor3|SharpGen\.|Vortice\.|Velopack)'
+$strange = Get-ChildItem $Folder -Recurse -File -Include *.dll, *.exe | Where-Object Name -notmatch $known
+if ($strange) { throw "Unbekannte Herkunft: $($strange.Name -join ', ')" }
 if ($missing) { throw "Nicht in THIRD-PARTY-NOTICES.txt: $($missing -join ', ')" }
 'Lizenzen in Ordnung.'

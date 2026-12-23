@@ -278,6 +278,7 @@ internal static class English
         ["Entfernt Eintrag und Verknüpfung. Das Spiel und dein Spielstand bleiben in Android."] = "Removes the entry and the shortcut. The game and your progress stay in Android.",
         ["Die Sprache wechselt, sobald du Android beendest und Andromedock neu startest."] = "The language changes once you close Android and restart Andromedock.",
         ["Sprache"] = "Language",
+        ["Lizenzen"] = "Licenses",
         ["Es kam kein Bild an."] = "No picture arrived.",
         ["Windows kann kein Video schreiben: {0}"] = "Windows cannot write a video: {0}",
         ["Es ist noch nichts aufgezeichnet."] = "Nothing has been recorded yet.",

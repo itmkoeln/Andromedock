@@ -44,6 +44,8 @@ jobs:
       - run: dotnet run --project tests/Andromedock.UiTests -c Release --no-build
       - run: ./tools/pack.ps1 -Previous $env:RELEASES -Version $env:TAG.Substring(1)
         shell: pwsh
+      - run: ./tools/check-licenses.ps1
+        shell: pwsh
       - name: Hochladen
         shell: pwsh
         env:

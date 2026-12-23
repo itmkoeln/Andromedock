@@ -83,4 +83,4 @@ Die Setup-Datei ist noch nicht signiert. Gebaut wird sie ausschließlich auf Git
 
 ## Lizenz
 
-MIT, siehe `LICENSE.txt`. Der Lizenzhinweis von ApkStart steht in `THIRD-PARTY-NOTICES.txt`.
+MIT, siehe `LICENSE.txt`. Alles Fremde im Quellcode und im Setup steht mit Lizenz in `THIRD-PARTY-NOTICES.txt` und im Ordner `licenses`. Jeder Build prüft, ob dort etwas fehlt. Nach einem Wechsel der Velopack-Version `tools/velopack-licenses.py` ausführen.

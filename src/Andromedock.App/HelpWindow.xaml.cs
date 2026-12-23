@@ -56,6 +56,8 @@ public partial class HelpWindow : Window
         IsEnabled = true;
     }
 
+    private void OnLicensesClick(object sender, RoutedEventArgs e) => ReportWindow.OpenLink(System.IO.Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt"));
+
     private void OnReportClick(object sender, RoutedEventArgs e)
     {
         Close();

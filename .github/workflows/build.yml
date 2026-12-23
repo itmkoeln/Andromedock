@@ -29,15 +29,6 @@ jobs:
         shell: pwsh
       - run: ./tools/check-licenses.ps1
         shell: pwsh
-      - name: Laufzeit ansehen
-        if: always()
-        shell: pwsh
-        run: |
-          foreach ($p in Get-ChildItem ~/.nuget/packages -Directory | Where-Object Name -match 'microsoft|velopack|sharpgen|vortice') {
-            foreach ($v in Get-ChildItem $p) { "Ordner: $($p.Name) $($v.Name): $((Get-ChildItem $v -File).Name -join ' ')" } }
-          Get-ChildItem 'C:\Program Files\dotnet\packs' -Directory | ForEach-Object { "Ordner: pack $($_.Name)" }
-          foreach ($f in Get-ChildItem ~/.nuget/packages/microsoft.windows.sdk.net.ref -Recurse -Include *licen*,*notice*,*.nuspec) { "Ordner: --- $f"; Get-Content $f -TotalCount 25 | ForEach-Object { "Ordner: $_" } }
-          foreach ($f in Get-ChildItem ~/.nuget/packages/microsoft.windowsdesktop.app.runtime.win-x64 -Recurse -Include *licen*,*notice*) { "Ordner: --- $f $($f.Length)"; Get-Content $f -TotalCount 12 | ForEach-Object { "Ordner: $_" } }
       - run: ./tools/test-setup.ps1
         shell: pwsh
       - uses: actions/upload-artifact@v6
