@@ -86,6 +86,7 @@ public partial class MainWindow
         bar.Home += async () => await TellAndroidAsync(() => _session.GoHomeAsync());
         bar.CloseGame += CloseGame;
         bar.KioskChanged += SetKiosk;
+        bar.ControlsClicked += EditControls;
         bar.FullscreenToggled += ToggleFullscreen;
         bar.Exit += () => OnStopClick(this, new RoutedEventArgs());
         return bar;
@@ -97,6 +98,7 @@ public partial class MainWindow
     {
         if (_starting is not null || _current is not { } app) return;
         (_current, _run) = (null, null);
+        UseControls();
         _game?.Show(_session.ProfileName, null);
         _game?.SetFullscreen(false);
         _game?.Minimize();

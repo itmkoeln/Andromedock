@@ -372,6 +372,39 @@ Test("Bibliothek: installierte Apps aufnehmen, aktualisieren, ausblenden, entfer
     True(!session.SyncLibraryAsync(library).Result.Changed && library.Load().Count == 1);
 });
 
+Test("Steuerung: Belegung speichern, Finger verteilen, Zeiger bewegen, Nachricht kodieren", () =>
+{
+    var store = new ControlStore(Path.Combine(temp, Path.GetRandomFileName()));
+    TouchBinding one = new("Key:49", 0.25, 0.5), pad = new("Pad:X", 1, 1);
+    Equal(0, store.Load("a.b").Count);
+    True(store.TrySave("a.b", []) && !store.TrySave("../x", [one]));
+    True(store.TrySave("a.b", [one, one with { X = 0.3 }, pad, new("Key:x", 0, 0), new("Key:50", 1.5, 0)]));
+    True(store.Load("a.b").SequenceEqual([one, pad])); // Doppeltes und Ungültiges fällt weg
+    True(store.TrySave("a.b", []) && store.Load("a.b").Count == 0);
+
+    var mapper = new TouchMapper([one, pad], 1920, 1080);
+    Equal(new Contact(480, 540, 1, true), mapper.Change("Key:49", true)!.Value);
+    True(mapper.Change("Key:49", true) is null && mapper.Change("Key:50", true) is null);
+    Equal(new Contact(1919, 1079, 2, true), mapper.Change("Pad:X", true)!.Value);
+    Equal(new Contact(480, 540, 1, false), mapper.Change("Key:49", false)!.Value);
+    Equal(1, mapper.Change("Key:49", true)!.Value.Finger); // frei gewordener Finger wird wiederverwendet
+    True(mapper.ReleaseAll() is { Length: 2 } lifted && lifted.All(t => !t.Down) && !mapper.IsAnyDown);
+
+    var screen = new PixelRect(0, 0, 1920, 1080);
+    Equal((500.0, 500.0), StickPointer.Step(0.1, 0.1, 0.01, 500, 500, screen));
+    True(StickPointer.Step(1, 0, 0.1, 500, 500, screen) is { X: > 600 and < 640, Y: 500 });
+    True(StickPointer.Step(0, 1, 10, 500, 500, screen) is { X: 500, Y: 0 }); // nach oben, höchstens bis zum Rand
+
+    Equal("00-00-00-00-0C-0A-0A-08-80-05-10-05-18-01-20-80-08", BitConverter.ToString(EmulatorTouch.Encode([new Contact(640, 5, 1, true)])));
+    string info = Path.Combine(temp, "pid_1.ini");
+    File.WriteAllText(info, "grpc.port=8580\ngrpc.token=ab==\n");
+    using (var open = EmulatorTouch.Open(info)) True(open is not null);
+    True(EmulatorTouch.Open(info + "x") is null);
+    var emulatorLog = new EmulatorLog();
+    emulatorLog.Add(@"INFO         | Advertising in: C:\Users\A B\AppData\Local\Temp\avd\running\pid_12.ini");
+    Equal(@"C:\Users\A B\AppData\Local\Temp\avd\running\pid_12.ini", emulatorLog.ControlFile);
+});
+
 Test("Sicherung: anlegen, zurückspielen, aufräumen, unterbrochenen Tausch beenden", () =>
 {
     string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;

@@ -10,6 +10,7 @@
 
 - Android 14, 16 und 17, bis 4K und mit der Bildwiederholrate des Monitors
 - Bedienleiste im Spiel, Vollbild, Kiosk-Modus
+- Tasten je Spiel belegen, Steuerung mit Xbox-Gamepad
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
 - Sicherungen mit allen Spielständen
 - Updates auf Knopfdruck

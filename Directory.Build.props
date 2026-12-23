@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Sicherheitsprüfung von NuGet braucht Internet, darf den Build aber nicht verhindern. -->
     <WarningsNotAsErrors>NU1900</WarningsNotAsErrors>
-    <Version>0.9.2</Version>
+    <Version>0.10.0</Version>
     <Product>Andromedock</Product>
   </PropertyGroup>
 </Project>

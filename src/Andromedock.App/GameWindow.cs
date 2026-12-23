@@ -35,6 +35,9 @@ internal sealed class GameWindow : IDisposable
     public bool IsAlive => EmulatorWindow.IsAlive(_window);
     public bool IsFullscreen { get; private set; }
 
+    /// <summary>Lage des Android-Bilds auf dem Monitor.</summary>
+    public PixelRect Screen => EmulatorWindow.ScreenOf(_window) ?? EmulatorWindow.BoundsOf(_window);
+
     public void Activate() => EmulatorWindow.Activate(_window);
     public void Minimize() => EmulatorWindow.Minimize(_window);
 

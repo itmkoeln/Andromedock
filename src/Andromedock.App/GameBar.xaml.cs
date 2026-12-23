@@ -38,13 +38,13 @@ public partial class GameBar : Window
         _timer.Start();
     }
 
-    public event Action? Back, Home, CloseGame, FullscreenToggled, Exit;
+    public event Action? Back, Home, CloseGame, ControlsClicked, FullscreenToggled, Exit;
     public event Action<bool>? KioskChanged;
 
     /// <param name="hasGame">false, wenn nur der Android-Desktop oder der Play Store offen ist.</param>
     public void Update(bool hasGame, bool kiosk, bool fullscreen)
     {
-        CloseGameButton.Visibility = KioskToggle.Visibility = hasGame ? Visibility.Visible : Visibility.Collapsed;
+        CloseGameButton.Visibility = KioskToggle.Visibility = ControlsButton.Visibility = hasGame ? Visibility.Visible : Visibility.Collapsed;
         HomeButton.Visibility = hasGame && kiosk ? Visibility.Collapsed : Visibility.Visible;
         KioskToggle.IsChecked = kiosk;
         _confirm = hasGame && kiosk;
@@ -119,6 +119,7 @@ public partial class GameBar : Window
     private void OnHomeClick(object sender, RoutedEventArgs e) => Home?.Invoke();
     private void OnCloseGameClick(object sender, RoutedEventArgs e) => Confirm(CloseGameButton, "Wirklich schließen?", CloseGame);
     private void OnKioskClick(object sender, RoutedEventArgs e) => KioskChanged?.Invoke(KioskToggle.IsChecked == true);
+    private void OnControlsClick(object sender, RoutedEventArgs e) => ControlsClicked?.Invoke();
     private void OnMinimizeClick(object sender, RoutedEventArgs e) => EmulatorWindow.Minimize(_game);
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => FullscreenToggled?.Invoke();
     private void OnExitClick(object sender, RoutedEventArgs e) => Confirm(ExitButton, "Wirklich beenden?", Exit);
