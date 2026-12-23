@@ -127,7 +127,7 @@ public partial class MainWindow
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             using var response = await Http.GetAsync(Notice.Address, HttpCompletionOption.ResponseHeadersRead, limit.Token);
             if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength is > Notice.MaxBytes) return;
-            ShowNotice(Notice.Select(await response.Content.ReadAsStringAsync(limit.Token), Updater.CurrentVersion, AppSettings.Load(AppSettings.DefaultPath).DismissedNotices));
+            ShowNotice(Notice.Select(await response.Content.ReadAsStringAsync(limit.Token), Updater.CurrentVersion, AppSettings.Load(AppSettings.DefaultPath).DismissedNotices.Split(' ')));
         }
         catch (Exception error) when (error is HttpRequestException or OperationCanceledException or IOException) { }
     }
@@ -148,7 +148,7 @@ public partial class MainWindow
     private void OnNoticeCloseClick(object sender, RoutedEventArgs e)
     {
         if (_notice is { } notice)
-            AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { DismissedNotices = [.. s.DismissedNotices.TakeLast(20), notice.Id] });
+            AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { DismissedNotices = string.Join(' ', s.DismissedNotices.Split(' ').TakeLast(20).Append(notice.Id)) });
         ShowNotice(null);
     }
 

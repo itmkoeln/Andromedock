@@ -6,7 +6,7 @@ namespace Andromedock.Core;
 /// Warnung an alle Nutzer, etwa vor einer fehlerhaften Version. Sie steht als hinweis.json im öffentlichen Release-Repo
 /// und wird nur gelesen. Andromedock schickt dabei nichts mit.
 /// </summary>
-/// <param name="Id">Einmal bestätigt, erscheint ein Hinweis mit dieser Kennung nicht wieder.</param>
+/// <param name="Id">Einmal bestätigt, erscheint ein Hinweis mit dieser Kennung nicht wieder. Ohne Leerzeichen.</param>
 /// <param name="From">Erste betroffene Version, null = alle.</param>
 /// <param name="To">Letzte betroffene Version, null = alle.</param>
 /// <param name="Link">Darf nur zu diesem Projekt führen.</param>

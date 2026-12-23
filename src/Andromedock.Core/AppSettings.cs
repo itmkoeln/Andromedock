@@ -62,7 +62,8 @@ public sealed record AppSettings
     public string? PreviousVersion { get; init; }
     /// <summary>Nach dem Weg zurück nicht gleich wieder dieselbe Version anbieten.</summary>
     public string? SkippedVersion { get; init; }
-    public string[] DismissedNotices { get; init; } = [];
+    /// <summary>Bestätigte Hinweise, durch Leerzeichen getrennt.</summary>
+    public string DismissedNotices { get; init; } = "";
     public UpdateChannel UpdateChannel { get; init; } = UpdateChannel.Auto;
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
     public RenderResolution Resolution { get; init; } = RenderResolution.Auto;
