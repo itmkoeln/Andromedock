@@ -6,7 +6,7 @@ namespace Andromedock.Core.Play;
 
 /// <summary>Der Emulator hat sich beim Start beendet, ohne einen bekannten Grund zu nennen.</summary>
 internal sealed class EmulatorCrashedException()
-    : PlayException("Android ist beim Start abgestürzt. Der Bericht enthält die Einzelheiten.");
+    : PlayException(T("Android ist beim Start abgestürzt. Der Bericht enthält die Einzelheiten."));
 
 /// <summary>Startet Android, installiert eine App, öffnet sie und misst die Bildrate.</summary>
 public sealed class GameSession(AndroidSdk sdk)
@@ -44,7 +44,7 @@ public sealed class GameSession(AndroidSdk sdk)
     public string ReportLog => _log.Summarize();
 
     /// <summary>Medienlautstärke in Android, zum Beispiel "5 von 15".</summary>
-    public string Volume { get; private set; } = "unbekannt";
+    public string Volume { get; private set; } = T("unbekannt");
 
     /// <summary>Bildgröße und Bildrate, mit denen Android wirklich läuft.</summary>
     public string RenderLabel => _plan is null ? ""
@@ -64,18 +64,18 @@ public sealed class GameSession(AndroidSdk sdk)
     }
 
     public async Task<string> DescribeSoundAsync(CancellationToken cancel = default)
-        => _adb is { } adb ? await adb.DescribeSoundAsync(cancel) : "Android läuft nicht";
+        => _adb is { } adb ? await adb.DescribeSoundAsync(cancel) : T("Android läuft nicht");
 
     /// <summary>Zeigt, ob Android selbst ein Bild hat oder nur das Fenster schwarz bleibt.</summary>
     public async Task<string> DescribeScreenAsync(CancellationToken cancel = default)
-        => _adb is not { } adb ? "Android läuft nicht"
-            : await adb.ScreenshotKilobytesAsync(cancel) is { } size ? $"Bildschirmfoto {size} KB{(size < BlankLimit ? ", vermutlich einfarbig" : "")}" : "nicht abfragbar";
+        => _adb is not { } adb ? T("Android läuft nicht")
+            : await adb.ScreenshotKilobytesAsync(cancel) is { } size ? F($"Bildschirmfoto {size} KB{(size < BlankLimit ? T(", vermutlich einfarbig") : "")}") : T("nicht abfragbar");
 
     public async Task<bool> IsScreenBlankAsync(CancellationToken cancel = default)
         => _adb is { } adb && await adb.ScreenshotKilobytesAsync(cancel) is < BlankLimit;
 
-    public string Setup => _profile is null || _plan is null ? "kein Android gestartet"
-        : $"{_profile.Name}, {_plan.RamMb} MB RAM, {_plan.Cores} Kerne, {_plan.Width}×{_plan.Height}, {_plan.RefreshRate} Hz, Grafik {_graphics}, Sparmodus {(_fullSpeed ? "aus" : "unverändert")}";
+    public string Setup => _profile is null || _plan is null ? T("kein Android gestartet")
+        : F($"{_profile.Name}, {_plan.RamMb} MB RAM, {_plan.Cores} Kerne, {_plan.Width}×{_plan.Height}, {_plan.RefreshRate} Hz, Grafik {_graphics}, Sparmodus {(_fullSpeed ? T("aus") : T("unverändert"))}");
 
     public async Task PlayAsync(ApkInfo app, AndroidProfile profile, double hostRamGb, IProgress<string> progress,
         RenderSettings? render = null, bool reuseInstalled = false, bool fresh = false, CancellationToken cancel = default)
@@ -89,17 +89,17 @@ public sealed class GameSession(AndroidSdk sdk)
         {
             if (!File.Exists(app.FilePath))
                 throw new PlayException(app.FilePath.Length == 0
-                    ? $"{app.Label} ist in {profile.Name} nicht installiert. Installiere es über „Im Play Store öffnen“."
-                    : $"{app.Label} ist in {profile.Name} nicht installiert, und die App-Datei gibt es nicht mehr. Zieh sie noch einmal ins Fenster.");
-            progress.Report($"{app.Label} wird installiert…");
+                    ? F($"{app.Label} ist in {profile.Name} nicht installiert. Installiere es über „Im Play Store öffnen“.")
+                    : F($"{app.Label} ist in {profile.Name} nicht installiert, und die App-Datei gibt es nicht mehr. Zieh sie noch einmal ins Fenster."));
+            progress.Report(F($"{app.Label} wird installiert…"));
             using var files = await Task.Run(() => PackageFiles.Prepare(app), cancel);
             await adb.InstallAsync(files.Apks, cancel);
             await adb.PushObbAsync(app.PackageName, files.Obbs, cancel);
         }
 
-        progress.Report($"{app.Label} wird geöffnet…");
+        progress.Report(F($"{app.Label} wird geöffnet…"));
         await adb.CloseAppAsync(app.PackageName, letItSave: false, cancel);
-        await RetryAsync("Spielstart", "Die App ist installiert, ließ sich aber nicht starten. Der Bericht enthält Androids Antwort.",
+        await RetryAsync("Spielstart", T("Die App ist installiert, ließ sich aber nicht starten. Der Bericht enthält Androids Antwort."),
             () => adb.TryLaunchAsync(app.PackageName, app.LaunchActivity, cancel), cancel);
         await StartMeasuringAsync(adb, app, cancel);
     }
@@ -117,8 +117,8 @@ public sealed class GameSession(AndroidSdk sdk)
             if (!confirmRemoval()) return false;
             await adb.UninstallAsync(app.PackageName, cancel);
         }
-        progress.Report("Play Store wird geöffnet…");
-        await RetryAsync("Play Store", "Der Play Store ließ sich nicht öffnen. Öffne ihn über das Symbol in Android.",
+        progress.Report(T("Play Store wird geöffnet…"));
+        await RetryAsync("Play Store", T("Der Play Store ließ sich nicht öffnen. Öffne ihn über das Symbol in Android."),
             () => adb.TryOpenStoreAsync(app.PackageName, cancel), cancel);
         await StartMeasuringAsync(adb, app, cancel);
         return true;
@@ -137,8 +137,8 @@ public sealed class GameSession(AndroidSdk sdk)
         RenderSettings? render = null, CancellationToken cancel = default)
     {
         var adb = await EnsureAndroidAsync(null, profile, hostRamGb, progress, render, cancel);
-        progress.Report("Play Store wird geöffnet…");
-        await RetryAsync("Play Store", "Der Play Store ließ sich nicht öffnen. Öffne ihn über das Symbol in Android.",
+        progress.Report(T("Play Store wird geöffnet…"));
+        await RetryAsync("Play Store", T("Der Play Store ließ sich nicht öffnen. Öffne ihn über das Symbol in Android."),
             () => adb.TryLaunchAsync("com.android.vending", null, cancel), cancel);
     }
 
@@ -160,7 +160,7 @@ public sealed class GameSession(AndroidSdk sdk)
     public async Task<string?> TouchAsync(Contact[] touches)
     {
         if (!IsRunning) return null;
-        if ((_touch ??= _log.ControlFile is { } file ? EmulatorTouch.Open(file) : null) is not { } touch) return "Der Emulator bietet die Schnittstelle nicht an.";
+        if ((_touch ??= _log.ControlFile is { } file ? EmulatorTouch.Open(file) : null) is not { } touch) return T("Der Emulator bietet die Schnittstelle nicht an.");
         try { return await touch.SendAsync(touches); }
         catch (ObjectDisposedException) { return null; } // Android wird gerade beendet
     }
@@ -221,7 +221,7 @@ public sealed class GameSession(AndroidSdk sdk)
                 {
                     // Manche Treiber vertragen die direkte Grafikausgabe nicht. Dann wählt der Emulator selbst.
                     await StopAsync();
-                    progress.Report("Der Grafiktreiber macht Probleme, zweiter Versuch…");
+                    progress.Report(T("Der Grafiktreiber macht Probleme, zweiter Versuch…"));
                     await BootAsync(profile, plan, "auto", fresh, progress, cancel);
                 }
             }
@@ -281,12 +281,12 @@ public sealed class GameSession(AndroidSdk sdk)
         if (graphics == "host") _log.Clear(); // beim zweiten Versuch bleibt der erste Fehler im Bericht
         (_profile, _plan, _graphics, BootTime) = (profile, plan, graphics, null);
 
-        progress.Report("Hardwarebeschleunigung wird geprüft…");
+        progress.Report(T("Hardwarebeschleunigung wird geprüft…"));
         var acceleration = await ProcessRunner.RunAsync(sdk.Emulator, ["-accel-check"], sdk.Environment, TimeSpan.FromSeconds(30), cancel);
         foreach (string line in acceleration.Output.Split('\n')) _log.Add(line);
         if (!acceleration.Ok) throw new HypervisorMissingException();
 
-        progress.Report($"{profile.Name} wird gestartet…");
+        progress.Report(F($"{profile.Name} wird gestartet…"));
         await adb.StartServerAsync(cancel);
         if (await adb.RunningAvdAsync(cancel) == avd)
         {
@@ -325,13 +325,13 @@ public sealed class GameSession(AndroidSdk sdk)
             _fullSpeed = _fullSpeed || PowerThrottling.TryDisable(sdk.Root);
             if (_emulator.HasExited) throw StartError(Log);
             var elapsed = Stopwatch.GetElapsedTime(started);
-            if (elapsed > BootLimit) throw new PlayException("Android ist nach sechs Minuten noch nicht bereit. Der Bericht enthält die Einzelheiten.");
+            if (elapsed > BootLimit) throw new PlayException(T("Android ist nach sechs Minuten noch nicht bereit. Der Bericht enthält die Einzelheiten."));
 
             var state = await adb.ShellAsync("getprop sys.boot_completed", cancel);
             if (state.Ok && state.Output.Trim() == "1") break;
             progress.Report(state.Output.Contains("unauthorized", StringComparison.Ordinal)
-                ? "Bitte im Android-Fenster das Debugging erlauben."
-                : $"{profile.Name} wird gestartet… {elapsed.TotalSeconds:0} s. Der erste Start dauert am längsten.");
+                ? T("Bitte im Android-Fenster das Debugging erlauben.")
+                : F($"{profile.Name} wird gestartet… {elapsed.TotalSeconds:0} s. Der erste Start dauert am längsten."));
             await Task.Delay(1000, cancel);
         }
         await adb.WaitUntilUnlockedAsync(cancel);
@@ -344,8 +344,8 @@ public sealed class GameSession(AndroidSdk sdk)
     private static PlayException StartError(string log)
     {
         bool Has(string text) => log.Contains(text, StringComparison.OrdinalIgnoreCase);
-        if (Has("disk space") || Has("Not enough space")) return new("Auf dem Laufwerk ist zu wenig Platz. Beim ersten Start braucht Android etwa 20 GB frei.");
-        if (Has("Running multiple emulators")) return new("Dieses Android läuft bereits. Schließe das andere Android-Fenster.");
+        if (Has("disk space") || Has("Not enough space")) return new(T("Auf dem Laufwerk ist zu wenig Platz. Beim ersten Start braucht Android etwa 20 GB frei."));
+        if (Has("Running multiple emulators")) return new(T("Dieses Android läuft bereits. Schließe das andere Android-Fenster."));
         return new EmulatorCrashedException();
     }
 }

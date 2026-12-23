@@ -53,6 +53,7 @@ public sealed record AppSettings
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Andromedock", "settings.json");
 
+    public LanguageChoice Language { get; init; } = LanguageChoice.System;
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
     public RenderResolution Resolution { get; init; } = RenderResolution.Auto;
     public Supersampling Supersampling { get; init; } = Supersampling.Off;

@@ -38,7 +38,7 @@ internal static class ProcessRunner
         {
             try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
             cancel.ThrowIfCancellationRequested();
-            return new ProcessResult(TimedOut, "Zeitüberschreitung");
+            return new ProcessResult(TimedOut, T("Zeitüberschreitung"));
         }
     }
 }

@@ -22,7 +22,7 @@ internal static class Shortcut
         link.SetPath(executable);
         link.SetArguments($"{LaunchRequest.PlayOption} {entry.App.PackageName}");
         link.SetWorkingDirectory(Path.GetDirectoryName(executable)!);
-        link.SetDescription($"{entry.App.Label} mit Andromedock starten");
+        link.SetDescription(F($"{entry.App.Label} mit Andromedock starten"));
         link.SetIconLocation(File.Exists(iconPath) ? iconPath : executable, 0);
         ((IPersistFile)link).Save(path, true);
         return path;

@@ -18,9 +18,9 @@ public partial class MainWindow
     private void OfferSetup(AndroidProfile profile)
     {
         _missing = profile;
-        SetupButton.Content = $"{profile.Name} einrichten";
+        SetupButton.Content = F($"{profile.Name} einrichten");
         SetupButton.Visibility = Visibility.Visible;
-        SetStatus($"{profile.Name} ist noch nicht eingerichtet. Andromedock lädt es einmalig von Google.");
+        SetStatus(F($"{profile.Name} ist noch nicht eingerichtet. Andromedock lädt es einmalig von Google."));
     }
 
     private async void OnSetupClick(object sender, RoutedEventArgs e)
@@ -29,17 +29,17 @@ public partial class MainWindow
         _starting = new CancellationTokenSource();
         PlayButton.IsEnabled = StoreButton.IsEnabled = AndroidBar.IsEnabled = false;
         SetupButton.Visibility = ReportButton.Visibility = Visibility.Collapsed;
-        StopButton.Content = "Abbrechen";
+        StopButton.Content = T("Abbrechen");
         StopButton.Visibility = Visibility.Visible;
         bool ready = false;
         try
         {
-            SetStatus("Paketliste von Google wird gelesen…");
+            SetStatus(T("Paketliste von Google wird gelesen…"));
             var installer = new AndroidInstaller(AndroidSdk.Default, Http);
             var plan = await installer.PlanAsync(profile, _starting.Token);
             if (plan.Packages.Count > 0 && new LicenseWindow(plan) { Owner = this }.ShowDialog() != true)
             {
-                SetStatus("Ohne Zustimmung zur Lizenz kann Andromedock Android nicht laden.");
+                SetStatus(T("Ohne Zustimmung zur Lizenz kann Andromedock Android nicht laden."));
                 return;
             }
             SetupBar.Visibility = Visibility.Visible;
@@ -50,11 +50,11 @@ public partial class MainWindow
             }), _starting.Token);
             ready = true;
         }
-        catch (OperationCanceledException) { SetStatus("Einrichtung angehalten. Beim nächsten Mal geht der Download dort weiter."); }
+        catch (OperationCanceledException) { SetStatus(T("Einrichtung angehalten. Beim nächsten Mal geht der Download dort weiter.")); }
         catch (Exception error) when (error is PlayException or IOException or HttpRequestException or UnauthorizedAccessException or InvalidDataException)
         {
             _lastError = error.Message;
-            SetStatus(error is HttpRequestException ? "Google ist gerade nicht erreichbar. Prüfe deine Internetverbindung." : error.Message);
+            SetStatus(error is HttpRequestException ? T("Google ist gerade nicht erreichbar. Prüfe deine Internetverbindung.") : error.Message);
         }
         finally
         {
@@ -70,7 +70,7 @@ public partial class MainWindow
     public async Task CheckForUpdateAsync()
     {
         if (await _updater.CheckAsync() is not { } version) return;
-        UpdateText.Text = $"Andromedock {version} ist da.";
+        UpdateText.Text = F($"Andromedock {version} ist da.");
         UpdateBar.Visibility = Visibility.Visible;
     }
 
@@ -78,30 +78,30 @@ public partial class MainWindow
     {
         if (_starting is not null)
         {
-            UpdateText.Text = "Gerade läuft noch etwas. Warte es ab oder brich es ab, dann lässt sich das Update installieren.";
+            UpdateText.Text = T("Gerade läuft noch etwas. Warte es ab oder brich es ab, dann lässt sich das Update installieren.");
             return;
         }
         if (_session.IsRunning)
         {
-            if (MessageBox.Show(this, $"Für das Update wird {_current?.Label ?? _session.ProfileName} beendet.\n\nJetzt beenden und aktualisieren?",
+            if (MessageBox.Show(this, F($"Für das Update wird {_current?.Label ?? _session.ProfileName} beendet.\n\nJetzt beenden und aktualisieren?"),
                     "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             CloseAfterGame = false; // sonst schlösse sich die App vor dem Update
-            await EndAsync("Android ist beendet.");
+            await EndAsync(T("Android ist beendet."));
         }
         UpdateButton.IsEnabled = false;
         try
         {
-            await _updater.DownloadAsync(percent => Dispatcher.InvokeAsync(() => UpdateText.Text = $"Update wird geladen… {percent} %"));
+            await _updater.DownloadAsync(percent => Dispatcher.InvokeAsync(() => UpdateText.Text = F($"Update wird geladen… {percent} %")));
             if (_session.IsRunning || _starting is not null)
             {
-                UpdateText.Text = "Das Update ist geladen. Klicke noch einmal, sobald du fertig bist.";
+                UpdateText.Text = T("Das Update ist geladen. Klicke noch einmal, sobald du fertig bist.");
                 return;
             }
             _updater.RestartIntoUpdate();
         }
         catch (Exception error) // Velopack meldet je nach Ursache sehr unterschiedliche Fehler
         {
-            UpdateText.Text = $"Das Update hat nicht geklappt. {error.Message}";
+            UpdateText.Text = F($"Das Update hat nicht geklappt. {error.Message}");
         }
         finally { UpdateButton.IsEnabled = true; }
     }

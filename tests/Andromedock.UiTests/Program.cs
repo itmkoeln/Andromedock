@@ -8,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Andromedock.App;
+using Andromedock.Core;
 using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
 
@@ -88,6 +89,15 @@ internal static class Program
 
         CheckControls();
         CheckBackups();
+
+        Texts.Use(LanguageChoice.English);
+        var english = new GameBar(0);
+        english.Update(hasGame: true, kiosk: true, fullscreen: false);
+        Check(((Button)english.FindName("CloseGameButton")).Content is "Close game" && ((ToggleButton)english.FindName("KioskToggle")).ToolTip is string tip && tip.StartsWith("Keeps you"), "Die Leiste ist nicht übersetzt.");
+        english.Close();
+        var controls = new ControlsWindow([new("Key:32", 0, 0)], default);
+        Check(((TextBlock)controls.FindName("Hint")).Text.StartsWith("Click the spot") && GameInput.NameOf("Key:32") == "Space", "Die Steuerung ist nicht übersetzt.");
+        controls.Close();
     }
 
     private static void CheckControls()

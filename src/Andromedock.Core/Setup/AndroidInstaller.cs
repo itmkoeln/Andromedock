@@ -44,7 +44,7 @@ public sealed class AndroidInstaller(AndroidSdk sdk, HttpClient http, Uri? repos
         Directory.CreateDirectory(sdk.Root);
         long free = new DriveInfo(Path.GetFullPath(sdk.Root)).AvailableFreeSpace;
         if (plan.Packages.Count > 0 && free < plan.DiskBytes)
-            throw new PlayException($"Auf dem Laufwerk sind nur {free >> 30} GB frei, nötig sind etwa {(plan.DiskBytes >> 30) + 1} GB.");
+            throw new PlayException(F($"Auf dem Laufwerk sind nur {free >> 30} GB frei, nötig sind etwa {(plan.DiskBytes >> 30) + 1} GB."));
 
         long done = 0;
         foreach (var package in plan.Packages)
@@ -63,16 +63,16 @@ public sealed class AndroidInstaller(AndroidSdk sdk, HttpClient http, Uri? repos
         string downloads = Directory.CreateDirectory(Path.Combine(sdk.Root, ".download")).FullName;
         string archive = Path.Combine(downloads, package.Sha1 + ".zip"); // nach Prüfsumme benannt, so passt ein Rest immer zum Paket
         await DownloadAsync(package, archive, bytes => progress.Report(new SetupProgress(
-            $"{name} wird geladen… {bytes >> 20} von {package.Size >> 20} MB", fraction(bytes))), cancel);
+            F($"{name} wird geladen… {bytes >> 20} von {package.Size >> 20} MB"), fraction(bytes))), cancel);
 
-        progress.Report(new SetupProgress($"{name} wird geprüft und entpackt…", fraction(package.Size)));
+        progress.Report(new SetupProgress(F($"{name} wird geprüft und entpackt…"), fraction(package.Size)));
         await using (var file = File.OpenRead(archive))
         {
             if (!Convert.ToHexString(await SHA1.HashDataAsync(file, cancel)).Equals(package.Sha1, StringComparison.OrdinalIgnoreCase))
             {
                 file.Close();
                 File.Delete(archive);
-                throw new PlayException($"Der Download von {name} ist beschädigt. Starte die Einrichtung noch einmal.");
+                throw new PlayException(F($"Der Download von {name} ist beschädigt. Starte die Einrichtung noch einmal."));
             }
         }
 
@@ -81,7 +81,7 @@ public sealed class AndroidInstaller(AndroidSdk sdk, HttpClient http, Uri? repos
         await Task.Run(() => ZipFile.ExtractToDirectory(archive, unpacked), cancel);
         // Googles Archive enthalten genau einen Ordner. Erst der fertige Ordner kommt an seinen Platz.
         var content = Directory.GetDirectories(unpacked);
-        if (content.Length != 1) throw new PlayException($"Das Paket {name} hat einen unerwarteten Aufbau.");
+        if (content.Length != 1) throw new PlayException(F($"Das Paket {name} hat einen unerwarteten Aufbau."));
         DeleteDirectory(target);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         Directory.Move(content[0], target);
@@ -117,12 +117,12 @@ public sealed class AndroidInstaller(AndroidSdk sdk, HttpClient http, Uri? repos
             if (read == 0) break;
             await target.WriteAsync(buffer.AsMemory(0, read), cancel);
             have += read;
-            if (have > package.Size) throw new PlayException("Der Download ist größer als angekündigt und wurde abgebrochen.");
+            if (have > package.Size) throw new PlayException(T("Der Download ist größer als angekündigt und wurde abgebrochen."));
             if (have >> 20 != reported) report((reported = have >> 20) << 20);
         }
         if (have < package.Size) throw Interrupted();
 
-        static IOException Interrupted() => new("Die Verbindung zu Google ist abgebrochen. Starte die Einrichtung noch einmal, sie macht dort weiter.");
+        static IOException Interrupted() => new(T("Die Verbindung zu Google ist abgebrochen. Starte die Einrichtung noch einmal, sie macht dort weiter."));
     }
 
     public void CreateDevice(AndroidProfile profile)

@@ -30,7 +30,7 @@ public static partial class ApkReader
         }
         catch (InvalidDataException e)
         {
-            throw new ApkFormatException("Die Datei ist kein gültiges Android-Paket oder unvollständig heruntergeladen.", e);
+            throw new ApkFormatException(T("Die Datei ist kein gültiges Android-Paket oder unvollständig heruntergeladen."), e);
         }
     }
 
@@ -41,7 +41,7 @@ public static partial class ApkReader
         try
         {
             zips.Add(ZipFile.OpenRead(main));
-            if (zips[0].GetEntry("AndroidManifest.xml") is null) throw new ApkFormatException("Dem Paket fehlt der Hauptteil der App (base.apk).");
+            if (zips[0].GetEntry("AndroidManifest.xml") is null) throw new ApkFormatException(T("Dem Paket fehlt der Hauptteil der App (base.apk)."));
             var package = new Package(zips[0]);
             foreach (string file in images)
             {
@@ -52,7 +52,7 @@ public static partial class ApkReader
             var app = ReadPackage(package, [CultureInfo.CurrentUICulture.TwoLetterISOLanguageName]);
             return app with { SizeBytes = new FileInfo(main).Length, Abis = [.. app.Abis.Union(splitAbis).Order(StringComparer.Ordinal)] };
         }
-        catch (InvalidDataException e) { throw new ApkFormatException("Die installierte App ist nicht lesbar.", e); }
+        catch (InvalidDataException e) { throw new ApkFormatException(T("Die installierte App ist nicht lesbar."), e); }
         finally { foreach (var zip in zips) zip.Dispose(); }
     }
 
@@ -77,8 +77,8 @@ public static partial class ApkReader
             .Where(e => e.FullName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
                         && !e.FullName.StartsWith("standalones/", StringComparison.Ordinal))
             .ToList();
-        if (parts.Count == 0) throw new ApkFormatException("In dieser Datei steckt keine Android-App.");
-        if (parts.Count > MaxSplits) throw new ApkFormatException("Das Paket enthält ungewöhnlich viele Teile.");
+        if (parts.Count == 0) throw new ApkFormatException(T("In dieser Datei steckt keine Android-App."));
+        if (parts.Count > MaxSplits) throw new ApkFormatException(T("Das Paket enthält ungewöhnlich viele Teile."));
 
         ApkInfo? main = null;
         var abis = new SortedSet<string>(StringComparer.Ordinal);
@@ -102,7 +102,7 @@ public static partial class ApkReader
             foreach (var (abi, count) in partLegacy) legacy[abi] = legacy.GetValueOrDefault(abi) + count;
         }
 
-        if (main is null) throw new ApkFormatException("Dem Paket fehlt der Hauptteil der App (base.apk).");
+        if (main is null) throw new ApkFormatException(T("Dem Paket fehlt der Hauptteil der App (base.apk)."));
         return main with { Abis = [.. abis], LegacyPageSizeLibraries = legacy, IsBundle = true };
     }
 
@@ -124,7 +124,7 @@ public static partial class ApkReader
         {
             Zip = zip;
             Manifest = AxmlDocument.Parse(ReadEntry(zip.GetEntry("AndroidManifest.xml")!, MaxManifestBytes));
-            if (Manifest.Name != "manifest") throw new ApkFormatException("Das Manifest der App ist ungültig.");
+            if (Manifest.Name != "manifest") throw new ApkFormatException(T("Das Manifest der App ist ungültig."));
             if (withResources && zip.GetEntry("resources.arsc") is { } table)
             {
                 // Ohne Tabelle fehlen nur Name und Icon, die App bleibt installierbar.
@@ -143,7 +143,7 @@ public static partial class ApkReader
         string name = manifest.Attr("package")?.Text ?? "";
         // Der Name landet später in Pfaden und adb-Befehlen, deshalb streng prüfen.
         if (!IsValidPackageName(name))
-            throw new ApkFormatException("Das Manifest enthält keinen gültigen Paketnamen.");
+            throw new ApkFormatException(T("Das Manifest enthält keinen gültigen Paketnamen."));
 
         var sdk = manifest.Elements("uses-sdk").FirstOrDefault();
         int minSdk = sdk?.Attr(AndroidAttr.MinSdkVersion)?.Int ?? 1;
@@ -304,7 +304,7 @@ public static partial class ApkReader
         var buffer = new byte[81920];
         for (int read; (read = source.Read(buffer)) > 0;)
         {
-            if (target.Length + read > limit) throw new ApkFormatException($"{entry.Name} ist ungewöhnlich groß.");
+            if (target.Length + read > limit) throw new ApkFormatException(F($"{entry.Name} ist ungewöhnlich groß."));
             target.Write(buffer, 0, read);
         }
         return target.ToArray();

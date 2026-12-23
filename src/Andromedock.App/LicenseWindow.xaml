@@ -1,7 +1,8 @@
 <Window x:Class="Andromedock.App.LicenseWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Lizenz von Google" Width="680" Height="640" MinWidth="420" MinHeight="360"
+        xmlns:t="clr-namespace:Andromedock.App"
+        Title="{t:T 'Lizenz von Google'}" Width="680" Height="640" MinWidth="420" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
         Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
@@ -9,8 +10,8 @@
         <TextBlock x:Name="Heading" DockPanel.Dock="Top" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
         <TextBlock x:Name="Summary" DockPanel.Dock="Top" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,16" />
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Ablehnen" IsCancel="True" Style="{StaticResource QuietButton}" Margin="0,0,10,0" />
-            <Button Content="Zustimmen und laden" Style="{StaticResource PrimaryButton}" Click="OnAccept" />
+            <Button Content="{t:T 'Ablehnen'}" IsCancel="True" Style="{StaticResource QuietButton}" Margin="0,0,10,0" />
+            <Button Content="{t:T 'Zustimmen und laden'}" Style="{StaticResource PrimaryButton}" Click="OnAccept" />
         </StackPanel>
         <Border Background="{DynamicResource Surface}" CornerRadius="12" Padding="16,12,6,12">
             <ScrollViewer VerticalScrollBarVisibility="Auto">

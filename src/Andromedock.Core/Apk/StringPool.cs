@@ -23,7 +23,7 @@ internal sealed class StringPool
     {
         var chunk = data.AsSpan(start);
         if (BinaryPrimitives.ReadUInt16LittleEndian(chunk) != ChunkType)
-            throw new ApkFormatException("Beschädigte Zeichenkettentabelle.");
+            throw new ApkFormatException(T("Beschädigte Zeichenkettentabelle."));
 
         int header = BinaryPrimitives.ReadUInt16LittleEndian(chunk[2..]);
         uint size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
@@ -32,7 +32,7 @@ internal sealed class StringPool
         uint strings = BinaryPrimitives.ReadUInt32LittleEndian(chunk[20..]);
 
         if (size > chunk.Length || header + count * 4L > size || strings > size)
-            throw new ApkFormatException("Beschädigte Zeichenkettentabelle.");
+            throw new ApkFormatException(T("Beschädigte Zeichenkettentabelle."));
 
         return new StringPool(data, start + header, start + (int)strings, start + (int)size,
             (int)count, (flags & 0x100) != 0);

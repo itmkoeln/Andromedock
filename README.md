@@ -36,6 +36,10 @@ dotnet run --project tests/Andromedock.Tests -- --check-google
 
 Der zweite Befehl zeigt, was Andromedock in einer App erkennt, der dritte prüft Googles Paketlisten.
 
+## Texte und Sprachen
+
+Im Code steht immer der deutsche Text: `T("Fertig")`, mit Werten `F($"{name} läuft")`, in XAML `{t:T 'Fertig'}`. Die englische Fassung kommt nach `src/Andromedock.Core/Language/English.cs`. Fehlt sie, schlägt der Test fehl.
+
 ## Neue Version veröffentlichen
 
 1. Versionsnummer in `Directory.Build.props` erhöhen und `NEUIGKEITEN.md` anpassen. Der Text erscheint öffentlich beim Release.
@@ -70,8 +74,7 @@ Andromedock läuft mit Prozessoren von Intel und AMD und mit Grafikkarten von In
 
 ## Nächste Schritte
 
-1. Oberfläche auf Englisch
-2. Setup signieren
+1. Setup signieren
 
 ## Lizenz
 

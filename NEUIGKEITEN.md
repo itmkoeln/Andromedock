@@ -1,3 +1,5 @@
+*English below.*
+
 **Beta.** Andromedock startet Android-Spiele unter Windows 11 in einem eigenen Fenster.
 
 ## Installieren
@@ -14,6 +16,7 @@
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
 - Sicherungen mit allen Spielständen
 - Updates auf Knopfdruck
+- Oberfläche auf Deutsch und Englisch
 
 ## Gut zu wissen
 
@@ -21,6 +24,36 @@
 - Der Prozessor muss Virtualisierung unterstützen. Die nötige Windows-Funktion (WHPX) schaltet Andromedock auf Knopfdruck ein.
 - Spiele, die Emulatoren ausschließen, laufen nicht.
 - Eine Sicherung enthält die Google-Anmeldung. Bitte nie weitergeben.
-- Die Oberfläche gibt es bisher nur auf Deutsch.
 
 Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apkstart), MIT-Lizenz.
+
+---
+
+# English
+
+**Beta.** Andromedock runs Android games on Windows 11 in a window of their own.
+
+## Install
+
+1. Download `itmkoeln.Andromedock-win-Setup.exe` below and run it.
+2. Windows shows a warning because the installer is not signed yet: choose “More info”, then “Run anyway”.
+3. Drag an app file into the window or open the Play Store. On the first start Andromedock downloads Android from Google, about 2 to 2.7 GB depending on the version. Keep about 25 GB of disk space free for this.
+
+## Features
+
+- Android 14, 16 and 17, plus Android 11 for old 32-bit games, up to 4K and at your monitor’s refresh rate
+- Game bar, full screen, kiosk mode
+- Key mapping per game, Xbox gamepad support
+- Play Store and Android desktop, installed games appear in the library automatically
+- Backups including all saved progress
+- One-click updates
+- German and English interface
+
+## Good to know
+
+- So far tested with real games on one PC only, with an Intel processor and Nvidia graphics. AMD and Intel graphics should work, feedback is welcome.
+- Your processor must support virtualization. Andromedock turns on the required Windows feature (WHPX) at the click of a button.
+- Games that block emulators will not run.
+- A backup contains your Google sign-in. Never share it.
+
+Based in concept and parts on [ApkStart](https://github.com/RoutineMiku/apkstart), MIT license.

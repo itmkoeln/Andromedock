@@ -43,7 +43,7 @@ public partial class ControlsWindow : Window
 
     private void Draw()
     {
-        Hint.Text = _waiting is not null ? "Drücke jetzt die Taste oder den Gamepad-Knopf dafür." : "Klicke auf die Stelle im Spiel, die eine Taste drücken soll.";
+        Hint.Text = _waiting is not null ? T("Drücke jetzt die Taste oder den Gamepad-Knopf dafür.") : T("Klicke auf die Stelle im Spiel, die eine Taste drücken soll.");
         ClearButton.IsEnabled = _bindings.Count > 0;
         Board.Children.Clear();
         foreach (var binding in _bindings) Add(binding.X, binding.Y, GameInput.NameOf(binding.Input), binding);
@@ -57,7 +57,7 @@ public partial class ControlsWindow : Window
         var mark = new Border
         {
             MinWidth = Circle, Height = Circle, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(Circle / 2), BorderThickness = new Thickness(2),
-            Child = text, ToolTip = binding is null ? null : "Rechtsklick entfernt die Belegung",
+            Child = text, ToolTip = binding is null ? null : T("Rechtsklick entfernt die Belegung"),
         };
         mark.SetResourceReference(Border.BackgroundProperty, binding is null ? "Raised" : "Accent");
         mark.SetResourceReference(Border.BorderBrushProperty, "Ink");
