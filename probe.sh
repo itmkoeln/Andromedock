@@ -12,10 +12,16 @@ done; }
 boot() { $E -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -memory 4096 $* > /tmp/emu.log 2>&1 & P=$!
  timeout 400 $A wait-for-device; for i in $(seq 200); do [ "$($A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; echo "GEBOOTET $(( SECONDS )) $($A shell getprop sys.boot_completed)"; sleep 15; }
 stop() { $A emu kill; for i in $(seq 90); do kill -0 $P 2>/dev/null || break; sleep 1; done; }
-boot; $A shell "echo Level9 > /sdcard/stand.txt; settings put global probe_test 42; sync"; stop
-ls -la $ANDROID_AVD_HOME/t.avd; cat $ANDROID_AVD_HOME/t.ini; backing $ANDROID_AVD_HOME/t.avd; grep -rIl "$HOME/erst" $HOME/erst | head -20
-mkdir -p "$HOME/zweites laufwerk"
-rsync -a --exclude snapshots --exclude '*.lock' --exclude tmpAdbCmds $HOME/erst/avd "$HOME/zweites laufwerk/"; mv $HOME/erst $HOME/weg
-export ANDROID_AVD_HOME="$HOME/zweites laufwerk/avd"; sed -i "s|^path=.*|path=$ANDROID_AVD_HOME/t.avd|" "$ANDROID_AVD_HOME/t.ini"
-echo "=== ohne Anpassung"; boot; echo "NACH UMZUG: $($A shell cat /sdcard/stand.txt) $($A shell settings get global probe_test)"; grep -iE "error|fatal|backing|could not|cannot|panic" /tmp/emu.log | head -20; stop
-backing "$ANDROID_AVD_HOME/t.avd" 2>/dev/null || for f in "$ANDROID_AVD_HOME"/t.avd/*.qcow2; do head -c 2048 "$f" | strings | head -3; done
+
+export D=$ANDROID_AVD_HOME/t.avd
+schreibe() { $A shell "echo $1 > /sdcard/$1.txt; settings put global wert_$1 42"; $A root >/dev/null 2>&1; sleep 2; $A wait-for-device; }
+boot; stop; boot
+# A: sofort beenden wie bisher   B: nach 4 s   C: 4 s und sync
+for fall in A B C; do
+  $A shell "echo x$fall > /sdcard/$fall.txt; settings put global wert_$fall 42; dd if=/dev/urandom of=/sdcard/gross_$fall bs=1M count=20 2>/dev/null; md5sum /sdcard/gross_$fall" | tee /tmp/md5_$fall
+  [ $fall != A ] && sleep 4; [ $fall = C ] && $A shell sync
+  stop; rm -rf $HOME/kopie_$fall; mkdir $HOME/kopie_$fall; rsync -a --exclude snapshots --exclude '*.lock' $D $HOME/kopie_$fall/; cp $ANDROID_AVD_HOME/t.ini $HOME/kopie_$fall/; boot
+done
+stop
+for fall in A B C; do export ANDROID_AVD_HOME=$HOME/kopie_$fall; sed -i "s|^path=.*|path=$ANDROID_AVD_HOME/t.avd|" $ANDROID_AVD_HOME/t.ini; boot
+ echo "ERGEBNIS $fall: datei=$($A shell cat /sdcard/$fall.txt) wert=$($A shell settings get global wert_$fall) gross=$($A shell md5sum /sdcard/gross_$fall | cut -c1-8) soll=$(cut -c1-8 /tmp/md5_$fall)"; stop; done
