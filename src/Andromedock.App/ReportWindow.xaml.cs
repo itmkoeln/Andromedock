@@ -18,7 +18,7 @@ public partial class ReportWindow : Window
         InitializeComponent();
         _open = open ?? OpenLink;
         Report.Text = report;
-        MailButton.Visibility = Contact.Mail is null ? Visibility.Collapsed : Visibility.Visible;
+        MailButton.Visibility = HelpLinks.Mail is null ? Visibility.Collapsed : Visibility.Visible;
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
         Loaded += (_, _) => Description.Focus();
     }
@@ -42,7 +42,7 @@ public partial class ReportWindow : Window
     {
         Copy();
         string body = Uri.EscapeDataString(Description.Text.Trim() + "\n\n" + T("Bitte füge hier den Bericht aus der Zwischenablage ein (Strg+V)."));
-        _open($"mailto:{Contact.Mail}?subject=Andromedock&body={body}");
+        _open($"mailto:{HelpLinks.Mail}?subject=Andromedock&body={body}");
         Close();
     }
 

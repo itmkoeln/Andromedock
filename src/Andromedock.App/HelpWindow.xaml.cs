@@ -17,8 +17,8 @@ public partial class HelpWindow : Window
         (_check, _report) = (check, report);
         Heading.Text = $"Andromedock {Updater.CurrentVersion}";
         (Updater.IsPreviewWanted ? PreviewChannel : StableChannel).IsChecked = true;
-        DiscordButton.Visibility = Contact.Discord is null ? Visibility.Collapsed : Visibility.Visible;
-        MailButton.Visibility = Contact.Mail is null ? Visibility.Collapsed : Visibility.Visible;
+        DiscordButton.Visibility = HelpLinks.Discord is null ? Visibility.Collapsed : Visibility.Visible;
+        MailButton.Visibility = HelpLinks.Mail is null ? Visibility.Collapsed : Visibility.Visible;
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
     }
 
@@ -47,7 +47,7 @@ public partial class HelpWindow : Window
         _report();
     }
 
-    private void OnDiscordClick(object sender, RoutedEventArgs e) => ReportWindow.OpenLink(Contact.Discord!);
-    private void OnMailClick(object sender, RoutedEventArgs e) => ReportWindow.OpenLink($"mailto:{Contact.Mail}?subject=Andromedock");
+    private void OnDiscordClick(object sender, RoutedEventArgs e) => ReportWindow.OpenLink(HelpLinks.Discord!);
+    private void OnMailClick(object sender, RoutedEventArgs e) => ReportWindow.OpenLink($"mailto:{HelpLinks.Mail}?subject=Andromedock");
     private void OnNewsClick(object sender, RoutedEventArgs e) => ReportWindow.OpenLink($"{ProblemReport.Repository}/releases");
 }
