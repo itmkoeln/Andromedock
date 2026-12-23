@@ -17,6 +17,7 @@ public partial class MainWindow
         _input.MenuPressed += () => _bar?.Introduce();
         _input.PadPressed += input => _editor?.Assign(input);
         UseControls();
+        _ = _session.TouchAsync([]); // baut die Verbindung auf, sonst käme die erste Taste spürbar zu spät
     }
 
     private async Task SendTouchesAsync(Contact[] touches)
