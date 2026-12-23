@@ -206,6 +206,8 @@ public partial class MainWindow
         {
             string? status = await action(new Progress<string>(SetStatus), _starting.Token);
             SetStatus(status ?? "Nichts geändert.");
+            DesktopButtons.First(b => b.Profile == profile).Button.IsChecked = true;
+            AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { LastAndroid = profile.ApiLevel });
             if (status is null) return;
             if (app is not null)
             {

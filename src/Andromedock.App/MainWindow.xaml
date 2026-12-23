@@ -1,7 +1,7 @@
 <Window x:Class="Andromedock.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Andromedock" Icon="Assets/andromedock.ico" Width="860" Height="700" MinWidth="560" MinHeight="520"
+        Title="Andromedock" Icon="Assets/andromedock.ico" Width="860" Height="760" MinWidth="560" MinHeight="520"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
         Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
@@ -80,16 +80,19 @@
 
             <Grid>
                 <Border x:Name="StartView" Background="{DynamicResource Surface}" CornerRadius="16" Margin="0,0,12,0">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Margin="24">
-                        <Image Source="Assets/logo.png" Width="144" Height="144" Margin="0,0,0,24"
-                               RenderOptions.BitmapScalingMode="HighQuality" />
-                        <TextBlock x:Name="StartTitle" Text="Android-App hierher ziehen" FontSize="24" FontWeight="SemiBold"
-                                   TextAlignment="Center" TextWrapping="Wrap" />
-                        <TextBlock x:Name="StartText" Text="APK, APKS, XAPK oder APKM" Foreground="{DynamicResource Muted}"
-                                   TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,22" />
-                        <Button x:Name="StartButton" Content="App auswählen" HorizontalAlignment="Center"
-                                ToolTip="Strg+O" Style="{StaticResource PrimaryButton}" Click="OnOpenClick" />
-                    </StackPanel>
+                    <!-- Schrumpft in kleinen Fenstern, statt den Knopf abzuschneiden. -->
+                    <Viewbox StretchDirection="DownOnly" Margin="24">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="440">
+                            <Image Source="Assets/logo.png" Width="144" Height="144" Margin="0,0,0,24"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock x:Name="StartTitle" Text="Android-App hierher ziehen" FontSize="24" FontWeight="SemiBold"
+                                       TextAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock x:Name="StartText" Text="APK, APKS, XAPK oder APKM" Foreground="{DynamicResource Muted}"
+                                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,22" />
+                            <Button x:Name="StartButton" Content="App auswählen" HorizontalAlignment="Center"
+                                    ToolTip="Strg+O" Style="{StaticResource PrimaryButton}" Click="OnOpenClick" />
+                        </StackPanel>
+                    </Viewbox>
                 </Border>
 
                 <ScrollViewer x:Name="LibraryView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">

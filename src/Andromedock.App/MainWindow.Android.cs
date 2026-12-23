@@ -18,9 +18,10 @@ public partial class MainWindow
 
     private void InitializeAndroid(AppSettings settings)
     {
-        // Das zuletzt gespielte Android, sonst ein schon eingerichtetes, sonst das verträglichste.
-        _desktop = _library.Load().MaxBy(e => e.LastPlayed)?.Profile
-            ?? AndroidProfile.All.FirstOrDefault(AndroidSdk.Default.IsReady) ?? AndroidProfile.Android14;
+        // Das zuletzt genutzte Android. Sonst das verträglichste, falls es schon eingerichtet ist, sonst irgendein eingerichtetes.
+        _desktop = AndroidProfile.All.FirstOrDefault(p => p.ApiLevel == settings.LastAndroid)
+            ?? _library.Load().MaxBy(e => e.LastPlayed)?.Profile
+            ?? AndroidProfile.All.OrderBy(p => p.ApiLevel).FirstOrDefault(AndroidSdk.Default.IsReady) ?? AndroidProfile.Android14;
         DesktopButtons.First(b => b.Profile == _desktop).Button.IsChecked = true;
         ShowKiosk(settings.Kiosk);
         _kioskTimer.Tick += OnKioskTick;
