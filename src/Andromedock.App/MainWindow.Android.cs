@@ -21,7 +21,7 @@ public partial class MainWindow
         // Das zuletzt genutzte Android. Sonst das verträglichste, falls es schon eingerichtet ist, sonst irgendein eingerichtetes.
         _desktop = AndroidProfile.All.FirstOrDefault(p => p.ApiLevel == settings.LastAndroid)
             ?? _library.Load().MaxBy(e => e.LastPlayed)?.Profile
-            ?? AndroidProfile.All.OrderBy(p => p.ApiLevel).FirstOrDefault(AndroidSdk.Default.IsReady) ?? AndroidProfile.Android14;
+            ?? AndroidProfile.All.OrderBy(p => p == AndroidProfile.Android14 ? 0 : 1).FirstOrDefault(AndroidSdk.Default.IsReady) ?? AndroidProfile.Android14;
         DesktopButtons.First(b => b.Profile == _desktop).Button.IsChecked = true;
         ShowKiosk(settings.Kiosk);
         _kioskTimer.Tick += OnKioskTick;
@@ -37,7 +37,7 @@ public partial class MainWindow
     }
 
     private (RadioButton Button, AndroidProfile Profile)[] DesktopButtons =>
-        [(Desktop14, AndroidProfile.Android14), (Desktop16, AndroidProfile.Android16), (Desktop17, AndroidProfile.Android17)];
+        [(Desktop11, AndroidProfile.Android11), (Desktop14, AndroidProfile.Android14), (Desktop16, AndroidProfile.Android16), (Desktop17, AndroidProfile.Android17)];
 
     private void OnDesktopProfileChecked(object sender, RoutedEventArgs e)
         => _desktop = DesktopButtons.First(b => ReferenceEquals(b.Button, sender)).Profile;

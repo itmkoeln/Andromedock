@@ -8,7 +8,7 @@
 
 ## Was es kann
 
-- Android 14, 16 und 17, bis 4K und mit der Bildwiederholrate des Monitors
+- Android 14, 16 und 17, dazu Android 11 für alte 32-Bit-Spiele, bis 4K und mit der Bildwiederholrate des Monitors
 - Bedienleiste im Spiel, Vollbild, Kiosk-Modus
 - Tasten je Spiel belegen, Steuerung mit Xbox-Gamepad
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek

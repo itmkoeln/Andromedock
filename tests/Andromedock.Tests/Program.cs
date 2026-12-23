@@ -139,11 +139,14 @@ Test("Zufällig beschädigte Dateien führen nie zu fremden Ausnahmen", () =>
 Test("Empfehlung: normale App bekommt Android 16", () => Equal(36, Recommended(App())));
 Test("Empfehlung: reine ARM-App bekommt Android 14", () => Equal(34, Recommended(App(abis: ["arm64-v8a"]))));
 Test("Empfehlung: App für API 37 bekommt Android 17", () => Equal(37, Recommended(App(min: 37, target: 37))));
-Test("Empfehlung: Ziel-API 23 läuft nur unter Android 14", () => Equal(34, Recommended(App(min: 19, target: 23))));
-Test("Empfehlung: zu alte und reine 32-Bit-Apps bekommen keine", () =>
+Test("Empfehlung: Ziel-API 23 bekommt Android 14", () => Equal(34, Recommended(App(min: 19, target: 23))));
+Test("Empfehlung: zu alte und reine 32-Bit-Apps bekommen Android 11", () =>
 {
-    Equal(null, Recommended(App(min: 9, target: 19)));
-    Equal(null, Recommended(App(abis: ["armeabi-v7a"])));
+    Equal(30, Recommended(App(min: 9, target: 19)));
+    foreach (string abi in new[] { "armeabi-v7a", "armeabi", "x86" }) Equal(30, Recommended(App(min: 9, target: 19, abis: [abi])));
+    Equal(34, Recommended(App(abis: ["armeabi-v7a", "arm64-v8a"])));
+    Equal(null, Recommended(App(min: 33, abis: ["armeabi-v7a"]))); // zu neu für 11, zu alt für den Rest
+    Equal(null, Recommended(App(abis: ["mips"])));
 });
 Test("Android 17 warnt bei alten Bibliotheken und wenig RAM", () =>
 {
@@ -159,7 +162,7 @@ Test("Texte für die Oberfläche", () =>
     Equal("Version 1 · 1,5 MB · ohne nativen Code", string.Join(" · ", summary.Details));
     Equal("Empfohlen: Android 16", summary.Verdict);
     Equal("Android 16", summary.Profiles.Single(p => p.IsRecommended).Name);
-    Equal("Diese App läuft mit keiner der drei Android-Versionen.", AppSummary.From(App(target: 19), 32).Verdict);
+    Equal("Diese App läuft mit keiner der angebotenen Android-Versionen.", AppSummary.From(App(abis: ["mips"]), 32).Verdict);
 });
 
 Test("Einstellungen: speichern, laden, beschädigte Datei überstehen", () =>
@@ -579,7 +582,7 @@ Test("Abgestürzter Emulator und fehlende Einrichtung werden erklärt", () =>
     }
     True(Error(new AndroidSdk(temp, temp), AndroidProfile.Android14).Contains("SetupRequiredException"));
     if (OperatingSystem.IsWindows()) return;
-    var broken = FakeSdk("exit 1", "[ $1 = -accel-check ] && exit 0; echo 'Not enough disk space' >&2; sleep 0.3; exit 1", out _);
+    var broken = FakeSdk("exit 1", "[ $1 = -accel-check ] && exit 0; echo 'FATAL | Not enough space to create userdata partition.' >&2; sleep 0.3; exit 1", out _);
     True(Error(broken, AndroidProfile.Android14).Contains("zu wenig Platz"));
     var noWhpx = FakeSdk("exit 1", "echo 'WHPX is not installed'; exit 6", out _);
     string missing = Error(noWhpx, AndroidProfile.Android14);

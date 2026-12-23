@@ -19,6 +19,7 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Spiel schließen** beendet nur das Spiel. Android läuft weiter.
 - **Kiosk** heftet das Spiel an. Android sperrt dann Home, Benachrichtigungen und andere Apps. Wischt man in Android 14 oder 16 von unten hinaus, holt Andromedock das Spiel nach etwa einer Sekunde zurück.
   Im Kiosk-Modus fragen „Spiel schließen“ und das X in der Leiste nach.
+- **Android 11** ist für alte Spiele da. Es führt auch 32-Bit-Code aus und nimmt Apps jeden Alters an. Sicherheitsupdates gibt es dafür nicht mehr, für alles andere passt Android 14 oder 16 besser.
 - **Tasten und Gamepad belegen** (Symbol in der Leiste): Stelle im Spiel anklicken, dann Taste oder Knopf drücken. Gespeichert wird das je Spiel. Beim Gamepad bewegt der linke Stick den Zeiger, A tippt, B ist Zurück, Menü zeigt die Leiste. Unterstützt werden Xbox-Gamepads und alles, was sich in Windows so meldet.
 - **Sicherungen** kopiert das ganze Android einer Version mit allen Spielen und Spielständen, auf Knopfdruck und einmal pro Woche nach dem Beenden. Die neuesten drei bleiben erhalten. Die Google-Anmeldung steckt mit darin, eine Sicherung gehört deshalb nicht in fremde Hände.
 - **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen. Was du dort installierst, erscheint von selbst in der Bibliothek, Deinstalliertes verschwindet wieder.
@@ -69,7 +70,8 @@ Andromedock läuft mit Prozessoren von Intel und AMD und mit Grafikkarten von In
 
 ## Nächste Schritte
 
-1. Android 11 für alte und 32-Bit-Apps
+1. Oberfläche auf Englisch
+2. Setup signieren
 
 ## Lizenz
 

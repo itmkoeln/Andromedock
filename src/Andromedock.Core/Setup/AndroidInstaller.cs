@@ -16,8 +16,11 @@ public sealed record SetupPlan(AndroidProfile Profile, IReadOnlyList<AndroidPack
 {
     public long DownloadBytes => Packages.Sum(p => p.Size);
 
-    /// <summary>Archiv, entpackte Dateien und Platz für Android selbst.</summary>
-    public long DiskBytes => (long)(DownloadBytes * 3.5) + (6L << 30);
+    /// <summary>
+    /// Freier Platz, der zum Einrichten nötig ist: entpackte Dateien und 20 GB, die der Emulator beim ersten Start verlangt.
+    /// Belegt wird danach deutlich weniger.
+    /// </summary>
+    public long DiskBytes => (long)(DownloadBytes * 2.5) + (20L << 30);
 
     public IReadOnlyList<string> Licenses => [.. Packages.Select(p => p.LicenseText).Distinct()];
 }

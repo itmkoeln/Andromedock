@@ -80,7 +80,7 @@ public partial class MainWindow
     }
 
     private (RadioButton Button, AndroidProfile Profile)[] ProfileButtons =>
-        [(Android14, AndroidProfile.Android14), (Android16, AndroidProfile.Android16), (Android17, AndroidProfile.Android17)];
+        [(Android11, AndroidProfile.Android11), (Android14, AndroidProfile.Android14), (Android16, AndroidProfile.Android16), (Android17, AndroidProfile.Android17)];
 
     private void OnProfileChecked(object sender, RoutedEventArgs e)
         => SelectProfile(ProfileButtons.FirstOrDefault(p => ReferenceEquals(p.Button, sender)).Profile);

@@ -190,11 +190,24 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
     {
         const string volume = "cmd media_session volume --stream 3";
         var current = ParseVolume((await ShellAsync($"{volume} --get", cancel)).Output);
-        if (current is not { } found) return "unbekannt";
+        if (current is not { } found) return await EnsureAudibleOnAndroid11Async(cancel);
         if (found.Level > 0) return $"{found.Level} von {found.Max}";
         int level = Math.Max(1, found.Max * 2 / 3);
         await ShellAsync($"{volume} --set {level}", cancel);
         return $"{level} von {found.Max}, war stumm";
+    }
+
+    /// <summary>Android 11 kennt den Befehl nicht. Die Lautstärke steht dort in den Einstellungen, lauter wird es über die Taste.</summary>
+    private async Task<string> EnsureAudibleOnAndroid11Async(CancellationToken cancel)
+    {
+        const int steps = 10;
+        if (await Read() is not { } level) return "unbekannt"; // noch nie verstellt, also Androids Vorgabe
+        if (level > 0) return $"{level} von 15";
+        await ShellAsync("input keyevent " + string.Join(' ', Enumerable.Repeat("KEYCODE_VOLUME_UP", steps)), cancel);
+        await Task.Delay(1000, cancel);
+        return $"{await Read()} von 15, war stumm"; // die ersten Tastendrücke öffnen nur die Anzeige
+
+        async Task<int?> Read() => int.TryParse((await ShellAsync("settings get system volume_music_speaker", cancel)).Output.Trim(), CultureInfo.InvariantCulture, out int value) ? value : null;
     }
 
     internal static (int Level, int Max)? ParseVolume(string output)

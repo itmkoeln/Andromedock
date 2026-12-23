@@ -22,7 +22,8 @@ internal sealed partial class PackageFiles : IDisposable
         string temp = Directory.CreateTempSubdirectory("andromedock-").FullName;
         try
         {
-            string? abi = app.Abis.Contains("x86_64") ? "x86_64" : app.Abis.Contains("arm64-v8a") ? "arm64_v8a" : null;
+            string? abi = app.Abis.Contains("x86_64") ? "x86_64" : app.Abis.Contains("arm64-v8a") ? "arm64_v8a"
+                : app.Abis.Contains("x86") ? "x86" : app.Abis.Contains("armeabi-v7a") ? "armeabi_v7a" : null;
             var apks = new List<string>();
             var obbs = new List<string>();
             var splits = new HashSet<string>();

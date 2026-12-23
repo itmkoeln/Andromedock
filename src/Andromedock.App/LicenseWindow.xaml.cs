@@ -9,7 +9,7 @@ public partial class LicenseWindow : Window
     {
         InitializeComponent();
         Heading.Text = $"{plan.Profile.Name} einrichten";
-        Summary.Text = $"Andromedock lädt {plan.DownloadBytes / 1e9:0.0} GB direkt von Google und braucht dafür etwa {plan.DiskBytes / 1e9:0} GB Platz. "
+        Summary.Text = $"Andromedock lädt {plan.DownloadBytes / 1e9:0.0} GB direkt von Google und braucht zum Einrichten etwa {plan.DiskBytes / 1e9:0} GB freien Platz. Belegt wird davon anfangs nur ein kleiner Teil. "
             + "Dafür gilt diese Lizenz von Google:";
         LicenseText.Text = string.Join("\n\n", plan.Licenses);
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
