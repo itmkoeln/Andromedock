@@ -27,6 +27,8 @@ jobs:
       # Als Vorschau mit der Nummer 0: So bekommt ein Tester später jede richtige Vorschau und Version als Update.
       - run: ./tools/pack.ps1 -Version "$(([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version)-preview.0"
         shell: pwsh
+      - run: ./tools/check-licenses.ps1
+        shell: pwsh
       - run: ./tools/test-setup.ps1
         shell: pwsh
       - uses: actions/upload-artifact@v6

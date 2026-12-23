@@ -226,6 +226,7 @@ public partial class MainWindow
         _current = null;
         PlayButton.IsEnabled = StoreButton.IsEnabled = StopButton.IsEnabled = AndroidBar.IsEnabled = false;
         SetStatus(T("Android wird beendet…"));
+        await StopRecorderAsync();
         StopWatchingWindow();
         await _sync;
         await SyncLibraryAsync(); // was kurz vor dem Beenden installiert wurde

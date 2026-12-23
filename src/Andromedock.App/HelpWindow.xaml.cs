@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Windows;
 using Andromedock.Core;
 
@@ -19,6 +20,7 @@ public partial class HelpWindow : Window
         InitializeComponent();
         (_check, _goBack, _report) = (check, goBack, report);
         _previous = AppSettings.Load(AppSettings.DefaultPath).PreviousVersion;
+        Copyright.Text = typeof(HelpWindow).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright;
         BackButton.Content = F($"Zurück zu {_previous}");
         BackButton.Visibility = _previous is null ? Visibility.Collapsed : Visibility.Visible;
         Heading.Text = $"Andromedock {Updater.CurrentVersion}";
@@ -55,6 +57,8 @@ public partial class HelpWindow : Window
         CheckText.Text = await _goBack(_previous, text => CheckText.Text = text);
         IsEnabled = true;
     }
+
+    private void OnLicensesClick(object sender, RoutedEventArgs e) => ReportWindow.OpenLink(System.IO.Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt"));
 
     private void OnReportClick(object sender, RoutedEventArgs e)
     {

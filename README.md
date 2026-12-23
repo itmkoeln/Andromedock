@@ -26,6 +26,7 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Hochskalieren** rechnet das Bild im Vollbild mit FSR 1 hoch. Mit 1080p oder 1440p auf einem 4K-Monitor spart das viel Leistung. Es läuft auf jeder Grafikkarte mit Direct3D 11.
 - **Sicherungen** kopiert das ganze Android einer Version mit allen Spielen und Spielständen, auf Knopfdruck und einmal pro Woche nach dem Beenden. Die neuesten drei bleiben erhalten. Der Ort lässt sich ändern, etwa auf ein anderes Laufwerk. Die Google-Anmeldung steckt mit darin, eine Sicherung gehört deshalb nicht in fremde Hände.
 - **Steuerung** je Spiel: Halten, Einrasten, Schnellfeuer, Wischen und Stick (WASD, Pfeiltasten oder linker Stick am Gamepad).
+- **Bildschirmfoto (F8), Aufnahme mit Spielton (F9)** und auf Wunsch die letzten 30 Sekunden nachträglich (F10). Bilder und Videos liegen in den Windows-Ordnern „Bilder“ und „Videos“ unter `Andromedock`.
 - **Belegungen teilen** als `.andromap`-Datei oder über die Liste in der App.
 - **Einstellungen je Spiel:** „Gilt für: Nur dieses Spiel“ merkt sich Auflösung, Bildrate, Ton, Hochskalieren, Kiosk, Arbeitsspeicher und Kerne für dieses Spiel.
 - **Spielzeit** in der Bibliothek, gezählt wird nur, solange das Spiel Bilder zeichnet.
@@ -82,4 +83,4 @@ Die Setup-Datei ist noch nicht signiert. Gebaut wird sie ausschließlich auf Git
 
 ## Lizenz
 
-MIT, siehe `LICENSE.txt`. Der Lizenzhinweis von ApkStart steht in `THIRD-PARTY-NOTICES.txt`.
+MIT, siehe `LICENSE.txt`. Alles Fremde im Quellcode und im Setup steht mit Lizenz in `THIRD-PARTY-NOTICES.txt` und im Ordner `licenses`. Jeder Build prüft, ob dort etwas fehlt. Nach einem Wechsel der Velopack-Version `tools/velopack-licenses.py` ausführen.

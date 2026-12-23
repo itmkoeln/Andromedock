@@ -37,6 +37,12 @@ internal static class EmulatorWindow
             && BoundsOf(window).Width <= MaxToolbarWidth) ShowWindow(window, 0);
     });
 
+    public static int ProcessOf(nint window)
+    {
+        GetWindowThreadProcessId(window, out uint owner);
+        return (int)owner;
+    }
+
     public static bool IsAlive(nint window) => window != 0 && IsWindow(window);
     public static bool IsMinimized(nint window) => IsIconic(window);
     public static bool IsForeground(nint window) => GetForegroundWindow() == window;

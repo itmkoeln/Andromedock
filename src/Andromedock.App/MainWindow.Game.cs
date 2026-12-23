@@ -21,7 +21,8 @@ public partial class MainWindow
 
     private void InitializeGame(AppSettings settings)
     {
-        (_ownWindow, _fullscreen) = (settings.OwnWindow, settings.Fullscreen);
+        (_ownWindow, _fullscreen, _keepReplay) = (settings.OwnWindow, settings.Fullscreen, settings.KeepReplay);
+        (_keepReplay ? ReplayOn : ReplayOff).IsChecked = true;
         (_ownWindow ? WindowOwn : WindowEmulator).IsChecked = true;
         _windowTimer.Tick += OnWindowTick;
     }
@@ -54,6 +55,7 @@ public partial class MainWindow
             _game.Update(_emulatorIds);
             // Erst wenn das Spiel offen ist, während des Hochfahrens richtet der Emulator sein Fenster noch selbst ein.
             if (_starting is null && _run is not null) _game.SetFullscreen(_fullscreen);
+            UpdateReplay();
             return;
         }
 
@@ -86,8 +88,15 @@ public partial class MainWindow
 
     private nint OnWindowMessage(nint window, int message, nint wParam, nint lParam, ref bool handled)
     {
-        if (message != GameWindow.HotkeyMessage || wParam != GameWindow.HotkeyId || _starting is not null) return 0;
-        ToggleFullscreen();
+        if (message != GameWindow.HotkeyMessage || _starting is not null) return 0;
+        switch ((int)wParam)
+        {
+            case GameWindow.ScreenshotKey: TakeScreenshot(); break;
+            case GameWindow.RecordKey: ToggleRecording(); break;
+            case GameWindow.ReplayKey: SaveReplay(); break;
+            case GameWindow.FullscreenKey: ToggleFullscreen(); break;
+            default: return 0;
+        }
         handled = true;
         return 0;
     }
@@ -107,6 +116,7 @@ public partial class MainWindow
 
     private void ReleaseGameWindow()
     {
+        _ = StopRecorderAsync();
         StopInput();
         _bar?.Close();
         _game?.Dispose();

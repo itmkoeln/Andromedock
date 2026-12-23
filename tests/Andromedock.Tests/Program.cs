@@ -484,6 +484,34 @@ Test("Steuerung: Einrasten, Schnellfeuer, Wischen und Stick", () =>
     Equal("", Show(mapper.MovePadStick(0.1, 0.1)));
 });
 
+Test("Aufnahme: Dateinamen, Größe, lückenloser Ton", () =>
+{
+    string folder = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    var now = new DateTime(2026, 12, 24, 20, 15, 33);
+    string first = CaptureFiles.PathFor(folder, "PvZ™ 2: Es/kommt", now, ".png");
+    Equal("PvZ 2 Eskommt 2026-12-24 20-15-33.png", Path.GetFileName(first));
+    File.WriteAllText(first, "");
+    Equal("PvZ 2 Eskommt 2026-12-24 20-15-33 (2).png", Path.GetFileName(CaptureFiles.PathFor(folder, "PvZ™ 2: Es/kommt", now, ".png")));
+    Equal((2560, 1440), CaptureFiles.VideoSize(3840, 2160));
+    Equal((1440, 2560), CaptureFiles.VideoSize(2160, 3840));
+    Equal((1280, 720), CaptureFiles.VideoSize(1281, 721));
+
+    var sound = new AudioTimeline(1000, 1); // ein Wert je Millisekunde
+    TimeSpan Ms(int ms) => TimeSpan.FromMilliseconds(ms);
+    Equal(0, sound.Take(Ms(90)).Data.Length); // kleine Verspätung ist normal
+    var (start, data) = sound.Take(Ms(150));
+    Equal((0L, 130), (start, data.Length)); // Stille, mit etwas Luft für das, was gleich kommt
+    sound.Add([1, 2, 3]);
+    (start, data) = sound.Take(Ms(152));
+    Equal("130: 1 2 3", $"{start}: {string.Join(" ", data)}");
+    sound.Add([7]);
+    (start, data) = sound.Take(Ms(400));
+    True(start == 133 && data.Length == 247 && data[^1] == 7 && data[..^1].All(b => b == 0)); // die Lücke liegt davor
+    Equal(20, sound.Take(Ms(400), flush: true).Data.Length);
+    sound.Add(new byte[500]);
+    Equal(10, sound.Take(Ms(410)).Data.Length); // zu viel auf einmal: auf die Uhr zurückholen
+});
+
 Test("Belegungen teilen: Datei, Einsendung, Liste, Fremdes abweisen", () =>
 {
     string Fails(string text)

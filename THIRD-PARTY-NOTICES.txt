@@ -1,3 +1,14 @@
+Andromedock selbst steht unter der MIT-Lizenz, siehe LICENSE.txt. Hier folgt alles Fremde, das im Quellcode oder im Setup steckt.
+Andromedock itself is under the MIT license, see LICENSE.txt. This file lists all third-party work in the source code or the installer.
+
+Weitere Texte liegen im Ordner "licenses" / More texts are in the folder "licenses":
+  dotnet-LICENSE.txt, dotnet-THIRD-PARTY-NOTICES.txt, dotnet-desktop-LICENSE.txt   .NET und WPF
+  velopack-rust.txt   Bibliotheken in Update.exe und Setup.exe
+
+
+--------------------------------------------------------------------------------
+ApkStart
+
 Andromedock basiert in Konzept und Teilen auf ApkStart (https://github.com/RoutineMiku/apkstart).
 Der folgende Lizenzhinweis muss bei jeder Weitergabe erhalten bleiben.
 
@@ -25,7 +36,7 @@ SOFTWARE.
 
 
 --------------------------------------------------------------------------------
-AMD FidelityFX Super Resolution 1.0 (https://github.com/GPUOpen-Effects/FidelityFX-FSR)
+AMD FidelityFX Super Resolution 1.0 (https://github.com/GPUOpen-Effects/FidelityFX-FSR), MIT
 
 Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
 
@@ -36,43 +47,163 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Darin enthalten / Contained therein:
+
+Copyright (c) 2014 Michal Drobot (for concepts used in "FLOAT APPROXIMATIONS").
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 --------------------------------------------------------------------------------
-Vortice.Windows (https://github.com/amerkoleci/Vortice.Windows)
-
-The MIT License (MIT)
+Vortice.Windows (https://github.com/amerkoleci/Vortice.Windows), MIT
+Pakete: Vortice.D3DCompiler, Vortice.Direct3D11, Vortice.DirectX, Vortice.DXGI
+Vortice.Mathematics (https://github.com/amerkoleci/Vortice.Mathematics), MIT
 
 Copyright (c) Amer Koleci and Contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-the rights to use, copy, modify, merge, publish, distribute, sublicense,
-and/or sell copies of the Software, and to permit persons to whom the
-Software is furnished to do so, subject to the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
-THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 
 --------------------------------------------------------------------------------
-Velopack (https://github.com/velopack/velopack), MIT License
+SharpGen.Runtime, SharpGen.Runtime.COM (https://github.com/SharpGenTools/SharpGenTools), MIT
+
+Copyright (c) 2010-2017 Alexandre Mutel, 2017-2023 Jeremy Koritzinsky, 2023-2024 Amer Koleci
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+--------------------------------------------------------------------------------
+Velopack (https://github.com/velopack/velopack), MIT
+Stellt Update.exe und Setup.exe. Deren Bibliotheken stehen in licenses/velopack-rust.txt.
+
+Copyright © 2021 Caelan Sayler
+Copyright © 2024 Velopack Ltd.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+--------------------------------------------------------------------------------
+.NET und Windows Presentation Foundation (https://github.com/dotnet), MIT
+
+Copyright (c) .NET Foundation and Contributors. All rights reserved.
+Lizenz und Hinweise liegen in licenses/dotnet-LICENSE.txt, licenses/dotnet-THIRD-PARTY-NOTICES.txt und licenses/dotnet-desktop-LICENSE.txt.
+
+Einige Dateien von Microsoft darin stehen nicht unter MIT, sondern unter eigenen Bedingungen. Sie werden unverändert mitgeliefert
+und dürfen nur zusammen mit Andromedock und nur unter Windows weitergegeben werden:
+
+  .NET Library License (https://dotnet.microsoft.com/dotnet_library_license.htm)
+    coreclr.dll, Microsoft.DiaSymReader.Native.amd64.dll, PresentationNative_cor3.dll, vcruntime140_cor3.dll, wpfgfx_cor3.dll
+  Windows SDK License (https://learn.microsoft.com/legal/windows-sdk/license)
+    D3DCompiler_47_cor3.dll, Microsoft.Windows.SDK.NET.dll (aus Microsoft.Windows.SDK.NET.Ref)
+
+Some Microsoft files therein are not under MIT but under the terms linked above. They are included unmodified and may only be
+redistributed together with Andromedock and only for use on Windows.
+
+
+--------------------------------------------------------------------------------
+C#/WinRT (https://github.com/microsoft/CsWinRT), MIT
+Datei: WinRT.Runtime.dll
+
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+--------------------------------------------------------------------------------
+Nicht enthalten / Not included
+
+Android, der Android Emulator und die Android SDK Platform-Tools gehören nicht zu Andromedock. Sie werden beim Einrichten direkt von
+Google geladen, nachdem der Nutzer Googles Bedingungen angenommen hat (https://developer.android.com/studio/terms).
+Android, the Android Emulator and the Android SDK Platform-Tools are not part of Andromedock. They are downloaded directly from
+Google during setup, after the user has accepted Google's terms.
+
+Android und Google Play sind Marken von Google LLC. Xbox und Windows sind Marken von Microsoft, PlayStation ist eine Marke von
+Sony Interactive Entertainment, FidelityFX eine Marke von AMD. Andromedock ist mit keinem dieser Unternehmen verbunden.
+Android and Google Play are trademarks of Google LLC. Xbox and Windows are trademarks of Microsoft, PlayStation is a trademark of
+Sony Interactive Entertainment, FidelityFX is a trademark of AMD. Andromedock is not affiliated with any of these companies.

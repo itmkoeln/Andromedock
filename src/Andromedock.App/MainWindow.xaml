@@ -214,7 +214,7 @@
                                 </Border>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,24,8"
-                                        ToolTip="{t:T 'Nur dieses Spiel: Auflösung, Bildrate, Ton, Hochskalieren, Kiosk, Arbeitsspeicher und Kerne ändern sich nur hier. Das Fenster gilt immer für alle.'}">
+                                        ToolTip="{t:T 'Nur dieses Spiel: Auflösung, Bildrate, Ton, Hochskalieren, Kiosk, Arbeitsspeicher und Kerne ändern sich nur hier. Fenster und Letzte 30 Sekunden gelten immer für alle.'}">
                                 <TextBlock Text="{t:T 'Gilt für'}" VerticalAlignment="Center" Margin="2,0,12,0" />
                                 <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
                                     <StackPanel Orientation="Horizontal">
@@ -339,6 +339,18 @@
                                                      Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
                                         <RadioButton Content="8" Tag="8" GroupName="Cores"
                                                      Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8"
+                                        ToolTip="{t:T 'Zeichnet beim Spielen ständig in den Arbeitsspeicher auf. Mit F10 speicherst du die letzten 30 Sekunden als Video. Braucht etwa 200 MB und etwas Leistung.'}">
+                                <TextBlock Text="{t:T 'Letzte 30 Sekunden'}" VerticalAlignment="Center" Margin="2,0,12,0" />
+                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="ReplayOff" Content="{t:T 'Aus'}" GroupName="Replay"
+                                                     Style="{StaticResource TextSegment}" Checked="OnReplayChecked" />
+                                        <RadioButton x:Name="ReplayOn" Content="{t:T 'An'}" GroupName="Replay"
+                                                     Style="{StaticResource TextSegment}" Checked="OnReplayChecked" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

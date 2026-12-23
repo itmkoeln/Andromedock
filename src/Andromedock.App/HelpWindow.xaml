@@ -33,7 +33,9 @@
             <Button x:Name="ReportButton" Content="{t:T 'Fehler melden'}" Style="{StaticResource PrimaryButton}" Click="OnReportClick" Margin="0,0,10,8" />
             <Button x:Name="DiscordButton" Content="Discord" Style="{StaticResource QuietButton}" Click="OnDiscordClick" Margin="0,0,10,8" />
             <Button x:Name="MailButton" Content="{t:T 'E-Mail'}" Style="{StaticResource QuietButton}" Click="OnMailClick" Margin="0,0,10,8" />
-            <Button x:Name="NewsButton" Content="{t:T 'Was ist neu?'}" Style="{StaticResource QuietButton}" Click="OnNewsClick" Margin="0,0,0,8" />
+            <Button x:Name="NewsButton" Content="{t:T 'Was ist neu?'}" Style="{StaticResource QuietButton}" Click="OnNewsClick" Margin="0,0,10,8" />
+            <Button x:Name="LicensesButton" Content="{t:T 'Lizenzen'}" Style="{StaticResource QuietButton}" Click="OnLicensesClick" Margin="0,0,0,8" />
         </WrapPanel>
+        <TextBlock x:Name="Copyright" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,14,0,0" />
     </StackPanel>
 </Window>

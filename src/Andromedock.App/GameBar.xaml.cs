@@ -19,7 +19,8 @@ public partial class GameBar : Window
     private readonly Func<PixelRect> _screen;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly DispatcherTimer _question = new() { Interval = TimeSpan.FromSeconds(4) };
-    private DateTime _hideAt;
+    private DateTime _hideAt, _saidUntil;
+    private long? _recordingSince;
     private Button? _asked;
     private bool _confirm;
     private int _dwell;
@@ -33,6 +34,7 @@ public partial class GameBar : Window
         _timer.Tick += OnTick;
         _question.Tick += (_, _) => ResetQuestion();
         ResetQuestion();
+        ShowRecording(false, false);
         Closed += (_, _) =>
         {
             _timer.Stop();
@@ -41,18 +43,35 @@ public partial class GameBar : Window
         _timer.Start();
     }
 
-    public event Action? Back, Home, CloseGame, ControlsClicked, FullscreenToggled, Exit;
+    public event Action? Back, Home, CloseGame, ControlsClicked, FullscreenToggled, ScreenshotClicked, RecordToggled, ReplayClicked, Exit;
     public event Action<bool>? KioskChanged;
 
     /// <param name="hasGame">false, wenn nur der Android-Desktop oder der Play Store offen ist.</param>
     public void Update(bool hasGame, bool kiosk, bool fullscreen)
     {
-        CloseGameButton.Visibility = KioskToggle.Visibility = ControlsButton.Visibility = hasGame ? Visibility.Visible : Visibility.Collapsed;
+        CloseGameButton.Visibility = KioskToggle.Visibility = ControlsButton.Visibility = RecordButton.Visibility = hasGame ? Visibility.Visible : Visibility.Collapsed;
         HomeButton.Visibility = hasGame && kiosk ? Visibility.Collapsed : Visibility.Visible;
         KioskToggle.IsChecked = kiosk;
         _confirm = hasGame && kiosk;
         ResetQuestion();
         FullscreenButton.Content = fullscreen ? "\uE923" : "\uE922";
+    }
+
+    public void ShowRecording(bool recording, bool replay)
+    {
+        ReplayButton.Visibility = replay ? Visibility.Visible : Visibility.Collapsed;
+        if (recording == _recordingSince is not null && RecordButton.Content is not null) return;
+        _recordingSince = recording ? Environment.TickCount64 : null;
+        RecordButton.Style = (Style)FindResource(recording ? "BarQuestion" : "BarIcon");
+        RecordButton.Content = recording ? "\u25A0 0:00" : "\uE7C8";
+    }
+
+    /// <summary>Kurze Rückmeldung im Spiel. Auf Videos und Bildschirmfotos ist die Leiste nicht zu sehen.</summary>
+    public void Say(string text)
+    {
+        (SayText.Text, SayText.Visibility) = (text, Visibility.Visible);
+        _hideAt = Later(TimeSpan.FromSeconds(3));
+        _saidUntil = DateTime.UtcNow + TimeSpan.FromSeconds(3);
     }
 
     /// <summary>Zeigt die Leiste einige Sekunden, damit man weiß, dass es sie gibt.</summary>
@@ -69,6 +88,9 @@ public partial class GameBar : Window
 
     private void OnTick(object? sender, EventArgs e)
     {
+        if (SayText.Visibility == Visibility.Visible && DateTime.UtcNow > _saidUntil) SayText.Visibility = Visibility.Collapsed;
+        if (_recordingSince is { } since && TimeSpan.FromMilliseconds(Environment.TickCount64 - since) is var time)
+            RecordButton.Content = $"\u25A0 {(int)time.TotalMinutes}:{time.Seconds:00}";
         if (!EmulatorWindow.IsAlive(_game) || !EmulatorWindow.IsForeground(_game) || EmulatorWindow.IsMinimized(_game))
         {
             _dwell = 0;
@@ -127,6 +149,9 @@ public partial class GameBar : Window
     private void OnControlsClick(object sender, RoutedEventArgs e) => ControlsClicked?.Invoke();
     private void OnMinimizeClick(object sender, RoutedEventArgs e) => EmulatorWindow.Minimize(_game);
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => FullscreenToggled?.Invoke();
+    private void OnScreenshotClick(object sender, RoutedEventArgs e) => ScreenshotClicked?.Invoke();
+    private void OnRecordClick(object sender, RoutedEventArgs e) => RecordToggled?.Invoke();
+    private void OnReplayClick(object sender, RoutedEventArgs e) => ReplayClicked?.Invoke();
     private void OnExitClick(object sender, RoutedEventArgs e) => Confirm(ExitButton, T("Wirklich beenden?"), Exit);
 
     /// <summary>

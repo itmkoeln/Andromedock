@@ -64,10 +64,7 @@ internal sealed class UpscaleWindow : IDisposable
     public void Update(bool front)
     {
         bool visible = !EmulatorWindow.IsMinimized(_source);
-        if (EmulatorWindow.ScreenOf(_source) is not { } screen) screen = EmulatorWindow.BoundsOf(_source);
-        const int extendedFrameBounds = 9; // darauf bezieht sich das abgegriffene Bild, ohne den unsichtbaren Rand
-        if (DwmGetWindowAttribute(_source, extendedFrameBounds, out var frame, Marshal.SizeOf<PixelRect>()) != 0) frame = EmulatorWindow.BoundsOf(_source);
-        _upscaler.Use(new PixelRect(screen.Left - frame.Left, screen.Top - frame.Top, screen.Right - frame.Left, screen.Bottom - frame.Top));
+        _upscaler.Use(WindowCapture.CropOf(_source));
         if (visible != _visible)
         {
             _visible = visible;
@@ -218,5 +215,4 @@ internal sealed class UpscaleWindow : IDisposable
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
     [DllImport("user32.dll", EntryPoint = "LoadCursorW")] private static extern nint LoadCursor(nint instance, nint name);
     [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandle(string? name);
-    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint window, int attribute, out PixelRect value, int size);
 }

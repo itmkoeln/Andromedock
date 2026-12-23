@@ -14,6 +14,15 @@ dotnet tool update --global vpk --version $velopack; Assert-Exit 'vpk'
 Remove-Item publish, Releases -Recurse -Force -ErrorAction SilentlyContinue
 dotnet publish src/Andromedock.App -c Release -r win-x64 --self-contained -o publish -p:Version=$Version; Assert-Exit 'Publish'
 Copy-Item LICENSE.txt, THIRD-PARTY-NOTICES.txt publish
+Copy-Item licenses publish -Recurse
+# Die Hinweise von .NET aus genau der Version, die gerade eingepackt wurde.
+$net = (Get-Content publish/Andromedock.runtimeconfig.json -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks
+$packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { "$HOME/.nuget/packages" }
+foreach ($part in @(@('Microsoft.NETCore.App', 'dotnet'), @('Microsoft.WindowsDesktop.App', 'dotnet-desktop'))) {
+    $from = "$packages/$($part[0].ToLower()).runtime.win-x64/$(($net | Where-Object name -eq $part[0]).version)"
+    Get-ChildItem $from -File | Where-Object Name -match '^(LICENSE|THIRD-PARTY-NOTICES)(\.txt)?$' |
+        ForEach-Object { Copy-Item $_.FullName "publish/licenses/$($part[1])-$($_.BaseName.ToUpper()).txt" }
+}
 
 if ($Previous) {
     $older = @('download', 'github', '--repoUrl', $Previous)

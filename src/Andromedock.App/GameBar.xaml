@@ -19,6 +19,13 @@
                           Style="{StaticResource BarToggle}" Click="OnKioskClick" />
             <Button x:Name="ControlsButton" Content="&#xE7FC;" ToolTip="{t:T 'Tasten und Gamepad belegen'}" AutomationProperties.Name="{t:T 'Tasten und Gamepad belegen'}"
                     Style="{StaticResource BarIcon}" Click="OnControlsClick" />
+            <Button x:Name="ScreenshotButton" Content="&#xE722;" ToolTip="{t:T 'Bildschirmfoto (F8)'}" AutomationProperties.Name="{t:T 'Bildschirmfoto (F8)'}"
+                    Style="{StaticResource BarIcon}" Click="OnScreenshotClick" />
+            <Button x:Name="RecordButton" ToolTip="{t:T 'Aufnehmen (F9)'}" AutomationProperties.Name="{t:T 'Aufnehmen (F9)'}"
+                    Style="{StaticResource BarIcon}" Click="OnRecordClick" />
+            <Button x:Name="ReplayButton" Content="30 s" Visibility="Collapsed" ToolTip="{t:T 'Die letzten 30 Sekunden speichern (F10)'}"
+                    Style="{StaticResource BarButton}" Click="OnReplayClick" />
+            <TextBlock x:Name="SayText" Visibility="Collapsed" VerticalAlignment="Center" Margin="8,0" MaxWidth="360" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <Border Width="1" Margin="6,6" Background="{DynamicResource Line}" />
             <Button Content="&#xE921;" ToolTip="{t:T 'Minimieren'}" AutomationProperties.Name="{t:T 'Minimieren'}"
                     Style="{StaticResource BarIcon}" Click="OnMinimizeClick" />

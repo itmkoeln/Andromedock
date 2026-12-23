@@ -67,6 +67,8 @@ public sealed record AppSettings
     /// <summary>Spiel im Fenster von Andromedock zeigen statt in dem des Emulators.</summary>
     public bool OwnWindow { get; init; } = true;
     public bool Fullscreen { get; init; }
+    /// <summary>Beim Spielen die letzten 30 Sekunden im Arbeitsspeicher bereithalten.</summary>
+    public bool KeepReplay { get; init; }
     /// <summary>Im Vollbild mit FSR 1 auf die Größe des Monitors hochrechnen.</summary>
     public bool Upscale { get; init; }
     /// <summary>Spiele in Android anheften, damit Home, Zurück und Wischgesten nicht herausführen.</summary>
