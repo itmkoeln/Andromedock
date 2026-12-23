@@ -79,7 +79,7 @@ internal sealed class WindowCapture : IDisposable
     public byte[] Read(ID3D11Texture2D texture)
     {
         var description = texture.Description;
-        (description.Usage, description.BindFlags, description.CPUAccessFlags) = (ResourceUsage.Staging, BindFlags.None, CpuAccessFlags.Read);
+        (description.Usage, description.BindFlags, description.CPUAccessFlags, description.MiscFlags) = (ResourceUsage.Staging, BindFlags.None, CpuAccessFlags.Read, ResourceOptionFlags.None);
         using var copy = Device.CreateTexture2D(description);
         Context.CopyResource(copy, texture);
         var map = Context.Map(copy, 0, MapMode.Read);
