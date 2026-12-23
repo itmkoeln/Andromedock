@@ -17,11 +17,11 @@ export D=$ANDROID_AVD_HOME/t.avd
 schreibe() { $A shell "echo $1 > /sdcard/$1.txt; settings put global wert_$1 42"; $A root >/dev/null 2>&1; sleep 2; $A wait-for-device; }
 boot; stop; boot
 # A: sofort beenden wie bisher   B: nach 4 s   C: 4 s und sync
-for fall in A B C; do
+for fall in alt neu; do
   $A shell "echo x$fall > /sdcard/$fall.txt; settings put global wert_$fall 42; dd if=/dev/urandom of=/sdcard/gross_$fall bs=1M count=20 2>/dev/null; md5sum /sdcard/gross_$fall" | tee /tmp/md5_$fall
-  [ $fall != A ] && sleep 4; [ $fall = C ] && $A shell sync
+  $A shell input keyevent KEYCODE_HOME; sleep 1.5; $A shell am force-stop com.android.settings; [ $fall = neu ] && $A shell sync
   stop; rm -rf $HOME/kopie_$fall; mkdir $HOME/kopie_$fall; rsync -a --exclude snapshots --exclude '*.lock' $D $HOME/kopie_$fall/; cp $ANDROID_AVD_HOME/t.ini $HOME/kopie_$fall/; boot
 done
 stop
-for fall in A B C; do export ANDROID_AVD_HOME=$HOME/kopie_$fall; sed -i "s|^path=.*|path=$ANDROID_AVD_HOME/t.avd|" $ANDROID_AVD_HOME/t.ini; boot
+for fall in alt neu; do export ANDROID_AVD_HOME=$HOME/kopie_$fall; sed -i "s|^path=.*|path=$ANDROID_AVD_HOME/t.avd|" $ANDROID_AVD_HOME/t.ini; boot
  echo "ERGEBNIS $fall: datei=$($A shell cat /sdcard/$fall.txt) wert=$($A shell settings get global wert_$fall) gross=$($A shell md5sum /sdcard/gross_$fall | cut -c1-8) soll=$(cut -c1-8 /tmp/md5_$fall)"; stop; done
