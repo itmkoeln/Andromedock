@@ -495,6 +495,18 @@ Test("Sicherung auf ein anderes Laufwerk", () =>
     Equal(2, away.List().Count); // Laufwerk abgezogen: Die übrigen sind noch da
 });
 
+Test("Fehler melden: Adresse, Kürzung, nichts Persönliches", () =>
+{
+    string link = ProblemReport.LinkFor("Bild schwarz & leer\nseit gestern", "Andromedock 1\n@jemand ```");
+    True(link.StartsWith("https://github.com/itmkoeln/Andromedock-Releases/issues/new?title=Bild%20schwarz%20%26%20leer&body="));
+    Equal("Bild schwarz & leer\nseit gestern\n\n```\nAndromedock 1\n@jemand \'\'\'\n```\n", Uri.UnescapeDataString(link.Split("&body=")[1]));
+    string lange = ProblemReport.LinkFor(new string('ä', 200), string.Join('\n', Enumerable.Range(1, 900).Select(i => $"Zeile {i}")));
+    True(lange.Length <= 7000 && Uri.UnescapeDataString(lange).Contains("Zeile 1\n") && Uri.UnescapeDataString(lange).Contains("[gekürzt"));
+    Equal(@"C:\Users\<Benutzer>\x auf <PC>", ProblemReport.Anonymize(@"C:\Users\itm\x auf GAMER-PC", "ITM", "Gamer-PC"));
+    Equal("Kopfhörer", ProblemReport.DeviceKind("Kopfhörer (AirPods Pro von Thomas #2)"));
+    Equal("Lautsprecher", ProblemReport.DeviceKind("Lautsprecher"));
+});
+
 Test("Sicherung: anlegen, zurückspielen, aufräumen, unterbrochenen Tausch beenden", () =>
 {
     string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;

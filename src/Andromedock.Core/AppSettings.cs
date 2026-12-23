@@ -3,6 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace Andromedock.Core;
 
+/// <summary>Auto richtet sich nach der installierten Version.</summary>
+public enum UpdateChannel { Auto, Stable, Preview }
+
 public enum ThemeChoice { System, Light, Dark }
 
 /// <summary>Auflösung, in der Android rendert. Auto richtet sich nach dem PC.</summary>
@@ -55,6 +58,7 @@ public sealed record AppSettings
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Andromedock", "settings.json");
 
     public LanguageChoice Language { get; init; } = LanguageChoice.System;
+    public UpdateChannel UpdateChannel { get; init; } = UpdateChannel.Auto;
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
     public RenderResolution Resolution { get; init; } = RenderResolution.Auto;
     public Supersampling Supersampling { get; init; } = Supersampling.Off;

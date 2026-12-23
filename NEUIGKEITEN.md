@@ -21,7 +21,7 @@
 
 ## Gut zu wissen
 
-- Mit echten Spielen bisher nur auf einem PC mit Intel-Prozessor und Nvidia-Grafik getestet. AMD und Intel-Grafik sollten laufen, Rückmeldungen sind willkommen.
+- Mit echten Spielen bisher nur auf einem PC mit Intel-Prozessor und Nvidia-Grafik getestet. AMD und Intel-Grafik sollten laufen, Rückmeldungen sind willkommen, am einfachsten über „Fehler melden“ in der App.
 - Der Prozessor muss Virtualisierung unterstützen. Die nötige Windows-Funktion (WHPX) schaltet Andromedock auf Knopfdruck ein.
 - Spiele, die Emulatoren ausschließen, laufen nicht.
 - Eine Sicherung enthält die Google-Anmeldung. Bitte nie weitergeben.
@@ -53,7 +53,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 
 ## Good to know
 
-- So far tested with real games on one PC only, with an Intel processor and Nvidia graphics. AMD and Intel graphics should work, feedback is welcome.
+- So far tested with real games on one PC only, with an Intel processor and Nvidia graphics. AMD and Intel graphics should work, feedback is welcome. The easiest way is “Report a problem” in the app.
 - Your processor must support virtualization. Andromedock turns on the required Windows feature (WHPX) at the click of a button.
 - Games that block emulators will not run.
 - A backup contains your Google sign-in. Never share it.

@@ -23,6 +23,7 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Tasten und Gamepad belegen** (Symbol in der Leiste): Stelle im Spiel anklicken, dann Taste oder Knopf drücken. Gespeichert wird das je Spiel. Beim Gamepad bewegt der linke Stick den Zeiger, A tippt, B ist Zurück, Menü zeigt die Leiste. Unterstützt werden Xbox-Gamepads und alles, was sich in Windows so meldet, dazu DualShock 4 und DualSense per USB oder Bluetooth.
 - **Hochskalieren** rechnet das Bild im Vollbild mit FSR 1 hoch. Mit 1080p oder 1440p auf einem 4K-Monitor spart das viel Leistung. Es läuft auf jeder Grafikkarte mit Direct3D 11.
 - **Sicherungen** kopiert das ganze Android einer Version mit allen Spielen und Spielständen, auf Knopfdruck und einmal pro Woche nach dem Beenden. Die neuesten drei bleiben erhalten. Der Ort lässt sich ändern, etwa auf ein anderes Laufwerk. Die Google-Anmeldung steckt mit darin, eine Sicherung gehört deshalb nicht in fremde Hände.
+- **Updates und Hilfe** (Fragezeichen oben rechts): Update-Weg Stabil oder Vorschau, Fehler melden. Vor dem Melden siehst du den ganzen Text, abgeschickt wird erst bei GitHub.
 - **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen. Was du dort installierst, erscheint von selbst in der Bibliothek, Deinstalliertes verschwindet wieder.
 
 ## Entwickeln
@@ -44,7 +45,7 @@ Im Code steht immer der deutsche Text: `T("Fertig")`, mit Werten `F($"{name} lä
 ## Neue Version veröffentlichen
 
 1. Versionsnummer in `Directory.Build.props` erhöhen und `NEUIGKEITEN.md` anpassen. Der Text erscheint öffentlich beim Release.
-2. Den Stand mit `v` und derselben Nummer markieren, zum Beispiel `v0.6.0`, und die Markierung pushen.
+2. Den Stand markieren. `v0.15.0-preview.1` geht nur an Nutzer der Vorschau, `v0.15.0` an alle. Erst wenn eine Vorschau mit echten Spielen getestet ist, bekommt derselbe Stand die Markierung ohne `-preview`.
 3. GitHub baut, testet und legt Setup und Update in `Andromedock-Releases` ab. Dafür braucht dieses Repo das Secret `RELEASES_TOKEN`.
 
 ## Spiele aus dem Play Store

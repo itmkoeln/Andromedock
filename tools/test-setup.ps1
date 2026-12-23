@@ -83,6 +83,19 @@ Save-Screen lizenz
 $process | Stop-Process -Force
 $process.WaitForExit()
 
+# Fenster für Updates und Hilfe, von dort zum Melden. Gemeldet wird nichts.
+$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+Push-Button 'HelpButton'
+Wait-Element 'CheckButton' | Out-Null
+Assert-English Hilfe
+Push-Button 'CheckButton'
+Start-Sleep 5
+"Suche: $((Wait-Element 'CheckText').Current.Name)"
+$ours = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+Save-Screen hilfe
+$process | Stop-Process -Force
+$process.WaitForExit()
+
 # Zahnrad auf der Karte: Seite öffnen, ohne das Spiel zu starten.
 dotnet run --project tests/Andromedock.Tests -c Release --no-build -- --write-library "$data\library"
 $process = Start-Process "$app\current\Andromedock.exe" -PassThru

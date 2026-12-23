@@ -358,7 +358,7 @@ public partial class MainWindow
         return F($"Android: {android}, Lautstärke {_session.Volume}\nWindows: {windows}\nStandardgerät: {HostAudio.DefaultDevice}\nAusgabeweg: {output}");
     }
 
-    private async void OnReportClick(object sender, RoutedEventArgs e)
+    private async Task<string> BuildReportAsync()
     {
         string sound = await DescribeSoundAsync();
         string screen;
@@ -367,7 +367,7 @@ public partial class MainWindow
         string measured = _app is null ? "" : Comparison.Describe(_runs, _app.PackageName);
         if (_runs.LastOrDefault(r => r.Package == _app?.PackageName) is { } last) measured += "\n" + last.DescribeCircumstances();
         string report = $"""
-            Andromedock {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}
+            Andromedock {Updater.CurrentVersion}
             App: {_playing} {_app?.VersionName}, {string.Join(", ", _app?.Abis ?? [])}
             PC: {HardwareInfo.Describe()}
             Android: {_session.Setup}
@@ -383,8 +383,14 @@ public partial class MainWindow
             {T("Fehler")}: {(_lastError.Length > 0 ? _lastError : T("keiner"))}
 
             {T("Emulator-Meldungen")}:
-            {_session.ReportLog.Replace(Environment.UserName, "<Benutzer>", StringComparison.OrdinalIgnoreCase)}
+            {_session.ReportLog}
             """;
+        return ProblemReport.Anonymize(report, Environment.UserName, Environment.MachineName);
+    }
+
+    private async void OnReportClick(object sender, RoutedEventArgs e)
+    {
+        string report = await BuildReportAsync();
         try
         {
             Clipboard.SetText(report);

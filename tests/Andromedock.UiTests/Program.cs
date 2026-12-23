@@ -89,6 +89,7 @@ internal static class Program
 
         CheckControls();
         CheckBackups();
+        CheckReport();
         CheckUpscaling();
 
         Texts.Use(LanguageChoice.English);
@@ -149,6 +150,28 @@ internal static class Program
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
+
+    private static void CheckReport()
+    {
+        string? opened = null;
+        var window = new ReportWindow("Andromedock Test", link => opened = link);
+        window.Show();
+        var send = (Button)window.FindName("SendButton");
+        Check(!send.IsEnabled, "Ohne Beschreibung darf man nicht melden können.");
+        ((TextBox)window.FindName("Description")).Text = "Bild ist schwarz";
+        Check(send.IsEnabled && opened is null, "Der Knopf zum Melden reagiert nicht auf die Beschreibung.");
+        Click(send);
+        Check(opened?.Contains("title=Bild%20ist%20schwarz") == true && opened.Contains("Andromedock%20Test") && !window.IsVisible, $"Falsche Adresse: {opened}");
+
+        bool reported = false;
+        var help = new HelpWindow(() => Task.FromResult("fertig"), () => reported = true);
+        help.Show();
+        Click((Button)help.FindName("CheckButton"));
+        Wait(200);
+        Check(((TextBlock)help.FindName("CheckText")).Text == "fertig", "Die Suche nach Updates zeigt kein Ergebnis.");
+        Click((Button)help.FindName("ReportButton"));
+        Check(reported && !help.IsVisible, "Vom Hilfefenster geht es nicht zum Melden.");
+    }
 
     private static void CheckUpscaling()
     {

@@ -1,0 +1,37 @@
+<Window x:Class="Andromedock.App.HelpWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:t="clr-namespace:Andromedock.App"
+        Title="{t:T 'Updates und Hilfe'}" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+    <StackPanel Margin="28,24">
+        <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" />
+
+        <DockPanel Margin="0,20,0,0">
+            <Border DockPanel.Dock="Right" Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="StableChannel" Content="{t:T 'Stabil'}" GroupName="Channel"
+                                 Style="{StaticResource TextSegment}" Checked="OnChannelChecked" />
+                    <RadioButton x:Name="PreviewChannel" Content="{t:T 'Vorschau'}" GroupName="Channel"
+                                 Style="{StaticResource TextSegment}" Checked="OnChannelChecked" />
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{t:T 'Updates'}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock x:Name="ChannelText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" MinHeight="40" />
+        <WrapPanel Margin="0,10,0,0">
+            <Button x:Name="CheckButton" Content="{t:T 'Jetzt suchen'}" Style="{StaticResource QuietButton}" Click="OnCheckClick" Margin="0,0,12,0" />
+            <TextBlock x:Name="CheckText" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </WrapPanel>
+
+        <TextBlock Text="{t:T 'Hilfe'}" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,0" />
+        <WrapPanel Margin="0,10,0,0">
+            <Button x:Name="ReportButton" Content="{t:T 'Fehler melden'}" Style="{StaticResource PrimaryButton}" Click="OnReportClick" Margin="0,0,10,8" />
+            <Button x:Name="DiscordButton" Content="Discord" Style="{StaticResource QuietButton}" Click="OnDiscordClick" Margin="0,0,10,8" />
+            <Button x:Name="MailButton" Content="{t:T 'E-Mail'}" Style="{StaticResource QuietButton}" Click="OnMailClick" Margin="0,0,10,8" />
+            <Button x:Name="NewsButton" Content="{t:T 'Was ist neu?'}" Style="{StaticResource QuietButton}" Click="OnNewsClick" Margin="0,0,0,8" />
+        </WrapPanel>
+    </StackPanel>
+</Window>

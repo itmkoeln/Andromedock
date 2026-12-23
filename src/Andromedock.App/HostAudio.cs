@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Andromedock.Core;
 
 namespace Andromedock.App;
 
@@ -66,7 +67,7 @@ internal static class HostAudio
         device.OpenPropertyStore(0, out var store);
         var key = FriendlyName;
         store.GetValue(ref key, out var value);
-        try { return value.Type == 31 ? Marshal.PtrToStringUni(value.Pointer) ?? T("unbekannt") : T("unbekannt"); }
+        try { return value.Type == 31 ? ProblemReport.DeviceKind(Marshal.PtrToStringUni(value.Pointer) ?? T("unbekannt")) : T("unbekannt"); }
         finally { _ = PropVariantClear(ref value); }
     }
 

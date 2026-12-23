@@ -17,15 +17,16 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+      # v0.15.0 geht an alle, v0.15.0-preview.1 nur an Nutzer der Vorschau.
       - name: Versionsnummer prüfen
         shell: pwsh
         run: |
           $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
-          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Markierung $env:GITHUB_REF_NAME passt nicht zu Version $version." }
+          if ($env:GITHUB_REF_NAME -notmatch "^v$([regex]::Escape($version))(-preview\.\d+)?$") { throw "Markierung $env:GITHUB_REF_NAME passt nicht zu Version $version." }
       - run: dotnet build Andromedock.slnx -c Release
       - run: dotnet run --project tests/Andromedock.Tests -c Release --no-build
       - run: dotnet run --project tests/Andromedock.UiTests -c Release --no-build
-      - run: ./tools/pack.ps1 -Previous $env:RELEASES
+      - run: ./tools/pack.ps1 -Previous $env:RELEASES -Version $env:GITHUB_REF_NAME.Substring(1)
         shell: pwsh
       - name: Veröffentlichen
         shell: pwsh
@@ -33,5 +34,9 @@ jobs:
           TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           if (-not $env:TOKEN) { throw 'Das Secret RELEASES_TOKEN fehlt.' }
-          vpk upload github --repoUrl $env:RELEASES --token $env:TOKEN --publish --releaseName "Andromedock $env:GITHUB_REF_NAME Beta" --tag $env:GITHUB_REF_NAME --targetCommitish main
+          $preview = $env:GITHUB_REF_NAME.Contains('-')
+          $upload = @('upload', 'github', '--repoUrl', $env:RELEASES, '--token', $env:TOKEN, '--publish', '--tag', $env:GITHUB_REF_NAME, '--targetCommitish', 'main')
+          $upload += '--releaseName', "Andromedock $env:GITHUB_REF_NAME $(if ($preview) { 'Vorschau' } else { 'Beta' })"
+          if ($preview) { $upload += '--pre' }
+          vpk @upload
           if ($LASTEXITCODE -ne 0) { throw 'Das Hochladen ist fehlgeschlagen.' }
