@@ -627,6 +627,27 @@ Test("Umzug: verschieben, weiter sichern, noch einmal verschieben, abbrechen, re
     foreach (string link in new[] { "sdk", "avd", "backups" }) Directory.Delete(Path.Combine(home, link));
 });
 
+Test("Gamepad im Menü: ein Schritt je Druck, Wiederholung nur bei Richtungen", () =>
+{
+    var steps = new PadSteps();
+    PadButton At(long now, PadButton buttons, double x = 0, double y = 0) => steps.Read(new PadState(buttons, x, y), now);
+    Equal(PadButton.None, At(0, PadButton.A)); // noch vom Öffnen gedrückt
+    Equal(PadButton.None, At(10, PadButton.None));
+    Equal(PadButton.A, At(20, PadButton.A));
+    Equal(PadButton.None, At(5000, PadButton.A));
+    Equal(PadButton.Right, At(5010, PadButton.Right));
+    Equal(PadButton.None, At(5300, PadButton.Right));
+    Equal(PadButton.Right, At(5410, PadButton.Right));
+    Equal(PadButton.None, At(5500, PadButton.Right));
+    Equal(PadButton.Right, At(5540, PadButton.Right));
+    Equal(PadButton.None, At(6000, PadButton.None));
+    Equal(PadButton.Left, At(6010, PadButton.None, x: -0.9, y: 0.3));
+    Equal(PadButton.None, At(6020, PadButton.None, x: -0.5)); // zittert am Rand, zählt nicht neu
+    Equal(PadButton.None, At(6030, PadButton.None, x: -0.7));
+    Equal(PadButton.None, At(6040, PadButton.None));
+    Equal(PadButton.Up, At(6050, PadButton.None, y: 0.8));
+});
+
 Test("Belegungen teilen: Datei, Einsendung, Liste, Fremdes abweisen", () =>
 {
     string Fails(string text)

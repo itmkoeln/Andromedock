@@ -38,7 +38,7 @@ public partial class MainWindow
 
     private void WatchForEmulatorWindow()
     {
-        if (!_ownWindow) return;
+        if (!_ownWindow && _room is null) return;
         if (_game is { IsAlive: true })
         {
             _game.Show(_playing, GameIcon());
@@ -54,7 +54,7 @@ public partial class MainWindow
         {
             _game.Update(_emulatorIds);
             // Erst wenn das Spiel offen ist, während des Hochfahrens richtet der Emulator sein Fenster noch selbst ein.
-            if (_starting is null && _run is not null) _game.SetFullscreen(_fullscreen);
+            if (_starting is null && _run is not null) _game.SetFullscreen(_fullscreen || _room is not null);
             UpdateReplay();
             return;
         }
@@ -103,7 +103,7 @@ public partial class MainWindow
 
     private void ToggleFullscreen()
     {
-        if (_game is null || _starting is not null) return;
+        if (_game is null || _starting is not null || _room is not null) return;
         bool fullscreen = !_game.IsFullscreen;
         _game.SetFullscreen(fullscreen);
         if (_current is not null)
@@ -118,6 +118,7 @@ public partial class MainWindow
     {
         _ = StopRecorderAsync();
         StopInput();
+        _padMenu?.Close();
         _bar?.Close();
         _game?.Dispose();
         (_bar, _game) = (null, null);
@@ -138,6 +139,13 @@ public partial class MainWindow
 
     private void ShowMainWindow()
     {
+        if (_room is { } room)
+        {
+            if (_starting is null) room.IsBusy = false;
+            room.Show(Cards()); // Reihenfolge und Spielzeit haben sich geändert
+            room.Activate();
+            return;
+        }
         if (WindowState != WindowState.Minimized) return;
         WindowState = WindowState.Normal;
         Activate();

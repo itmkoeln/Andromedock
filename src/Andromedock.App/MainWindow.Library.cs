@@ -40,8 +40,13 @@ public partial class MainWindow
             _game.Activate(); // läuft schon, also nur nach vorn holen
             return;
         }
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        Activate();
+        if (_room is not null && request.File is not null) _room.Close(); // eine Datei braucht das Hauptfenster
+        if (_room is not null) _room.Activate();
+        else
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+        }
         if (request.File is { } file) await OpenAsync(file);
         else if (request.Package is { } package)
         {
@@ -50,6 +55,8 @@ public partial class MainWindow
         }
         else if (StartView.Visibility == Visibility.Visible) ShowHome();
     }
+
+    private List<LibraryCard> Cards() => [.. _library.Load().Select(e => new LibraryCard(e, Decode(e.App.Icon), _games.Load(e.App.PackageName).Played))];
 
     private void ShowHome()
     {
@@ -61,7 +68,7 @@ public partial class MainWindow
             _atHome = true;
             return;
         }
-        LibraryItems.ItemsSource = entries.Select(e => new LibraryCard(e, Decode(e.App.Icon), _games.Load(e.App.PackageName).Played)).ToList();
+        LibraryItems.ItemsSource = Cards();
         ShowOnly(LibraryView);
         _atHome = true;
     }

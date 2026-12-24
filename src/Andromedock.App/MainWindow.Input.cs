@@ -14,7 +14,11 @@ public partial class MainWindow
         var (width, height) = _session.ScreenSize;
         _input = new GameInput(emulator, width, height, SendTouchesAsync, () => _game?.Screen ?? EmulatorWindow.BoundsOf(emulator));
         _input.BackPressed += async () => await TellAndroidAsync(() => _session.GoBackAsync());
-        _input.MenuPressed += () => _bar?.Introduce();
+        _input.MenuPressed += () =>
+        {
+            if (_room is null) _bar?.Introduce();
+            else OpenPadMenu();
+        };
         _input.PadPressed += input => _editor?.Assign(input);
         UseControls();
         _ = _session.TouchAsync([]); // baut die Verbindung auf, sonst käme die erste Taste spürbar zu spät

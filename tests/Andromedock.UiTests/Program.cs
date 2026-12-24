@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Andromedock.App;
 using Andromedock.Core;
+using Andromedock.Core.Apk;
 using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
 
@@ -92,6 +93,7 @@ internal static class Program
         CheckControls();
         CheckSharing();
         CheckPeople();
+        CheckRoom();
         CheckBackups();
         CheckReport();
         CheckUpscaling();
@@ -189,6 +191,50 @@ internal static class Program
         Check(typed.Text == "21", "Belegte Tasten kommen noch im Fenster an.");
         Console.WriteLine($"Wischen mit {swipe.Split(' ').Length} Berührungen, Schnellfeuer {rapid.Split('-').Length - 1} Mal in 0,4 s.");
         game.Close();
+    }
+
+    private static void CheckRoom()
+    {
+        LibraryCard Card(int i) => new(new LibraryEntry(new ApkInfo("x.apk", 1, $"de.spiel{i}.app", $"Spiel {i} mit einem ziemlich langen Namen", "1", 1, 24, 34, "a.b", AppOrientation.Landscape, [], new Dictionary<string, int>(), false, null), 34, DateTime.UtcNow), null, "2 Std. 5 Min.");
+        var room = new RoomWindow("Mia", opensAtStart: false);
+        string? played = null;
+        bool? atStart = null;
+        int cancelled = 0;
+        room.Play += entry => played = entry.App.PackageName;
+        room.Cancel += () => cancelled++;
+        room.OpensAtStartChanged += on => atStart = on;
+        room.Show();
+        room.Show([.. Enumerable.Range(0, 12).Select(Card)]);
+        Wait(300);
+        foreach (var step in new[] { PadButton.Right, PadButton.RB, PadButton.RB, PadButton.RB, PadButton.Left }) room.Step(step);
+        Wait(200);
+        var games = (ListBox)room.FindName("Games");
+        Check(games.SelectedIndex == 10, $"Falsche Auswahl: {games.SelectedIndex}");
+        var tile = (FrameworkElement)games.ItemContainerGenerator.ContainerFromIndex(10);
+        var place = tile.TransformToAncestor(room).TransformBounds(new Rect(tile.RenderSize));
+        Check(place.Left >= 0 && place.Right <= room.ActualWidth, $"Das gewählte Spiel ist nicht zu sehen: {place}, Fenster {room.ActualWidth}");
+        room.Step(PadButton.A);
+        room.Step(PadButton.Y);
+        Check(played == "de.spiel10.app" && atStart == true, "Starten oder Merken wirkt nicht.");
+        room.IsBusy = true;
+        (played, room.Topmost) = (null, false);
+        room.Step(PadButton.A);
+        room.Step(PadButton.B);
+        Check(played is null && cancelled == 1 && room.IsVisible, "Während des Starts geht etwas anderes als Abbrechen.");
+        room.IsBusy = false;
+        room.Show([.. Enumerable.Range(5, 6).Select(Card)]);
+        Check(((LibraryCard)games.SelectedItem).Entry.App.PackageName == "de.spiel10.app", "Die Auswahl geht beim Auffrischen verloren.");
+
+        var done = new List<string>();
+        var menu = new PadMenu("Spiel", new PixelRect(40, 40, 840, 500), [("Foto", () => done.Add("Foto")), ("Ende", () => done.Add("Ende"))]);
+        menu.Show();
+        foreach (var step in new[] { PadButton.Up, PadButton.Down, PadButton.Down, PadButton.Down, PadButton.A }) menu.Step(step);
+        Wait(200);
+        Check(string.Join(" ", done) == "Ende" && !menu.IsVisible, "Das Pausenmenü tut das Falsche.");
+        room.Step(PadButton.B);
+        Wait(100);
+        Check(!room.IsVisible, "B schließt das Wohnzimmer nicht.");
+        Console.WriteLine("Wohnzimmer in Ordnung.");
     }
 
     private static void CheckPeople()

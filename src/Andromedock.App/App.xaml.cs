@@ -60,6 +60,7 @@ public partial class App : Application
         window.Show();
         window.CloseAfterGame = request.Package is not null;
         _ = window.HandleAsync(request);
+        if (request is { File: null, Package: null } && AppSettings.Load(AppSettings.DefaultPath).OpensRoom) window.OpenRoom();
         _ = window.CheckForUpdateAsync(automatic: true);
         _ = window.CheckForNoticeAsync();
         _ = SingleInstance.ListenAsync(args => _ = window.HandleAsync(LaunchRequest.Parse(args)));

@@ -83,10 +83,10 @@ public partial class MainWindow
     /// <returns>null ohne Grenze.</returns>
     private TimeSpan? TimeLeft => IsLocked ? DayUse.Load(DayUse.PathOf(_person), Today).Left(People.Load(People.DefaultPath).Find(_person.Id)) : null;
 
-    /// <summary>Zählt, solange Android läuft, egal was darin offen ist.</summary>
+    /// <summary>Zählt, solange ein Spiel offen ist. In der Bibliothek zu stöbern kostet keine Zeit.</summary>
     private async void OnLimitTick(object? sender, EventArgs e)
     {
-        bool counts = IsLocked && _session.IsRunning && _starting is null && !_closing;
+        bool counts = IsLocked && _run is not null && _starting is null && !_closing;
         if (!counts) { _limitAt = 0; return; }
         double passed = _limitAt == 0 ? 0 : Math.Min(Stopwatch.GetElapsedTime(_limitAt).TotalSeconds, 15); // Ruhezustand nicht mitzählen
         _limitAt = Stopwatch.GetTimestamp();
@@ -95,6 +95,7 @@ public partial class MainWindow
         if (left <= TimeSpan.Zero)
         {
             _limitAt = 0;
+            _padMenu?.Close();
             await EndAsync(T("Die Spielzeit für heute ist um. Dein Spielstand ist gespeichert."));
             return;
         }

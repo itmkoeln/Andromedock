@@ -1,0 +1,15 @@
+<Window x:Class="Andromedock.App.PadMenu"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:t="clr-namespace:Andromedock.App"
+        Title="{t:T 'Pause'}" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="#99000000" Topmost="True" ShowInTaskbar="False"
+        Foreground="{DynamicResource Ink}" FontFamily="Segoe UI Variable Display, Segoe UI" PreviewKeyDown="OnKeyDown">
+    <Viewbox MaxHeight="620" StretchDirection="Both">
+        <Border Background="{DynamicResource Page}" CornerRadius="32" Padding="40,36" Width="620">
+            <StackPanel>
+                <TextBlock x:Name="Heading" FontSize="34" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,0,24" />
+                <StackPanel x:Name="Choices" />
+            </StackPanel>
+        </Border>
+    </Viewbox>
+</Window>
