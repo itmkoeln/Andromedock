@@ -9,7 +9,8 @@ server {
     charset utf-8;
     server_tokens off;
     absolute_redirect off; # sonst führt /en auf den Port im Container
-    access_log off;        # so steht es in der Datenschutzerklärung
+    access_log off;        # beides steht so in der Datenschutzerklärung
+    log_not_found off;     # sonst landet die IP-Adresse bei jeder falschen Adresse im Protokoll
 
     gzip on;
     gzip_types text/css;
