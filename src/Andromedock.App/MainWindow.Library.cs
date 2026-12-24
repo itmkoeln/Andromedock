@@ -145,6 +145,7 @@ public partial class MainWindow
     {
         var visibility = _app is { } app && _library.Find(app.PackageName) is not null ? Visibility.Visible : Visibility.Collapsed;
         ShortcutButton.Visibility = visibility;
+        ShowExperience();
         RemoveButton.Visibility = IsLocked ? Visibility.Collapsed : visibility;
         ShortcutButton.Content = T("Desktop-Verknüpfung");
     }

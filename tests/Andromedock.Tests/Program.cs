@@ -37,6 +37,16 @@ if (args is ["--accept-controls", var happening, var listFile])
     catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
 }
 
+if (args is ["--accept-report", var labeled, var reportList])
+{
+    using var data = System.Text.Json.JsonDocument.Parse(File.ReadAllText(labeled));
+    var issue = data.RootElement.GetProperty("issue");
+    string? changed = GameReport.Accept(File.ReadAllText(reportList), issue.GetProperty("body").GetString() ?? "", issue.GetProperty("user").GetProperty("login").GetString()!, DateOnly.FromDateTime(DateTime.UtcNow));
+    if (changed is null) { Console.Error.WriteLine("Das ist keine gültige Meldung."); return 1; }
+    File.WriteAllText(reportList, changed);
+    return 0;
+}
+
 if (args is ["--check-google"])
 {
     string folder = Directory.CreateTempSubdirectory("andromedock-").FullName;
@@ -648,6 +658,31 @@ Test("Gamepad im Menü: ein Schritt je Druck, Wiederholung nur bei Richtungen", 
     Equal(PadButton.Up, At(6050, PadButton.None, y: 0.8));
 });
 
+Test("Kompatibilität: melden, annehmen, zusammenfassen, Fremdes abweisen", () =>
+{
+    var today = new DateOnly(2026, 12, 24);
+    var report = new GameReport("com.ea.game.pvz2_row", "PvZ™ 2", GameResult.Good, 34, "NVIDIA", "0.22.0", "Mit \"Fast\"\nflüssig ```", new DateOnly(2020, 1, 1), "gefälscht");
+    string Body(GameReport r) => Uri.UnescapeDataString(r.SubmissionLink().Split("&body=")[1]);
+    string list = GameReport.Accept("[]", Body(report), "alex", today)!;
+    var entry = GameReport.ReadList(list).Single();
+    Equal(report with { Note = "Mit \"Fast\" flüssig '''", Author = "alex", Date = today }, entry); // Name und Tag kommen nie vom Einsender
+    list = GameReport.Accept(list, Body(report with { Result = GameResult.Limited, Note = "" }), "kim", today)!;
+    list = GameReport.Accept(list, Body(report with { ApiLevel = 36, Result = GameResult.Broken, Note = "Stürzt ab", Graphics = "AMD" }), "kim", today)!;
+    Equal(3, GameReport.ReadList(list).Count);
+    Equal("Erfahrungen anderer:\nAndroid 14: 1× läuft gut, 1× mit Einschränkungen\n  » Mit \"Fast\" flüssig ''' « (alex, NVIDIA)\nAndroid 16: 1× läuft nicht\n  » Stürzt ab « (kim, AMD)", GameReport.Describe(GameReport.ReadList(list), report.Package));
+    Equal("", GameReport.Describe(GameReport.ReadList(list), "a.b"));
+    list = GameReport.Accept(list, Body(report with { Note = "Neu" }), "alex", today.AddDays(1))!;
+    True(GameReport.ReadList(list) is { Count: 3 } all && all.Single(r => r.Author == "alex").Note == "Neu");
+
+    foreach (var bad in new[] { report with { Package = "../x" }, report with { ApiLevel = 99 }, report with { Result = (GameResult)7 } }) Equal(null, GameReport.Accept("[]", Body(bad), "alex", today));
+    True(GameReport.Accept("[]", "ohne Block", "alex", today) is null && GameReport.Accept("[]", Body(report), "a b", today) is null);
+    Equal("", GameReport.ReadList(GameReport.Accept("[]", Body(report with { Graphics = "Seriennummer 123" }), "alex", today)!).Single().Graphics);
+    Equal(0, GameReport.ReadList("404: Not Found").Count);
+    True(GameReport.ReadList($"[null, 5, {{}}, {list.Trim()[1..]}").Count == 3);
+    Equal("NVIDIA AMD Intel ", string.Join(" ", new[] { "Intel i9, NVIDIA GeForce RTX 3090", "AMD Ryzen 5, Radeon Graphics", "Intel(R) UHD Graphics", "Qualcomm Adreno" }.Select(GameReport.MakerOf)));
+    True((report with { Note = new string('ü', 500), Game = new string('ß', 200) }).SubmissionLink().Length < 7500);
+});
+
 Test("Belegungen teilen: Datei, Einsendung, Liste, Fremdes abweisen", () =>
 {
     string Fails(string text)
@@ -658,7 +693,7 @@ Test("Belegungen teilen: Datei, Einsendung, Liste, Fremdes abweisen", () =>
     var shared = new SharedControls("com.ea.game.pvz2_row", "PvZ™ 2: \"Es\" / <b>\u202E\n```",
         [new("Key:49", 1 / 3.0, 0.5), new("Stick:Pad", 0.2, 0.8) { Kind = BindingKind.Stick, ToX = 0.3, ToY = 0.8 }]);
     var read = SharedControls.Read(shared.Write());
-    Equal("PvZ™ 2: \"Es\" / <b>'''", read.Game);
+    Equal("PvZ™ 2: \"Es\" / <b> '''", read.Game);
     True(read.Bindings.SequenceEqual([shared.Bindings[0] with { X = 0.3333 }, shared.Bindings[1]]) && read.Package == shared.Package);
     Equal("PvZ 2 Es  b.andromap", shared.FileName);
     string link = shared.SubmissionLink()!;
