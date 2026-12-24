@@ -62,6 +62,10 @@ Im Code steht immer der deutsche Text: `T("Fertig")`, mit Werten `F($"{name} lä
 
 `installer/andromedock.iss` (Inno Setup) ist der Installer für die Nutzer. Er führt das darin enthaltene Setup von Velopack aus, das auch die Updates und die Deinstallation übernimmt. `tools/pack.ps1` baut beides, lokal braucht es dafür `winget install JRSoftware.InnoSetup`. Nach einer Änderung am Logo die Bilder mit `installer/make-images.py` neu zeichnen.
 
+## Webseite
+
+Der Ordner `docs` ist die Webseite für GitHub Pages. Die Texte beider Sprachen stehen in `tools/webseite.py`, nach einer Änderung `python tools/webseite.py` ausführen. Die Bilder zeichnet der Lauf „Bilder“ aus der echten Oberfläche: einen Zweig `bilder-…` pushen, sie landen dort in `docs/bilder`.
+
 ## Neue Version veröffentlichen
 
 1. Versionsnummer in `Directory.Build.props` erhöhen, `NEUIGKEITEN.md` anpassen und mergen. Der Text erscheint öffentlich beim Release.
