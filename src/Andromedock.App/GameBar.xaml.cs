@@ -43,6 +43,7 @@ public partial class GameBar : Window
         _timer.Start();
     }
 
+    public event Action<bool>? KeysToggled;
     public event Action? Back, Home, CloseGame, ControlsClicked, FullscreenToggled, ScreenshotClicked, RecordToggled, ReplayClicked, Exit;
     public event Action<bool>? KioskChanged;
 
