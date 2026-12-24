@@ -32,8 +32,8 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Einstellungen je Spiel:** „Gilt für: Nur dieses Spiel“ merkt sich Auflösung, Bildrate, Ton, Hochskalieren, Kiosk, Arbeitsspeicher und Kerne für dieses Spiel.
 - **Spielzeit** in der Bibliothek, gezählt wird nur, solange das Spiel Bilder zeichnet.
 - **Wohnzimmer-Modus** (Bildschirm-Symbol oben): große Bibliothek im Vollbild, ganz mit dem Gamepad bedienbar. Im Spiel öffnet der Menüknopf ein Pausenmenü. Auf Wunsch beginnt Andromedock immer dort.
-- **Personen** (Symbol oben): Jede hat ein eigenes Android mit eigenem Google-Konto, eigener Bibliothek und eigenen Spielständen. Kinder bleiben im Kiosk-Modus, sehen weder Play Store noch Einstellungen und haben auf Wunsch eine tägliche Spielzeit. Die PIN ist eine Hürde, kein Schloss.
-- **Android verschieben:** Im Hilfefenster unter „Speicherplatz“ auf ein anderes Laufwerk mit NTFS. Am alten Ort bleiben Verknüpfungen (Junctions), so findet auch eine ältere Version alles wieder.
+- **Personen** (Testfunktion, Symbol oben): Jede hat ein eigenes Android mit eigenem Google-Konto, eigener Bibliothek und eigenen Spielständen. Kinder bleiben im Kiosk-Modus, sehen weder Play Store noch Einstellungen und haben auf Wunsch eine tägliche Spielzeit. Die PIN ist eine Hürde, kein Schloss.
+- **Android verschieben** (Testfunktion)**:** Im Hilfefenster unter „Speicherplatz“ auf ein anderes Laufwerk mit NTFS. Am alten Ort bleiben Verknüpfungen (Junctions), so findet auch eine ältere Version alles wieder.
 - Vor jedem Update sichert Andromedock deine Spielstände. Macht die neue Version Probleme, führt „Zurück zu …“ im Hilfefenster zur vorherigen.
 - **Updates und Hilfe** (Fragezeichen oben rechts): Update-Weg Stabil oder Vorschau, Fehler melden. Vor dem Melden siehst du den ganzen Text, abgeschickt wird erst bei GitHub.
 - **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen. Was du dort installierst, erscheint von selbst in der Bibliothek, Deinstalliertes verschwindet wieder.

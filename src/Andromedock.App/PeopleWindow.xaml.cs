@@ -24,15 +24,17 @@ public partial class PeopleWindow : Window
     private readonly string? _current;
     private readonly bool _locked;
     private readonly Func<Person, Task>? _remove;
+    private readonly Func<string, bool> _confirm;
     private People _people;
 
     /// <param name="current">null beim Programmstart, dann ist noch niemand aktiv.</param>
     /// <param name="locked">Ein Kind ist aktiv und die Eltern haben nicht freigegeben.</param>
     /// <param name="remove">Löscht alles, was einer Person gehört.</param>
-    public PeopleWindow(string? current, bool locked, Func<Person, Task>? remove = null, string? path = null)
+    public PeopleWindow(string? current, bool locked, Func<Person, Task>? remove = null, string? path = null, Func<string, bool>? confirm = null)
     {
         InitializeComponent();
         (_current, _locked, _remove, _path) = (current, locked, remove, path ?? People.DefaultPath);
+        _confirm = confirm ?? (text => MessageBox.Show(this, text, "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes);
         _people = People.Load(_path);
         bool atStart = current is null, child = !atStart && _people.Find(current).IsChild;
         if (atStart) WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -80,6 +82,7 @@ public partial class PeopleWindow : Window
     {
         string name = NameBox.Text.Trim();
         bool child = ChildCheck.IsChecked == true;
+        if (!_confirm(T("Profile sind eine Testfunktion und mit echten Spielen noch kaum erprobt. Verlass dich bei Kindern noch nicht auf Spielzeit und Sperre.\n\nTrotzdem anlegen?"))) return;
         string? pin = null;
         if (child && !_people.HasPin && (pin = PinWindow.Create(this)) is null) return; // ohne PIN wäre der Schutz keiner
         Update(p => (pin is null ? p : p.WithPin(pin)).With(new Person(People.NewId(), name, child, child ? 60 : 0)));

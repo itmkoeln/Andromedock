@@ -76,6 +76,8 @@ public partial class HelpWindow : Window
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = T("Ordner auf dem anderen Laufwerk wählen") };
         if (dialog.ShowDialog(this) != true) return;
+        if (MessageBox.Show(this, T("Das Verschieben ist eine Testfunktion und mit echten Spielen noch kaum erprobt.\n\nVorhandene Sicherungen ziehen mit um. Lege deshalb vorher unter „Sicherungen“ eine an einem anderen Ort an, etwa auf einer externen Festplatte.\n\nJetzt verschieben?"),
+                "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         IsEnabled = false;
         string result = await _move(dialog.FolderName, text => PlaceText.Text = text);
         IsEnabled = true;
