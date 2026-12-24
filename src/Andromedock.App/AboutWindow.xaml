@@ -1,0 +1,23 @@
+<Window x:Class="Andromedock.App.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:t="clr-namespace:Andromedock.App"
+        Title="{t:T 'Über Andromedock'}" Icon="Assets/andromedock.ico" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+    <StackPanel Margin="32,28">
+        <Image Source="Assets/logo.png" Width="112" Height="112" RenderOptions.BitmapScalingMode="HighQuality" />
+        <TextBlock Text="Andromedock" FontSize="26" FontWeight="SemiBold" TextAlignment="Center" Margin="0,16,0,0" />
+        <TextBlock x:Name="VersionText" Foreground="{DynamicResource Muted}" TextAlignment="Center" Margin="0,2,0,0" />
+        <TextBlock Text="{t:T 'Android-Spiele auf dem PC. Frei und quelloffen.'}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0" />
+        <TextBlock x:Name="CopyrightText" FontWeight="SemiBold" TextAlignment="Center" Margin="0,16,0,0" />
+        <TextBlock Text="{t:T 'MIT-Lizenz. Basiert auf ApkStart. Android ist eine Marke von Google LLC, Andromedock gehört nicht zu Google.'}"
+                   Foreground="{DynamicResource Muted}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <WrapPanel HorizontalAlignment="Center" Margin="0,20,0,0">
+            <Button x:Name="SourceButton" Content="GitHub" Style="{StaticResource QuietButton}" Click="OnSourceClick" Margin="0,0,10,0" />
+            <Button x:Name="LicensesButton" Content="{t:T 'Lizenzen'}" Style="{StaticResource QuietButton}" Click="OnLicensesClick" Margin="0,0,10,0" />
+            <Button x:Name="CloseButton" Content="{t:T 'Schließen'}" IsCancel="True" IsDefault="True" Style="{StaticResource PrimaryButton}" />
+        </WrapPanel>
+    </StackPanel>
+</Window>
