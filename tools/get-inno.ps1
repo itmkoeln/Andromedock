@@ -1,8 +1,9 @@
-# Stellt genau die Version von Inno Setup bereit, mit der wir testen. GitHub tauscht seine sonst ohne Ankündigung aus.
+﻿# Stellt genau die Version von Inno Setup bereit, mit der wir testen. GitHub tauscht seine sonst ohne Ankündigung aus.
 $ErrorActionPreference = 'Stop'
 $wanted = 'WANTED'
 function Get-Version {
-    Get-Item "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | ForEach-Object { $_.VersionInfo.ProductVersion.Trim() }
+    # ISCC.exe selbst nennt nur 0.0.0.0
+    Get-ItemProperty 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup *', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup *' -ErrorAction SilentlyContinue | ForEach-Object DisplayVersion
 }
 "Vorhanden: $((Get-Version) -join ', ')"
 if (@(Get-Version) -join ' ' -ne $wanted) {
