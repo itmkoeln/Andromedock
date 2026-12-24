@@ -16,6 +16,9 @@ internal sealed partial class EmulatorLog
 
     private readonly List<Entry> _entries = [];
 
+    /// <summary>Hat der Emulator beim Beenden seinen Zustand wirklich gespeichert? "0 ms" meldet er, wenn er es gelassen hat.</summary>
+    public bool HasSavedState { get; private set; }
+
     /// <summary>Hier legt der Emulator Port und Schlüssel seiner Steuerung ab.</summary>
     public string? ControlFile { get; private set; }
 
@@ -26,6 +29,7 @@ internal sealed partial class EmulatorLog
     {
         lock (_entries) _entries.Clear();
         ControlFile = null;
+        HasSavedState = false;
     }
 
     public void Add(string? line)
@@ -33,6 +37,7 @@ internal sealed partial class EmulatorLog
         if (string.IsNullOrWhiteSpace(line) || Noise().IsMatch(line)) return;
         line = line.Trim();
         if (Advertised().Match(line) is { Success: true } found) ControlFile = found.Groups[1].Value;
+        HasSavedState |= SavedState().IsMatch(line);
         if (line.Length > 400) line = line[..400] + "…";
         string key = Numbers().Replace(line, "#"); // gleiche Meldung mit anderer Nummer oder Adresse
         lock (_entries)
@@ -61,6 +66,9 @@ internal sealed partial class EmulatorLog
 
     [GeneratedRegex(@"pid_(\d+)\.ini$")]
     private static partial Regex ProcessNumber();
+
+    [GeneratedRegex(@"Saving snapshot 'default_boot' took [1-9]\d{2,} ms")]
+    private static partial Regex SavedState();
 
     [GeneratedRegex(@"Advertising in: (.+\.ini)$")]
     private static partial Regex Advertised();

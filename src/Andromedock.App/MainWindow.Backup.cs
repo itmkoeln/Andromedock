@@ -36,6 +36,7 @@ public partial class MainWindow
     /// <returns>Meldung für die Statuszeile oder null, wenn nichts zu tun war.</returns>
     private async Task<string?> BackUpWeeklyAsync(AndroidProfile profile)
     {
+        if (_reserved) return null; // im Sicherungsfenster wird gerade gearbeitet
         var backups = BackupsOf(profile);
         if (!AppSettings.Load(AppSettings.DefaultPath).WeeklyBackup || !backups.IsWeeklyDue(DateTime.Now)) return null;
 

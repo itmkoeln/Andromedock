@@ -51,6 +51,8 @@ public sealed class GameSession(AndroidSdk sdk)
     /// <summary>Medienlautstärke in Android, zum Beispiel "5 von 15".</summary>
     public string Volume { get; private set; } = T("unbekannt");
 
+    public int RefreshRate => _plan?.RefreshRate ?? 0;
+
     /// <summary>Bildgröße und Bildrate, mit denen Android wirklich läuft.</summary>
     public string RenderLabel => _plan is null ? ""
         : $"{Math.Max(_plan.Width, _plan.Height)} × {Math.Min(_plan.Width, _plan.Height)}, {_plan.RefreshRate} Hz";
@@ -214,6 +216,8 @@ public sealed class GameSession(AndroidSdk sdk)
         _package = app.PackageName;
     }
 
+    private string DeviceOf(AndroidProfile profile) => Path.GetDirectoryName(sdk.AvdConfig(profile))!;
+
     private async Task<AdbClient> EnsureAndroidAsync(ApkInfo? app, AndroidProfile profile, double hostRamGb, IProgress<string> progress,
         RenderSettings? render, CancellationToken cancel, bool fresh = false)
     {
@@ -223,6 +227,7 @@ public sealed class GameSession(AndroidSdk sdk)
         var plan = HardwarePlan.For(profile.GuestRamMb, app?.Orientation ?? AppOrientation.Any, hostRamGb, Environment.ProcessorCount, render);
         // Desktop und Play Store sind mit jeder Auflösung zufrieden, dafür lohnt kein Neustart.
         if (app is null && IsRunning && _profile == profile) plan = _plan!;
+        else if (app is null && LastRun.Load(DeviceOf(profile)) is { Saved: true } last) plan = last.Plan with { Sound = plan.Sound }; // so gelingt der Schnellstart
         if (IsRunning && (_profile != profile || _plan != plan || _emulator is { HasExited: true })) await StopAsync();
         if (!IsRunning)
         {
@@ -272,7 +277,7 @@ public sealed class GameSession(AndroidSdk sdk)
 
     public async Task StopAsync()
     {
-        var (adb, emulator, package) = (_adb, _emulator, _package);
+        var (adb, emulator, package, profile, plan) = (_adb, _emulator, _package, _profile, _plan);
         (_adb, _emulator, _package) = (null, null, null);
         _touch?.Dispose();
         _touch = null;
@@ -282,15 +287,19 @@ public sealed class GameSession(AndroidSdk sdk)
             if (package is not null) await adb.CloseAppAsync(package, letItSave: true, CancellationToken.None);
             await FlushAsync(adb, CancellationToken.None);
             await adb.RunAsync(["emu", "kill"], TimeSpan.FromSeconds(10), CancellationToken.None);
-            if (emulator is not null)
-            {
-                // Beim Beenden sichert der Emulator den Zustand für den nächsten Schnellstart.
-                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-                try { await emulator.WaitForExitAsync(limit.Token); }
-                catch (OperationCanceledException) { emulator.Kill(entireProcessTree: true); }
-            }
         }
-        emulator?.Dispose();
+        if (emulator is not null)
+        {
+            // Beim Beenden sichert der Emulator den Zustand für den nächsten Schnellstart. Das Warten bringt auch seine letzten Meldungen.
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            try
+            {
+                await emulator.WaitForExitAsync(limit.Token);
+                if (_log.HasSavedState && profile is not null && plan is not null) Note(profile, new LastRun(plan, Saved: true));
+            }
+            catch (OperationCanceledException) { if (!emulator.HasExited) emulator.Kill(entireProcessTree: true); }
+            emulator.Dispose();
+        }
     }
 
     /// <summary>
@@ -301,6 +310,13 @@ public sealed class GameSession(AndroidSdk sdk)
     {
         var result = await adb.RunAsync(["shell", "sync"], TimeSpan.FromSeconds(30), cancel);
         if (!result.Ok) _log.Add($"sync failed: {result.Output.ReplaceLineEndings(" ")}");
+    }
+
+    /// <summary>Klappt es nicht, startet Android beim nächsten Mal höchstens langsamer.</summary>
+    private void Note(AndroidProfile profile, LastRun run)
+    {
+        try { run.Save(DeviceOf(profile)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _log.Add($"last run failed: {e.Message}"); }
     }
 
     private async Task BootAsync(AndroidProfile profile, HardwarePlan plan, string graphics, bool fresh, IProgress<string> progress, CancellationToken cancel)
@@ -330,6 +346,14 @@ public sealed class GameSession(AndroidSdk sdk)
         string config = sdk.AvdConfig(profile);
         await File.WriteAllTextAsync(config, AvdConfig.Patch(await File.ReadAllTextAsync(config, cancel), plan), cancel);
 
+        var last = LastRun.Load(DeviceOf(profile));
+        // Der gespeicherte Zustand ist dann älter als die Platte. Geladen setzte er sie samt Spielständen zurück.
+        bool crashed = last is { Saved: false };
+        string hint = last is null ? T(" Der erste Start dauert am längsten.")
+            : crashed ? T(" Android wurde zuletzt nicht sauber beendet, deshalb dauert es länger.")
+            : last.Fits(plan) ? "" : T(" Die Einstellungen sind andere als zuletzt, deshalb dauert es länger.");
+        new LastRun(plan, Saved: false).Save(DeviceOf(profile)); // ohne diese Notiz lieber gar nicht starten
+
         _emulator = Process.Start(ProcessRunner.Info(sdk.Emulator,
         [
             "-avd", avd, "-port", $"{port}", "-gpu", graphics, "-accel", "on",
@@ -337,7 +361,7 @@ public sealed class GameSession(AndroidSdk sdk)
             "-grpc", $"{port + 3000}", "-grpc-use-token",
             "-memory", $"{plan.RamMb}", "-cores", $"{plan.Cores}", "-no-boot-anim",
             "-audio", plan.Sound == SoundOutput.WinAudio ? "winaudio" : "dsound",
-            .. fresh ? ["-no-snapshot-load"] : (string[])[],
+            .. fresh || crashed ? ["-no-snapshot-load"] : (string[])[],
         ], new Dictionary<string, string>(sdk.Environment)
         {
             // Vorgabe des Emulators sind 10 ms Vorlauf. Kommt neuer Ton einen Moment zu spät,
@@ -363,7 +387,7 @@ public sealed class GameSession(AndroidSdk sdk)
             if (state.Ok && state.Output.Trim() == "1") break;
             progress.Report(state.Output.Contains("unauthorized", StringComparison.Ordinal)
                 ? T("Bitte im Android-Fenster das Debugging erlauben.")
-                : F($"{profile.Name} wird gestartet… {elapsed.TotalSeconds:0} s. Der erste Start dauert am längsten."));
+                : F($"{profile.Name} wird gestartet… {elapsed.TotalSeconds:0} s.") + hint);
             await Task.Delay(1000, cancel);
         }
         await adb.WaitUntilUnlockedAsync(cancel);

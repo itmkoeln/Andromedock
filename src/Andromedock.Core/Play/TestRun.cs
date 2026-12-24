@@ -6,7 +6,7 @@ namespace Andromedock.Core.Play;
 public sealed record Sample(double Fps, double? CpuCores);
 
 /// <summary>Messreihe eines Spiels unter einer Android-Version.</summary>
-public sealed class TestRun(string package, string android, string render, SoundOutput sound = SoundOutput.Standard)
+public sealed class TestRun(string package, string android, string render, SoundOutput sound = SoundOutput.Standard, int lines = 0, int refreshRate = 60)
 {
     private const int Warmup = 5;       // die ersten 10 Sekunden sind Laden und Übersetzen
     private const int MinimumCount = 15; // danach mindestens 30 Sekunden
@@ -44,6 +44,16 @@ public sealed class TestRun(string package, string android, string render, Sound
             double frames = measured.Sum(s => s.Fps);
             return frames > 0 ? measured.Sum(s => s.CpuCores!.Value) * 1000 / frames : null;
         }
+    }
+
+    /// <summary>Was mehr Bilder bringen könnte. Leer, wenn es nichts Sinnvolles zu raten gibt.</summary>
+    public string Advice()
+    {
+        if (!IsComplete || !HasCpuReserve || Fps >= 0.9 * refreshRate) return "";
+        foreach (int limit in new[] { 30, 60 })
+            if (limit < refreshRate && PeakFps >= limit - 2 && PeakFps <= limit + 1)
+                return F($"Das Spiel begrenzt sich wohl selbst auf {limit} Bilder/s. Sieh nach, ob es in seinen Grafikeinstellungen mehr erlaubt.");
+        return Fps < 55 && lines > 1440 ? T("Probiere „1440p“ mit Hochskalieren, das entlastet die Grafikkarte.") : "";
     }
 
     public string Describe() => IsComplete

@@ -307,6 +307,92 @@ Test("Vergleich: Bildrate zuerst, bei Gleichstand die Rechenzeit", () =>
     Equal("", Comparison.Describe([Run("Android 14", 60, 1)], "x.y"));
 });
 
+Test("Mehr Bilder: Grenze des Spiels erkennen, sonst weniger Auflösung raten", () =>
+{
+    string Advice(double fps, double cpu, int lines, int refresh, int count = 20)
+    {
+        var run = new TestRun("a.b", "Android 14", "", lines: lines, refreshRate: refresh);
+        for (int i = 0; i < 5 + count; i++) run.Add(new Sample(fps, cpu));
+        return run.Advice();
+    }
+    True(Advice(29, 0.52, 2160, 100).Contains("selbst auf 30"));
+    True(Advice(60, 0.5, 2160, 100).Contains("selbst auf 60"));
+    True(Advice(42, 0.5, 2160, 60).Contains("1440p"));
+    Equal("", Advice(42, 0.5, 1080, 60));
+    Equal("", Advice(42, 2, 2160, 60)); // da bremst der Prozessor
+    Equal("", Advice(60, 0.5, 2160, 60)); // mehr zeigt der Monitor nicht
+    Equal("", Advice(29, 0.5, 2160, 60, 3));
+});
+
+Test("Schnellstart: nur nach sauberem Ende, sonst gingen Spielstände verloren", () =>
+{
+    if (OperatingSystem.IsWindows()) return;
+    var sdk = FakeSdk("""
+        case "$*" in
+          *"emu avd name"*) [ -f "$D/on" ] && echo andromedock-34 || exit 1;;
+          *ce_available*) echo true;;
+          *boot_completed*) [ -f "$D/on" ] && echo 1 || exit 1;;
+          *"emu kill"*) rm -f "$D/on";;
+          *install*) echo Success;;
+        esac
+        """, """
+        [ "$1" = "-accel-check" ] && exit 0
+        echo "$@" >> "$D/emu.log"; sleep 1.2; touch "$D/on"; while [ -f "$D/on" ]; do sleep 0.1; done
+        [ -f "$D/crash" ] && exit 1
+        [ -f "$D/unsaved" ] && echo "INFO | Saving snapshot 'default_boot' took 0 ms" || echo "INFO | Saving snapshot 'default_boot' took 3309 ms"
+        """, out string log);
+    var app = Read(Zip(("AndroidManifest.xml", Axml(Manifest(orientation: 1)))));
+    var said = new List<string>();
+    // Jedes Mal eine neue Sitzung, wie nach einem Neustart von Andromedock.
+    string Run(Func<GameSession, IProgress<string>, Task> start)
+    {
+        said.Clear();
+        var session = new GameSession(sdk);
+        start(session, new Andromedock.Tests.DirectText(said.Add)).Wait();
+        session.StopAsync().Wait();
+        return File.ReadAllLines(Path.Combine(log, "emu.log"))[^1];
+    }
+    string Play(RenderSettings? render = null) => Run((s, p) => s.PlayAsync(app, AndroidProfile.Android14, 16, p, render));
+    bool IsQuick(string command) => !command.Contains("-no-snapshot-load");
+    bool Said(string part) => said.Any(s => s.Contains(part));
+
+    True(IsQuick(Play()) && Said("Der erste Start"));
+    True(IsQuick(Play()) && Said("gestartet… ") && !Said("dauert"));
+    True(IsQuick(Play(RenderSettings.Default with { RefreshRate = 100 })) && Said("Einstellungen sind andere"));
+    // Der Desktop übernimmt, was zuletzt lief, statt den Schnellstart zu verderben.
+    Run((s, p) => s.OpenDesktopAsync(AndroidProfile.Android14, 16, p));
+    True(!Said("dauert") && File.ReadAllText(sdk.AvdConfig(AndroidProfile.Android14)).Contains("hw.lcd.vsync=100"));
+
+    foreach (string trouble in new[] { "crash", "unsaved" })
+    {
+        File.WriteAllText(Path.Combine(log, trouble), "");
+        True(IsQuick(Play(RenderSettings.Default with { RefreshRate = 100 })));
+        File.Delete(Path.Combine(log, trouble));
+        True(!IsQuick(Play(RenderSettings.Default with { RefreshRate = 100 })) && Said("nicht sauber beendet"));
+        True(IsQuick(Play(RenderSettings.Default with { RefreshRate = 100 })));
+    }
+    File.WriteAllText(Path.Combine(Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!, "letzter-lauf.json"), "{ kaputt");
+    True(!IsQuick(Play()));
+});
+
+Test("Eine geöffnete Sicherung bleibt beim Aufräumen ganz", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+    string device = Directory.CreateDirectory(Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!).FullName;
+    File.WriteAllText(Path.Combine(device, "userdata-qemu.img.qcow2"), "x");
+    File.WriteAllText(Path.Combine(device, "a.img"), "x");
+    var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
+    var first = backups.CreateAsync(BackupKind.Manual, new DateTime(2026, 1, 1)).Result;
+    void More(int from) { for (int day = from; day < from + 3; day++) backups.CreateAsync(BackupKind.Manual, new DateTime(2026, 1, day)).Wait(); }
+    using (new FileStream(Path.Combine(first.Folder, "userdata-qemu.img.qcow2"), FileMode.Open, FileAccess.Read, FileShare.Read)) More(2);
+    if (OperatingSystem.IsWindows()) True(backups.List().Count == 4 && File.Exists(Path.Combine(first.Folder, "a.img")));
+    More(5);
+    Equal("7, 6, 5", string.Join(", ", backups.List().Select(b => b.Created.Day)));
+    backups.Remove(backups.List()[0]);
+    Equal(2, Directory.GetDirectories(backups.Home).Length);
+});
+
 Test("Split-Paket vorbereiten: passende Teile, Zusatzdaten, Aufräumen", () =>
 {
     byte[] Part(string? split) => Zip(("AndroidManifest.xml", Axml(Manifest(split: split))));
