@@ -195,6 +195,22 @@ if ($name -ne 'Mia') { throw "Falsche Person: $name" }
 $process | Stop-Process -Force
 $process.WaitForExit()
 
+# Wohnzimmer-Modus als Startansicht.
+Remove-Item "$data\people.json"
+$settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
+$settings | Add-Member OpensRoom $true -Force
+$settings | Add-Member Person '' -Force
+Set-Content "$data\settings.json" ($settings | ConvertTo-Json)
+$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+$hints = (Wait-Element 'Hints').Current.Name
+Start-Sleep 1
+Assert-English Wohnzimmer
+Save-Screen wohnzimmer
+if ($hints -notmatch 'Always start here: On') { throw "Falsche Hinweise: $hints" }
+'Wohnzimmer als Startansicht in Ordnung.'
+$process | Stop-Process -Force
+$process.WaitForExit()
+
 # Android und Spielstände müssen eine Deinstallation überstehen.
 New-Item "$data\avd" -ItemType Directory -Force | Out-Null
 Set-Content "$data\avd\spielstand.txt" 'bleibt'

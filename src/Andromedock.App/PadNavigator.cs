@@ -21,7 +21,7 @@ internal sealed class PadNavigator
     {
         (_ui, _isActive, _step) = (window.Dispatcher, isActive, step);
         window.Closed += (_, _) => _stop.Cancel();
-        new Thread(Run) { IsBackground = true, Name = "Gamepad im Menü" }.Start();
+        new Thread(Run) { IsBackground = true, Name = "Gamepad (Menu)" }.Start();
     }
 
     /// <summary>Fenster aus gewöhnlichen Knöpfen: Richtungen wechseln den Knopf, A drückt ihn, B schließt.</summary>

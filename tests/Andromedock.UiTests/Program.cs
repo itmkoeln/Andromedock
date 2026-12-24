@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Andromedock.App;
 using Andromedock.Core;
+using Andromedock.Core.Apk;
 using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
 
