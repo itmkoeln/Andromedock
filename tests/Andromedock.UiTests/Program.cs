@@ -689,7 +689,8 @@ internal static class Program
         Check(((ItemsControl)window.FindName("Items")).Items.Count == 1, "Die Sicherung steht nicht in der Liste.");
         window.UpdateLayout();
         Check(Buttons(window).Count(b => b.IsVisible && b.Content is "Zurückspielen" or "Löschen") == 2, "Die Knöpfe der Sicherung fehlen.");
-        string file = Path.Combine(home, "x.andromedock"), status() => ((TextBlock)window.FindName("Status")).Text;
+        string file = Path.Combine(home, "x.andromedock");
+        string status() => ((TextBlock)window.FindName("Status")).Text;
         running = true; // beides geht, während Android läuft
         _ = window.ExportAsync(backups.List()[0], file);
         Wait(1000);
