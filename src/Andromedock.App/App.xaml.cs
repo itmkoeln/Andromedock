@@ -9,6 +9,18 @@ public partial class App : Application
     /// <summary>Beim Neustart nach dem Wechsel, sonst käme die Frage gleich noch einmal.</summary>
     public const string ChosenOption = "--gewaehlt";
 
+    /// <summary>Zweites Fenster, danach folgt die Kennung der Person.</summary>
+    public const string SecondOption = "--second";
+
+    /// <summary>Startet dieses Fenster neu, etwa für eine andere Sprache oder Person.</summary>
+    public static void Restart(string person)
+    {
+        SingleInstance.Release();
+        string[] args = SingleInstance.IsSecond ? [SecondOption, person] : [ChosenOption];
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, args))?.Dispose();
+        Current.Shutdown();
+    }
+
     /// <summary>Gibt es Kinder, muss vor jedem Start feststehen, wer spielt. Erwachsene brauchen dann die PIN.</summary>
     private bool ChoosePerson(LaunchRequest request)
     {
@@ -42,25 +54,34 @@ public partial class App : Application
 
     private void OnStartup(object sender, StartupEventArgs e)
     {
-        if (!SingleInstance.TryStart(e.Args))
+        string? second = e.Args is [SecondOption, var id, ..] ? id : null;
+        if (!SingleInstance.TryStart(e.Args, second is not null))
         {
             Shutdown();
             return;
         }
         ThemeManager.Start(this);
         if (Updater.IsInstalled) FileType.Register();
-        AndroidMove.Default.Repair();
+        if (!SingleInstance.IsOtherOpen) AndroidMove.Default.Repair();
         var request = LaunchRequest.Parse(e.Args);
-        if (!e.Args.Contains(ChosenOption) && !ChoosePerson(request))
+        if (second is null && !e.Args.Contains(ChosenOption) && !ChoosePerson(request))
         {
             Shutdown();
             return;
         }
+        string person = People.Load(People.DefaultPath).Find(second ?? AppSettings.Load(AppSettings.DefaultPath).Person).Id;
+        if (!SingleInstance.TryTakePerson(person))
+        {
+            MessageBox.Show(T("Dieses Profil ist schon im anderen Fenster offen. Wähle dort zuerst eine andere Person oder schließ es."), "Andromedock", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+        (People.ActiveId, AndroidSdk.ActiveSlot) = (person, second is null ? 0 : 1);
         var window = new MainWindow();
         window.Show();
         window.CloseAfterGame = request.Package is not null;
         _ = window.HandleAsync(request);
-        if (request is { File: null, Package: null } && AppSettings.Load(AppSettings.DefaultPath).OpensRoom) window.OpenRoom();
+        if (second is null && request is { File: null, Package: null } && AppSettings.Load(AppSettings.DefaultPath).OpensRoom) window.OpenRoom();
         _ = window.CheckForUpdateAsync(automatic: true);
         _ = window.CheckForNoticeAsync();
         _ = window.LoadReportsAsync();

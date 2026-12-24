@@ -7,19 +7,48 @@ using System.Text.Json;
 namespace Andromedock.App;
 
 /// <summary>
-/// Hält Andromedock auf ein Fenster begrenzt. Zwei Instanzen würden sich denselben Emulator streitig machen.
-/// Ein zweiter Aufruf, etwa über eine Verknüpfung, reicht seinen Wunsch an das offene Fenster weiter.
+/// Hält Andromedock auf ein Fenster begrenzt, dazu höchstens ein zweites für eine andere Person. Nie benutzen beide dasselbe Android.
+/// Ein weiterer Aufruf, etwa über eine Verknüpfung, reicht seinen Wunsch an das offene Fenster weiter.
 /// </summary>
 internal static class SingleInstance
 {
     private const int MaxMessage = 32 * 1024;
-    private static readonly string PipeName = $"Andromedock-{Environment.UserName}-{Process.GetCurrentProcess().SessionId}";
-    private static Mutex? _mutex;
+    private static bool _second;
+    private static Mutex? _mutex, _person;
+
+    private static string PipeName => $"Andromedock-{Environment.UserName}-{Process.GetCurrentProcess().SessionId}{(_second ? "-2" : "")}";
+    private static string NameOf(bool second) => @"Local\Andromedock.SingleInstance" + (second ? ".2" : "");
+
+    public static bool IsSecond => _second;
+
+    /// <summary>Das jeweils andere der beiden Fenster ist offen.</summary>
+    public static bool IsOtherOpen => Exists(NameOf(!_second));
+
+    /// <summary>Diese Person spielt gerade in einem der Fenster.</summary>
+    public static bool IsPlaying(string person) => Exists(PersonName(person));
+
+    /// <returns>false, wenn sie schon im anderen Fenster spielt.</returns>
+    public static bool TryTakePerson(string person)
+    {
+        _person = new Mutex(true, PersonName(person), out bool first);
+        if (!first) { _person.Dispose(); _person = null; }
+        return first;
+    }
+
+    private static string PersonName(string person) => @"Local\Andromedock.Person." + person;
+
+    private static bool Exists(string name)
+    {
+        if (!Mutex.TryOpenExisting(name, out var mutex)) return false;
+        mutex.Dispose();
+        return true;
+    }
 
     /// <returns>false, wenn schon ein Fenster offen ist und den Aufruf übernommen hat.</returns>
-    public static bool TryStart(string[] args)
+    public static bool TryStart(string[] args, bool second)
     {
-        _mutex = new Mutex(true, @"Local\Andromedock.SingleInstance", out bool first);
+        _second = second;
+        _mutex = new Mutex(true, NameOf(second), out bool first);
         if (first) return true;
         try
         {
@@ -37,7 +66,8 @@ internal static class SingleInstance
     public static void Release()
     {
         _mutex?.Dispose();
-        _mutex = null;
+        _person?.Dispose();
+        (_mutex, _person) = (null, null);
     }
 
     public static async Task ListenAsync(Action<string[]> received)

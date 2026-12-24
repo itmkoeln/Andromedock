@@ -41,6 +41,8 @@
                         <Border Background="{DynamicResource Surface}" CornerRadius="12" Padding="16,12" Margin="0,0,0,8">
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Content="{Binding Action, Mode=OneWay}" IsEnabled="{Binding CanChoose, Mode=OneWay}" Style="{StaticResource PrimaryButton}" Padding="16,7" Click="OnChooseClick" />
+                                <Button DockPanel.Dock="Right" Content="&#xE8A7;" FontFamily="{StaticResource IconFont}" Visibility="{Binding SecondVisibility, Mode=OneWay}" Style="{StaticResource QuietButton}" Padding="11,9" Margin="0,0,8,0" Click="OnSecondClick"
+                                        ToolTip="{t:T 'In einem zweiten Fenster öffnen, für zwei Spiele gleichzeitig (Testfunktion)'}" AutomationProperties.Name="{t:T 'In einem zweiten Fenster öffnen, für zwei Spiele gleichzeitig (Testfunktion)'}" />
                                 <Button DockPanel.Dock="Right" Content="{t:T 'Entfernen'}" Visibility="{Binding RemoveVisibility, Mode=OneWay}" Style="{StaticResource QuietButton}" Padding="12,7" Margin="0,0,8,0" Click="OnRemoveClick" />
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding LimitVisibility, Mode=OneWay}" Margin="0,0,8,0">
                                     <Button Content="−" Tag="-15" Style="{StaticResource QuietButton}" Padding="12,7" Click="OnLimitClick" AutomationProperties.Name="{t:T '15 Minuten weniger am Tag'}" ToolTip="{t:T '15 Minuten weniger am Tag'}" />

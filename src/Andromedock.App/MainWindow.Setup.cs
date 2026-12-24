@@ -116,6 +116,7 @@ public partial class MainWindow
     private async Task<string> GoBackAsync(string version, Action<string> report)
     {
         if (_starting is not null || _session.IsRunning) return T("Beende zuerst Android.");
+        if (OtherWindow is { } other) return other;
         if (!await SecureAsync(report)) return T("Abgebrochen, es wurde nichts verändert.");
         return await Updater.GoBackAsync(version, percent => Dispatcher.InvokeAsync(() => report(F($"Version {version} wird geladen… {percent} %"))));
     }
@@ -166,6 +167,11 @@ public partial class MainWindow
                     "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             CloseAfterGame = false; // sonst schlösse sich die App vor dem Update
             await EndAsync(T("Android ist beendet."));
+        }
+        if (OtherWindow is { } other)
+        {
+            UpdateText.Text = other;
+            return;
         }
         UpdateButton.IsEnabled = false;
         try

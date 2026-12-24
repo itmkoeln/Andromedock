@@ -19,6 +19,9 @@ internal sealed partial class EmulatorLog
     /// <summary>Hier legt der Emulator Port und Schlüssel seiner Steuerung ab.</summary>
     public string? ControlFile { get; private set; }
 
+    /// <summary>Prozess, dem das Fenster gehört. null, solange der Emulator es noch nicht gemeldet hat.</summary>
+    public int? ProcessId => ControlFile is { } file && ProcessNumber().Match(file) is { Success: true } found && int.TryParse(found.Groups[1].Value, out int id) ? id : null;
+
     public void Clear()
     {
         lock (_entries) _entries.Clear();
@@ -55,6 +58,9 @@ internal sealed partial class EmulatorLog
     }
 
     private static string Format(Entry e) => e.Count == 1 ? e.Text : $"{e.Text} ({e.Count}×)";
+
+    [GeneratedRegex(@"pid_(\d+)\.ini$")]
+    private static partial Regex ProcessNumber();
 
     [GeneratedRegex(@"Advertising in: (.+\.ini)$")]
     private static partial Regex Advertised();

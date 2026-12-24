@@ -36,6 +36,7 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Geführter erster Start:** prüft den PC, bereitet Windows vor, richtet Android ein und führt zum ersten Spiel. Nach einem Neustart geht es an derselben Stelle weiter.
 - **Wohnzimmer-Modus** (Bildschirm-Symbol oben): große Bibliothek im Vollbild, ganz mit dem Gamepad bedienbar. Im Spiel öffnet der Menüknopf ein Pausenmenü. Auf Wunsch beginnt Andromedock immer dort.
 - **Personen** (Testfunktion, Symbol oben): Jede hat ein eigenes Android mit eigenem Google-Konto, eigener Bibliothek und eigenen Spielständen. Kinder bleiben im Kiosk-Modus, sehen weder Play Store noch Einstellungen und haben auf Wunsch eine tägliche Spielzeit. Die PIN ist eine Hürde, kein Schloss.
+- **Zwei Spiele gleichzeitig** (Testfunktion): Unter „Personen“ ein weiteres Profil in einem zweiten Fenster öffnen. Es hat sein eigenes Android, Spiele und Spielstände sind also getrennt. Empfohlen ab 16 GB Arbeitsspeicher.
 - **Android verschieben** (Testfunktion)**:** Im Hilfefenster unter „Speicherplatz“ auf ein anderes Laufwerk mit NTFS. Am alten Ort bleiben Verknüpfungen (Junctions), so findet auch eine ältere Version alles wieder.
 - Vor jedem Update sichert Andromedock deine Spielstände. Macht die neue Version Probleme, führt „Zurück zu …“ im Hilfefenster zur vorherigen.
 - **Updates und Hilfe** (Fragezeichen oben rechts): Update-Weg Stabil oder Vorschau, Fehler melden. Vor dem Melden siehst du den ganzen Text, abgeschickt wird erst bei GitHub.

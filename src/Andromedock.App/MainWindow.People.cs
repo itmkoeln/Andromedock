@@ -39,7 +39,7 @@ public partial class MainWindow
 
     private void OnPeopleClick(object sender, RoutedEventArgs e)
     {
-        var window = new PeopleWindow(_person.Id, IsLocked, RemovePersonAsync) { Owner = this };
+        var window = new PeopleWindow(_person.Id, IsLocked, RemovePersonAsync, canOpenSecond: !SingleInstance.IsSecond && !SingleInstance.IsOtherOpen) { Owner = this };
         if (window.ShowDialog() != true) return;
         if (window.ExtraMinutes > 0)
         {
@@ -53,7 +53,9 @@ public partial class MainWindow
             ApplyLock();
             ShowHome();
         }
-        if (window.Chosen is { } person && person.Id != _person.Id) SwitchTo(person);
+        if (window.Chosen is not { } person || person.Id == _person.Id) return;
+        if (window.InSecondWindow) OpenSecond(person);
+        else SwitchTo(person);
     }
 
     /// <summary>Startet Andromedock als die andere Person neu, so kann nichts von der vorigen übrig bleiben.</summary>
@@ -64,15 +66,20 @@ public partial class MainWindow
             SetStatus(T("Beende zuerst Android, dann kannst du die Person wechseln."));
             return;
         }
-        if (!AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Person = person.Id })) return;
-        SingleInstance.Release();
-        Process.Start(new ProcessStartInfo(Environment.ProcessPath!, App.ChosenOption))?.Dispose();
-        Application.Current.Shutdown();
+        if (SingleInstance.IsPlaying(person.Id))
+        {
+            SetStatus(F($"{person.Name} ist schon im anderen Fenster offen."));
+            return;
+        }
+        // Die Einstellung merkt sich, wer im ersten Fenster zuletzt gespielt hat.
+        if (!SingleInstance.IsSecond && !AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Person = person.Id })) return;
+        App.Restart(person.Id);
     }
 
     private Task RemovePersonAsync(Person person) => Task.Run(() =>
     {
         if (person.Id.Length == 0 || person.Id == _person.Id) throw new PlayException(T("Diese Person lässt sich nicht entfernen."));
+        if (SingleInstance.IsPlaying(person.Id)) throw new PlayException(F($"{person.Name} ist schon im anderen Fenster offen."));
         foreach (var profile in AndroidProfile.All) BackupsOf(profile, person.Id).DeleteEverything();
         string home = People.HomeOf(person.Id);
         if (Directory.Exists(home)) Directory.Delete(home, recursive: true);
@@ -113,6 +120,7 @@ public partial class MainWindow
     private async Task<string> MoveAndroidAsync(string folder, Action<string> report)
     {
         if (_starting is not null || _session.IsRunning) return T("Beende zuerst Android.");
+        if (OtherWindow is { } other) return other;
         _starting = new CancellationTokenSource(); // währenddessen darf nichts starten
         PlayButton.IsEnabled = StoreButton.IsEnabled = AndroidBar.IsEnabled = false;
         try

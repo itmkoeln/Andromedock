@@ -675,6 +675,21 @@ Test("Erster Start: der Schritt folgt aus dem, was schon da ist", () =>
     Equal("Pc!?", Step(pc with { RamGb = 3.9 }));
 });
 
+Test("Zwei Fenster: eigene Ports, eigener Emulator", () =>
+{
+    var ports = AndroidProfile.All.SelectMany(p => new[] { AndroidSdk.PortOf(p, 0), AndroidSdk.PortOf(p, 1) }).ToList();
+    True(ports.Distinct().Count() == 8 && ports.All(p => p is >= 5570 and <= 5584 && p % 2 == 0));
+    Equal(5580, AndroidSdk.PortOf(AndroidProfile.Android14, 0)); // wie immer
+    var log = new EmulatorLog();
+    Equal(null, log.ProcessId);
+    log.Add(@"INFO | Advertising in: C:\Users\x\AppData\Local\Temp\avd\running\pid_4711.ini");
+    Equal(4711, log.ProcessId);
+    string Own(int? reported, params int[] foreign) => string.Join(" ", GameSession.Own([1, 2, 3], foreign.ToHashSet(), reported));
+    Equal("2", Own(2, 1));
+    Equal("2 3", Own(null, 1)); // noch nicht gemeldet: nur die, die vorher schon liefen, gehören nebenan
+    Equal("2 3", Own(99, 1));
+});
+
 Test("Dateien: Liste lesen, Namen für Windows, nichts überschreiben", () =>
 {
     var files = AndroidFiles.Parse("100 1766500000 /sdcard/Download/alt.txt\r\n3000000 1766600000 /sdcard/DCIM/Camera/Bild mit  Lücke & 'x' (1).jpg\n5 1766600001 /sdcard/Pictures/.thumbnails/1.jpg\nfind: kaputt\n9 9 /data/geheim\n-1 x /sdcard/y\n7 99999999999999 /sdcard/Download/zeit\nok\n");
