@@ -258,7 +258,8 @@ internal static class Program
         string path = Path.Combine(Directory.CreateTempSubdirectory("andromedock-").FullName, "people.json");
         People.TryUpdate(path, p => p.With(new Person("ab", "Mia", IsChild: true, MinutesPerDay: 60)).With(new Person("cd", "Tom")).WithPin("4711"));
         Person? removed = null;
-        var window = new PeopleWindow("", locked: false, p => { removed = p; return Task.CompletedTask; }, path);
+        bool sure = false;
+        var window = new PeopleWindow("", locked: false, p => { removed = p; return Task.CompletedTask; }, path, _ => sure);
         window.Show();
         Wait(300);
         var rows = (ItemsControl)window.FindName("Rows");
@@ -267,6 +268,9 @@ internal static class Program
         Click(visible.First(b => b.Content is "+"));
         Check(People.Load(path).Find("ab").MinutesPerDay == 75, "Die Spielzeit lässt sich nicht ändern.");
         ((TextBox)window.FindName("NameBox")).Text = "Papa";
+        Click((Button)window.FindName("AddButton"));
+        Check(People.Load(path).All.Length == 3, "Legt trotz Nein ein Profil an.");
+        sure = true;
         Click((Button)window.FindName("AddButton"));
         Check(People.Load(path).All.Length == 4 && removed is null, "Anlegen wirkt nicht.");
         window.Close();

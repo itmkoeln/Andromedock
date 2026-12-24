@@ -18,6 +18,9 @@
             </WrapPanel>
             <StackPanel x:Name="AddPanel">
                 <TextBlock Text="{t:T 'Neue Person'}" FontSize="16" FontWeight="SemiBold" Margin="0,16,0,4" />
+                <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Risky}" BorderThickness="1" CornerRadius="6" Padding="9,2" HorizontalAlignment="Left" Margin="0,4,0,8">
+                <TextBlock Text="{t:T 'Testfunktion'}" Foreground="{DynamicResource Risky}" FontSize="13" FontWeight="SemiBold" />
+            </Border>
                 <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,10"
                            Text="{t:T 'Jede Person bekommt ein eigenes Android mit eigenem Google-Konto und eigenen Spielständen. Rechne je Person mit bis zu 20 GB.'}" />
                 <DockPanel>
