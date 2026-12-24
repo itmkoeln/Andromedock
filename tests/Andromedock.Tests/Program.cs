@@ -675,6 +675,21 @@ Test("Erster Start: der Schritt folgt aus dem, was schon da ist", () =>
     Equal("Pc!?", Step(pc with { RamGb = 3.9 }));
 });
 
+Test("Dateien: Liste lesen, Namen für Windows, nichts überschreiben", () =>
+{
+    var files = AndroidFiles.Parse("100 1766500000 /sdcard/Download/alt.txt\r\n3000000 1766600000 /sdcard/DCIM/Camera/Bild mit  Lücke & 'x' (1).jpg\n5 1766600001 /sdcard/Pictures/.thumbnails/1.jpg\nfind: kaputt\n9 9 /data/geheim\n-1 x /sdcard/y\n7 99999999999999 /sdcard/Download/zeit\nok\n");
+    Equal("Bild mit  Lücke & 'x' (1).jpg | alt.txt", string.Join(" | ", files.Select(f => f.Name))); // neueste zuerst, Fremdes und Verstecktes fehlt
+    Equal(3000000L, files[0].Bytes);
+    string Windows(string name) => new AndroidFile($"/sdcard/Download/{name}", 1, default).WindowsName;
+    Equal("a_b_c_.txt", Windows("a:b\\c?.txt"));
+    Equal("_CON.txt", Windows("CON.txt"));
+    Equal("_com1", Windows("com1"));
+    Equal("Datei", Windows("..."));
+    Equal("console.txt", Windows("console.txt"));
+    var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Bild.png", "bild (2).png", ".x" };
+    Equal("Bild (3).png neu.png", $"{AndroidFiles.FreeName("Bild.png", taken)} {AndroidFiles.FreeName("neu.png", taken)}");
+});
+
 Test("Kompatibilität: melden, annehmen, zusammenfassen, Fremdes abweisen", () =>
 {
     var today = new DateOnly(2026, 12, 24);

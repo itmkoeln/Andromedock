@@ -111,6 +111,7 @@
                 </Border>
                 <Button x:Name="StoreHomeButton" Content="Play Store" Style="{StaticResource QuietButton}" Click="OnStoreHomeClick" Margin="0,0,10,0" />
                 <Button x:Name="DesktopButton" Content="{t:T 'Android-Desktop'}" Style="{StaticResource QuietButton}" Click="OnDesktopClick" Margin="0,0,10,0" />
+                <Button x:Name="FilesButton" Content="{t:T 'Dateien'}" ToolTip="{t:T 'Bilder und andere Dateien mit Android austauschen'}" Style="{StaticResource QuietButton}" Click="OnFilesClick" Margin="0,0,10,0" />
                 <Button x:Name="BackupsButton" Content="{t:T 'Sicherungen'}" Style="{StaticResource QuietButton}" Click="OnBackupsClick" />
             </WrapPanel>
 

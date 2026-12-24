@@ -254,6 +254,15 @@ public sealed class GameSession(AndroidSdk sdk)
             ? new Sample(count / seconds, used is >= 0 ? used / seconds : null) : null;
     }
 
+    /// <summary>Dateien in Downloads, Bilder und Videos von Android, neueste zuerst.</summary>
+    public Task<IReadOnlyList<AndroidFile>> ListFilesAsync(CancellationToken cancel = default) => AndroidFiles.ListAsync(Running, cancel);
+
+    public Task SendFilesAsync(IReadOnlyList<string> files, IProgress<string> progress, CancellationToken cancel = default) => AndroidFiles.SendAsync(Running, files, progress, cancel);
+
+    public Task FetchFileAsync(AndroidFile file, string target, CancellationToken cancel = default) => AndroidFiles.FetchAsync(Running, file, target, cancel);
+
+    private AdbClient Running => _adb ?? throw new PlayException(T("Android läuft nicht"));
+
     public bool HasStopped => _emulator is { HasExited: true };
 
     public async Task StopAsync()
