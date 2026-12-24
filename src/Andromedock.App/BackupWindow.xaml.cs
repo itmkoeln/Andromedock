@@ -17,6 +17,7 @@ public sealed record BackupRow(Backup Backup)
     {
         BackupKind.Weekly => T("automatisch"),
         BackupKind.BeforeUpdate => T("vor einem Update"),
+        BackupKind.Imported => T("aus einer Datei"),
         BackupKind.BeforeRestore => T("Stand vor dem Zurückspielen"),
         _ => T("von Hand"),
     } + $", {Path.GetPathRoot(Backup.Folder)}";
@@ -73,6 +74,30 @@ public partial class BackupWindow : Window
             (progress, cancel) => _backups.RestoreAsync(row.Backup, DateTime.Now, progress, cancel));
     }
 
+    private async void OnExportClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: BackupRow row }) return;
+        var dialog = new SaveFileDialog { Title = T("Sicherung als Datei speichern"), FileName = _backups.FileNameOf(row.Backup), DefaultExt = DeviceBackup.Extension, Filter = FileFilter };
+        if (dialog.ShowDialog(this) == true) await ExportAsync(row.Backup, dialog.FileName);
+    }
+
+    /// <summary>Android darf weiterlaufen, denn gepackt wird die fertige Sicherung.</summary>
+    internal Task ExportAsync(Backup backup, string file)
+        => WorkAsync(T("Die Sicherung wird als Datei gespeichert…"), T("Gespeichert. In der Datei steckt auch deine Google-Anmeldung, gib sie nicht weiter."),
+            (progress, cancel) => _backups.ExportAsync(backup, file, progress, cancel), stopsAndroid: false);
+
+    private async void OnImportClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = T("Sicherung aus einer Datei einlesen"), Filter = FileFilter };
+        if (dialog.ShowDialog(this) == true) await ImportAsync(dialog.FileName);
+    }
+
+    internal Task ImportAsync(string file)
+        => WorkAsync(T("Die Datei wird eingelesen und geprüft…"), T("Eingelesen. In Android ändert sich erst etwas, wenn du sie in der Liste zurückspielst."),
+            (progress, cancel) => _backups.ImportAsync(file, DateTime.Now, progress, cancel), stopsAndroid: false);
+
+    private static string FileFilter => $"{T("Sicherung von Andromedock")}|*{DeviceBackup.Extension}";
+
     private void OnDeleteClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: BackupRow row }
@@ -82,17 +107,17 @@ public partial class BackupWindow : Window
         ShowList();
     }
 
-    private async Task WorkAsync(string doing, string done, Func<IProgress<double>, CancellationToken, Task> action)
+    private async Task WorkAsync(string doing, string done, Func<IProgress<double>, CancellationToken, Task> action, bool stopsAndroid = true)
     {
         if (_working is not null) return;
         _working = new CancellationTokenSource();
         _busy?.Invoke(true);
-        CreateButton.IsEnabled = Items.IsEnabled = PlaceButton.IsEnabled = false;
+        CreateButton.IsEnabled = ImportButton.IsEnabled = Items.IsEnabled = PlaceButton.IsEnabled = false;
         CancelButton.Visibility = Visibility.Visible;
         FolderButton.Visibility = Visibility.Collapsed;
         try
         {
-            if (_isRunning())
+            if (stopsAndroid && _isRunning())
             {
                 Status.Text = T("Android wird beendet…");
                 await _stopAndroid();
@@ -110,7 +135,7 @@ public partial class BackupWindow : Window
             _working.Dispose();
             _working = null;
             _busy?.Invoke(false);
-            Items.IsEnabled = PlaceButton.IsEnabled = true;
+            ImportButton.IsEnabled = Items.IsEnabled = PlaceButton.IsEnabled = true;
             Progress.Visibility = Visibility.Hidden;
             CancelButton.Visibility = Visibility.Collapsed;
             FolderButton.Visibility = Visibility.Visible;

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:t="clr-namespace:Andromedock.App"
         Icon="Assets/andromedock.ico"
-        Width="700" Height="560" MinWidth="520" MinHeight="420"
+        Width="760" Height="560" MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
         Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
@@ -29,7 +29,9 @@
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="CreateButton" Content="{t:T 'Jetzt sichern'}" Style="{StaticResource PrimaryButton}" Click="OnCreateClick" Margin="0,0,10,0" />
                     <Button x:Name="CancelButton" Content="{t:T 'Abbrechen'}" Style="{StaticResource QuietButton}" Click="OnCancelClick" Visibility="Collapsed" />
-                    <Button x:Name="FolderButton" Content="{t:T 'Ordner öffnen'}" Style="{StaticResource QuietButton}" Click="OnFolderClick" />
+                    <Button x:Name="FolderButton" Content="{t:T 'Ordner öffnen'}" Style="{StaticResource QuietButton}" Click="OnFolderClick" Margin="0,0,10,0" />
+                    <Button x:Name="ImportButton" Content="{t:T 'Aus Datei'}" ToolTip="{t:T 'Eine Sicherung von einem anderen PC einlesen'}"
+                            Style="{StaticResource QuietButton}" Click="OnImportClick" />
                 </StackPanel>
             </DockPanel>
         </StackPanel>
@@ -44,6 +46,8 @@
                             <Border Background="{DynamicResource Surface}" CornerRadius="12" Padding="18,10" Margin="0,0,8,10">
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="{t:T 'Löschen'}" Style="{StaticResource QuietButton}" Padding="14,7" Click="OnDeleteClick" />
+                                    <Button DockPanel.Dock="Right" Content="{t:T 'Als Datei'}" ToolTip="{t:T 'Als einzelne Datei speichern, um sie auf einem anderen PC einzulesen'}"
+                                            Style="{StaticResource QuietButton}" Padding="14,7" Click="OnExportClick" Margin="0,0,8,0" />
                                     <Button DockPanel.Dock="Right" Content="{t:T 'Zurückspielen'}" Style="{StaticResource QuietButton}" Padding="14,7"
                                             Click="OnRestoreClick" Margin="12,0,8,0" />
                                     <StackPanel VerticalAlignment="Center">

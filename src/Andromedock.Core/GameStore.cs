@@ -25,13 +25,33 @@ public sealed record PlayOptions
 /// <param name="Options">null = es gelten die gemeinsamen.</param>
 public sealed record GameData(PlayOptions? Options, double PlayedSeconds)
 {
+    public const int KeptDays = 60;
+
     public GameData() : this(null, 0) { }
+
+    /// <summary>Sekunden je Tag, nur für die letzten Wochen. PlayedSeconds zählt schon länger und enthält sie mit.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<DateOnly, double>? Days { get; init; }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; init; }
 
     /// <summary>Leer unter einer Minute.</summary>
-    public string Played => double.IsFinite(PlayedSeconds) && PlayedSeconds >= 60 && TimeSpan.FromSeconds(Math.Min(PlayedSeconds, 1e9)) is var time
+    public string Played => Describe(PlayedSeconds);
+
+    internal double SecondsOn(DateOnly day) => Days?.GetValueOrDefault(day) is { } seconds && double.IsFinite(seconds) ? Math.Clamp(seconds, 0, 86400) : 0;
+
+    public GameData Add(double seconds, DateOnly today)
+    {
+        var days = (Days ?? []).Where(d => d.Key > today.AddDays(-KeptDays) && d.Key <= today).ToDictionary();
+        days[today] = SecondsOn(today) + seconds;
+        return this with { PlayedSeconds = PlayedSeconds + seconds, Days = days };
+    }
+
+    public GameData WithoutTime() => this with { PlayedSeconds = 0, Days = null };
+
+    /// <returns>Leer unter einer Minute.</returns>
+    public static string Describe(double seconds) => double.IsFinite(seconds) && seconds >= 60 && TimeSpan.FromSeconds(Math.Min(seconds, 1e9)) is var time
         ? time.TotalHours >= 1 ? F($"{(int)time.TotalHours} Std. {time.Minutes} Min.") : F($"{time.Minutes} Min.") : "";
 }
 
@@ -43,6 +63,16 @@ public sealed class GameStore(string directory)
     private string FileOf(string package) => Path.Combine(directory, $"{package}.json");
 
     public GameData Load(string package) => ApkReader.IsValidPackageName(package) ? SettingsFile.Load<GameData>(FileOf(package)) : new();
+
+    public IReadOnlyList<(string Package, GameData Data)> LoadAll()
+    {
+        try
+        {
+            return Directory.Exists(directory) ? [.. Directory.EnumerateFiles(directory, "*.json").Select(f => Path.GetFileNameWithoutExtension(f))
+                .Where(ApkReader.IsValidPackageName).Select(p => (p, Load(p)))] : [];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+    }
 
     public bool TryUpdate(string package, Func<GameData, GameData> change)
         => ApkReader.IsValidPackageName(package) && SettingsFile.TryUpdate(FileOf(package), change);

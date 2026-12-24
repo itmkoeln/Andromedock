@@ -11,7 +11,9 @@ public partial class ControlsWindow : Window
 {
     private const double StickRadius = 0.13; // Vorgabe als Teil der Bildhöhe
     private readonly List<TouchBinding> _bindings;
+    private static readonly int[] PauseChoices = [100, 300, 1000, 3000];
     private BindingKind _kind;
+    private int _pause = 300;
     private Point? _start; // hier wurde die Maus gedrückt
     private TouchBinding? _waiting; // hat noch keine Taste
 
@@ -20,6 +22,13 @@ public partial class ControlsWindow : Window
         InitializeComponent();
         _bindings = [.. bindings];
         HoldKind.IsChecked = true;
+        foreach (int pause in PauseChoices)
+        {
+            var choice = new RadioButton { Content = F($"{pause / 1000.0:0.#} s"), GroupName = "Pause", Focusable = false, IsChecked = pause == _pause };
+            choice.SetResourceReference(StyleProperty, "TextSegment");
+            choice.Checked += (_, _) => _pause = pause;
+            Pauses.Children.Add(choice);
+        }
         SourceInitialized += (_, _) => EmulatorWindow.Move(new WindowInteropHelper(this).Handle, screen);
         SizeChanged += (_, _) => Draw();
         Draw();
@@ -45,10 +54,17 @@ public partial class ControlsWindow : Window
     public void Place(Point from, Point to)
     {
         (from, to) = (Clamp(from), Clamp(to));
+        if (_waiting is { Steps: { } steps } macro)
+        {
+            if (steps.Length < TouchBinding.MaxSteps) _waiting = macro with { Steps = [.. steps, new MacroStep(from.X, from.Y, _pause)] };
+            Draw();
+            return;
+        }
         bool dragged = Math.Abs(from.X - to.X) + Math.Abs(from.Y - to.Y) > 0.02;
         var binding = new TouchBinding("", from.X, from.Y) { Kind = _kind };
         // Ein einfacher Klick genügt beim Stick, der Rand liegt dann oben oder unten, je nachdem, wo Platz ist.
         if (_kind == BindingKind.Stick && !dragged) to = new Point(from.X, from.Y > 0.5 ? from.Y - StickRadius : from.Y + StickRadius);
+        if (_kind == BindingKind.Macro) binding = binding with { Steps = [] };
         if (_kind is BindingKind.Swipe or BindingKind.Stick) binding = binding with { ToX = to.X, ToY = to.Y };
         _waiting = _bindings.Count >= ControlStore.Limit || (_kind == BindingKind.Swipe && !dragged) ? null : binding;
         Draw();
@@ -62,7 +78,7 @@ public partial class ControlsWindow : Window
         if (_waiting is not { } waiting) return;
         if (waiting.Kind == BindingKind.Stick)
             input = input switch { "Key:87" => "Stick:Wasd", "Key:37" or "Key:38" or "Key:39" or "Key:40" => "Stick:Arrows", "Stick:Pad" => input, _ => "" };
-        else if (input == "Stick:Pad") return;
+        else if (input == "Stick:Pad" || waiting.Steps is { Length: 0 }) return; // ein Makro braucht mindestens zwei Stellen
         if (input.Length == 0) return;
         var binding = waiting with { Input = input };
         _bindings.RemoveAll(binding.Collides); // eine Taste hat nur eine Aufgabe
@@ -76,7 +92,10 @@ public partial class ControlsWindow : Window
         Hint.Text = (_waiting, _kind) switch
         {
             (not null, BindingKind.Stick) => T("Drücke W für WASD, eine Pfeiltaste für alle vier oder bewege den linken Stick am Gamepad."),
+            ({ Steps.Length: 0 }, _) => T("Klicke die nächste Stelle an."),
+            ({ Steps.Length: > 0 }, _) => T("Klicke weitere Stellen an oder drücke jetzt die Taste oder den Gamepad-Knopf dafür."),
             (not null, _) => T("Drücke jetzt die Taste oder den Gamepad-Knopf dafür."),
+            (_, BindingKind.Macro) => T("Klicke die Stellen der Reihe nach an."),
             (_, BindingKind.Swipe) => T("Zieh mit der Maus von der Stelle zum Ziel."),
             (_, BindingKind.Stick) => T("Klicke in die Mitte des Steuerkreises im Spiel oder zieh von dort bis zu seinem Rand."),
             _ => T("Klicke auf die Stelle im Spiel, die eine Taste drücken soll."),
@@ -85,10 +104,12 @@ public partial class ControlsWindow : Window
         {
             BindingKind.Latch => T("Einmal drücken hält den Finger auf dem Bildschirm, noch einmal drücken lässt los."),
             BindingKind.Rapid => T("Tippt schnell hintereinander, solange du die Taste hältst."),
+            BindingKind.Macro => F($"Ein Tastendruck tippt nacheinander auf bis zu {TouchBinding.MaxSteps + 1} Stellen."),
             BindingKind.Swipe => T("Ein Tastendruck wischt über den Bildschirm."),
             BindingKind.Stick => T("Für Spiele mit Steuerkreis. Der linke Stick bewegt dann nicht mehr den Zeiger."),
             _ => T("Der Finger liegt auf, solange du die Taste hältst."),
         };
+        PausePanel.Visibility = _kind == BindingKind.Macro ? Visibility.Visible : Visibility.Collapsed;
         ClearButton.IsEnabled = _bindings.Count > 0;
         Board.Children.Clear();
         foreach (var binding in _bindings) Add(binding, GameInput.NameOf(binding.Input), waiting: false);

@@ -18,7 +18,12 @@ public enum BindingKind
     Swipe,
     /// <summary>Hält den Steuerkreis eines Spiels und zieht ihn in die gewünschte Richtung.</summary>
     Stick,
+    /// <summary>Tippt nacheinander auf mehrere Stellen. Ein Druck spielt die Folge einmal ab.</summary>
+    Macro,
 }
+
+/// <param name="Wait">Millisekunden vom vorigen Tippen bis zu diesem.</param>
+public sealed record MacroStep(double X, double Y, int Wait);
 
 /// <param name="Input">"Key:" und der Tastencode von Windows, "Pad:" und der Name des Knopfs oder "Stick:" und Wasd, Arrows oder Pad.</param>
 /// <param name="X">Lage auf dem Android-Bildschirm von 0 bis 1, damit sie bei jeder Auflösung stimmt.</param>
@@ -34,6 +39,12 @@ public sealed partial record TouchBinding(string Input, double X, double Y)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ToY { get; init; }
 
+    /// <summary>Beim Makro alles nach dem ersten Tippen.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MacroStep[]? Steps { get; init; }
+
+    public const int MaxSteps = 11, MinWait = 100, MaxWait = 10_000;
+
     /// <summary>Tasten für oben, links, unten, rechts. Leer beim Stick des Gamepads.</summary>
     internal static int[] KeysOf(string input) => input switch { "Stick:Wasd" => [87, 65, 83, 68], "Stick:Arrows" => [38, 37, 40, 39], _ => [] };
 
@@ -48,7 +59,10 @@ public sealed partial record TouchBinding(string Input, double X, double Y)
         && (Kind == BindingKind.Stick ? StickName() : InputName()).IsMatch(Input)
         && (Kind is BindingKind.Swipe or BindingKind.Stick
             ? ToX is { } x && ToY is { } y && IsPart(x) && IsPart(y) && (x, y) != (X, Y)
-            : ToX is null && ToY is null);
+            : ToX is null && ToY is null)
+        && (Kind == BindingKind.Macro
+            ? Steps is { Length: >= 1 and <= MaxSteps } && Steps.All(s => s is { Wait: >= MinWait and <= MaxWait } && IsPart(s.X) && IsPart(s.Y))
+            : Steps is null);
 
     private static bool IsPart(double value) => value is >= 0 and <= 1;
 
@@ -113,11 +127,11 @@ public sealed class ControlStore(string directory)
 
 /// <summary>
 /// Macht aus gedrückten Tasten Finger auf dem Bildschirm. Jede Belegung bekommt ihren eigenen, so gehen mehrere zugleich.
-/// Wischen und Schnellfeuer laufen über die Zeit weiter, dafür Tick aufrufen, solange IsMoving gilt.
+/// Wischen, Schnellfeuer und Makros laufen über die Zeit weiter, dafür Tick aufrufen, solange IsMoving gilt.
 /// </summary>
 public sealed class TouchMapper(IReadOnlyList<TouchBinding> bindings, int width, int height)
 {
-    internal const int RapidMs = 50, SwipeMs = 120;
+    internal const int RapidMs = 50, SwipeMs = 120, TapMs = 60;
     private const int FirstFinger = 1; // 0 gehört der Maus
     private const double DeadZone = 0.2;
     private readonly Dictionary<TouchBinding, Finger> _fingers = [];
@@ -127,7 +141,7 @@ public sealed class TouchMapper(IReadOnlyList<TouchBinding> bindings, int width,
     public bool UsesPadStick { get; } = bindings.Any(b => b.Input == "Stick:Pad");
 
     public bool IsAnyDown => _fingers.Count > 0;
-    public bool IsMoving => _fingers.Any(f => f.Key.Kind is BindingKind.Rapid or BindingKind.Swipe || f.Value.Next is not null);
+    public bool IsMoving => _fingers.Any(f => f.Key.Kind is BindingKind.Rapid or BindingKind.Swipe or BindingKind.Macro || f.Value.Next is not null);
 
     /// <param name="now">Fortlaufende Zeit in Millisekunden.</param>
     /// <returns>Leer, wenn die Taste nicht belegt ist oder sich nichts ändert, etwa bei der Tastenwiederholung.</returns>
@@ -144,7 +158,7 @@ public sealed class TouchMapper(IReadOnlyList<TouchBinding> bindings, int width,
         return (binding.Kind, down) switch
         {
             (BindingKind.Latch, true) => lies ? Lift(binding) : Press(binding, now),
-            (BindingKind.Latch, false) or (BindingKind.Swipe, false) => [], // ein Wisch läuft immer bis zum Ziel
+            (BindingKind.Latch, false) or (BindingKind.Swipe or BindingKind.Macro, false) => [], // Wisch und Makro laufen immer bis zum Ende
             (_, true) => lies ? [] : Press(binding, now),
             _ => lies ? Lift(binding) : [],
         };
@@ -169,6 +183,22 @@ public sealed class TouchMapper(IReadOnlyList<TouchBinding> bindings, int width,
             {
                 finger.IsDown = !finger.IsDown;
                 changes.Add(finger.Contact);
+            }
+            else if (binding.Kind == BindingKind.Macro)
+            {
+                long since = now - finger.StepAt;
+                if (finger.IsDown && since >= TapMs)
+                {
+                    if (finger.Step == binding.Steps!.Length) { changes.AddRange(Lift(binding)); continue; }
+                    finger.IsDown = false;
+                    changes.Add(finger.Contact);
+                }
+                else if (!finger.IsDown && binding.Steps![finger.Step] is var step && since >= step.Wait)
+                {
+                    (finger.IsDown, finger.At, finger.StepAt) = (true, At(step.X, step.Y), now);
+                    finger.Step++;
+                    changes.Add(finger.Contact);
+                }
             }
             else if (binding.Kind == BindingKind.Swipe)
             {
@@ -220,7 +250,7 @@ public sealed class TouchMapper(IReadOnlyList<TouchBinding> bindings, int width,
     {
         int number = FirstFinger;
         while (_fingers.Values.Any(f => f.Number == number)) number++;
-        var finger = _fingers[binding] = new Finger { Number = number, Since = now, At = At(binding.X, binding.Y) };
+        var finger = _fingers[binding] = new Finger { Number = number, Since = now, StepAt = now, At = At(binding.X, binding.Y) };
         return [finger.Contact];
     }
 
@@ -235,6 +265,9 @@ public sealed class TouchMapper(IReadOnlyList<TouchBinding> bindings, int width,
     {
         public required int Number { get; init; }
         public required long Since { get; init; }
+        /// <summary>Beim Makro: wann das letzte Tippen begann und wie viele Schritte schon dran waren.</summary>
+        public long StepAt { get; set; }
+        public int Step { get; set; }
         public (int X, int Y) At { get; set; }
         /// <summary>Wohin es beim nächsten Tick geht.</summary>
         public (int X, int Y)? Next { get; set; }

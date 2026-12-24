@@ -24,15 +24,15 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Android 11** ist für alte Spiele da. Es führt auch 32-Bit-Code aus und nimmt Apps jeden Alters an. Sicherheitsupdates gibt es dafür nicht mehr, für alles andere passt Android 14 oder 16 besser.
 - **Tasten und Gamepad belegen** (Symbol in der Leiste): Stelle im Spiel anklicken, dann Taste oder Knopf drücken. Gespeichert wird das je Spiel. Beim Gamepad bewegt der linke Stick den Zeiger, A tippt, B ist Zurück, Menü zeigt die Leiste. Unterstützt werden Xbox-Gamepads und alles, was sich in Windows so meldet, dazu DualShock 4 und DualSense per USB oder Bluetooth.
 - **Hochskalieren** rechnet das Bild im Vollbild mit FSR 1 hoch. Mit 1080p oder 1440p auf einem 4K-Monitor spart das viel Leistung. Es läuft auf jeder Grafikkarte mit Direct3D 11.
-- **Sicherungen** kopiert das ganze Android einer Version mit allen Spielen und Spielständen, auf Knopfdruck und einmal pro Woche nach dem Beenden. Die neuesten drei bleiben erhalten, dazu die letzten beiden Stände vor dem Zurückspielen. Der Ort lässt sich ändern, etwa auf ein anderes Laufwerk. Die Google-Anmeldung steckt mit darin, eine Sicherung gehört deshalb nicht in fremde Hände.
-- **Steuerung** je Spiel: Halten, Einrasten, Schnellfeuer, Wischen und Stick (WASD, Pfeiltasten oder linker Stick am Gamepad).
+- **Sicherungen** kopiert das ganze Android einer Version mit allen Spielen und Spielständen, auf Knopfdruck und einmal pro Woche nach dem Beenden. Die neuesten drei bleiben erhalten, dazu die letzten beiden Stände vor dem Zurückspielen. „Als Datei“ und „Aus Datei“ bringen eine Sicherung auf einen anderen PC (Testfunktion). Der Ort lässt sich ändern, etwa auf ein anderes Laufwerk. Die Google-Anmeldung steckt mit darin, eine Sicherung gehört deshalb nicht in fremde Hände.
+- **Steuerung** je Spiel: Halten, Einrasten, Schnellfeuer, Wischen, Makro (bis zu 12 Stellen nacheinander) und Stick (WASD, Pfeiltasten oder linker Stick am Gamepad).
 - **Bildschirmfoto (F8), Aufnahme mit Spielton (F9)** und auf Wunsch die letzten 30 Sekunden nachträglich (F10). Bilder und Videos liegen in den Windows-Ordnern „Bilder“ und „Videos“ unter `Andromedock`.
 - **Erfahrungen anderer** auf der Seite jedes Spiels: läuft es, mit welchem Android, woran hakt es. Eigene über „Erfahrung teilen“.
 - **Tasten einblenden:** zeigt die Belegung halb durchsichtig im Spiel, an und aus über die Bedienleiste. Auf Aufnahmen ist sie nicht zu sehen.
 - **Dateien austauschen:** ins Fenster ziehen, sie landen in den Downloads von Android. Bilder, Videos und Downloads lassen sich über „Dateien“ zurückholen.
 - **Belegungen teilen** als `.andromap`-Datei oder über die Liste in der App.
 - **Einstellungen je Spiel:** „Gilt für: Nur dieses Spiel“ merkt sich Auflösung, Bildrate, Ton, Hochskalieren, Kiosk, Arbeitsspeicher und Kerne für dieses Spiel.
-- **Spielzeit** in der Bibliothek, gezählt wird nur, solange das Spiel Bilder zeichnet.
+- **Spielzeit** in der Bibliothek und als Übersicht der letzten sieben Tage, gezählt wird nur, solange das Spiel Bilder zeichnet.
 - **Geführter erster Start:** prüft den PC, bereitet Windows vor, richtet Android ein und führt zum ersten Spiel. Nach einem Neustart geht es an derselben Stelle weiter.
 - **Wohnzimmer-Modus** (Bildschirm-Symbol oben): große Bibliothek im Vollbild, ganz mit dem Gamepad bedienbar. Im Spiel öffnet der Menüknopf ein Pausenmenü. Auf Wunsch beginnt Andromedock immer dort.
 - **Personen** (Testfunktion, Symbol oben): Jede hat ein eigenes Android mit eigenem Google-Konto, eigener Bibliothek und eigenen Spielständen. Kinder bleiben im Kiosk-Modus, sehen weder Play Store noch Einstellungen und haben auf Wunsch eine tägliche Spielzeit. Die PIN ist eine Hürde, kein Schloss.

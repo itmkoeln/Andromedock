@@ -21,11 +21,19 @@
                                      Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
                         <RadioButton x:Name="SwipeKind" Content="{t:T 'Wischen'}" Tag="Swipe" GroupName="Kind" Focusable="False"
                                      Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
+                        <RadioButton Content="{t:T 'Makro'}" Tag="Macro" GroupName="Kind" Focusable="False"
+                                     Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
                         <RadioButton Content="Stick" Tag="Stick" GroupName="Kind" Focusable="False"
                                      Style="{StaticResource TextSegment}" Checked="OnKindChecked" />
                     </StackPanel>
                 </Border>
                 <TextBlock x:Name="KindText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" FontSize="13" Margin="0,0,0,10" />
+                <StackPanel x:Name="PausePanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,10" Visibility="Collapsed">
+                    <TextBlock Text="{t:T 'Pause bis zur nächsten Stelle'}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                        <StackPanel x:Name="Pauses" Orientation="Horizontal" />
+                    </Border>
+                </StackPanel>
                 <TextBlock x:Name="Hint" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,12" FontSize="13"
                            Text="{t:T 'Rechtsklick auf einen Kreis entfernt ihn. Beim Gamepad sind A oder Kreuz (Tippen), B oder Kreis (Zurück), Menü oder Options (Bedienleiste) und der linke Stick (Zeiger) fest belegt.'}" />
