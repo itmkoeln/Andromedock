@@ -289,7 +289,7 @@ $next = $brand -replace '0$', '1'
 Copy-Item publish build/next -Recurse
 Rename-Item "build/next/$brand.exe" "$next.exe"
 vpk pack --packId itmkoeln.Andromedock --packVersion $next.Split(' ')[1] --packDir build/next --runtime win-x64 --mainExe "$next.exe" `
-    --packTitle $next --packAuthors 'Thomas Müller' --outputDir build/update --delta None --noInst --noPortable
+    --packTitle $next --packAuthors 'Thomas Müller' --outputDir build/update --delta None --noPortable
 if ($LASTEXITCODE -ne 0) { throw 'Das Update zum Testen ließ sich nicht bauen.' }
 $game = $shell.CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Beispielspiel.lnk")
 $game.TargetPath = $exe
