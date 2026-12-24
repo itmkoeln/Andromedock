@@ -10,6 +10,10 @@ on:
         type: choice
         options: [Vorschau, Stabil]
         default: Vorschau
+      notfall:
+        description: Notfall. Stabil sofort, obwohl die Vorschau noch keinen Tag alt ist
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,10 +37,11 @@ jobs:
         shell: pwsh
         env:
           WEG: ${{ inputs.weg }}
+          NOTFALL: ${{ inputs.notfall }}
           TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           if (-not $env:TOKEN) { throw 'Das Secret RELEASES_TOKEN fehlt.' }
-          $tag = ./tools/next-version.ps1 -Channel $env:WEG -Releases $env:RELEASES
+          $tag = ./tools/next-version.ps1 -Channel $env:WEG -Releases $env:RELEASES -Emergency:($env:NOTFALL -eq 'true')
           "TAG=$tag" >> $env:GITHUB_ENV
           "### $tag ($env:WEG)" >> $env:GITHUB_STEP_SUMMARY
       - run: dotnet build Andromedock.slnx -c Release
