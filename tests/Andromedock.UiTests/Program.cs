@@ -692,14 +692,14 @@ internal static class Program
         string file = Path.Combine(home, "x.andromedock");
         string status() => ((TextBlock)window.FindName("Status")).Text;
         running = true; // beides geht, während Android läuft
-        _ = window.ExportAsync(backups.List()[0], file);
+        window.Dispatcher.InvokeAsync(() => window.ExportAsync(backups.List()[0], file));
         Wait(1000);
         Check(File.Exists(file), $"Die Sicherung ließ sich nicht als Datei speichern: {status()}");
         File.WriteAllText(sdk.AvdConfig(AndroidProfile.Android14), "");
-        _ = window.ImportAsync(file);
+        window.Dispatcher.InvokeAsync(() => window.ImportAsync(file));
         Wait(1000);
         Check(backups.List().Count(b => b.Kind == BackupKind.Imported) == 1 && ((ItemsControl)window.FindName("Items")).Items.Count == 2, $"Die Datei ließ sich nicht einlesen: {status()}");
-        _ = window.ImportAsync(sdk.AvdConfig(AndroidProfile.Android14));
+        window.Dispatcher.InvokeAsync(() => window.ImportAsync(sdk.AvdConfig(AndroidProfile.Android14)));
         Wait(500);
         Check(status().Contains("beschädigt"), $"Eine falsche Datei fällt nicht auf: {status()}");
         running = false;

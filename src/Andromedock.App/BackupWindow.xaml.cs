@@ -81,10 +81,10 @@ public partial class BackupWindow : Window
         if (dialog.ShowDialog(this) == true) await ExportAsync(row.Backup, dialog.FileName);
     }
 
-    /// <summary>Android darf weiterlaufen, denn gepackt wird die fertige Sicherung.</summary>
+    /// <summary>Android darf weiterlaufen, denn gepackt wird die fertige Sicherung. Das Prüfen der Daten gehört nicht in den Thread der Oberfläche.</summary>
     internal Task ExportAsync(Backup backup, string file)
         => WorkAsync(T("Die Sicherung wird als Datei gespeichert…"), T("Gespeichert. In der Datei steckt auch deine Google-Anmeldung, gib sie nicht weiter."),
-            (progress, cancel) => _backups.ExportAsync(backup, file, progress, cancel), stopsAndroid: false);
+            (progress, cancel) => Task.Run(() => _backups.ExportAsync(backup, file, progress, cancel), cancel), stopsAndroid: false);
 
     private async void OnImportClick(object sender, RoutedEventArgs e)
     {
@@ -94,7 +94,7 @@ public partial class BackupWindow : Window
 
     internal Task ImportAsync(string file)
         => WorkAsync(T("Die Datei wird eingelesen und geprüft…"), T("Eingelesen. In Android ändert sich erst etwas, wenn du sie in der Liste zurückspielst."),
-            (progress, cancel) => _backups.ImportAsync(file, DateTime.Now, progress, cancel), stopsAndroid: false);
+            (progress, cancel) => Task.Run(() => _backups.ImportAsync(file, DateTime.Now, progress, cancel), cancel), stopsAndroid: false);
 
     private static string FileFilter => $"{T("Sicherung von Andromedock")}|*{DeviceBackup.Extension}";
 
