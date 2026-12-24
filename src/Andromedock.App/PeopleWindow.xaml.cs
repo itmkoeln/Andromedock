@@ -34,6 +34,7 @@ public partial class PeopleWindow : Window
     public PeopleWindow(string? current, bool locked, Func<Person, Task>? remove = null, string? path = null, Func<string, bool>? confirm = null, bool canOpenSecond = false)
     {
         InitializeComponent();
+        Title = Updater.AppName;
         (_current, _locked, _remove, _path) = (current, locked, remove, path ?? People.DefaultPath);
         _canOpenSecond = canOpenSecond;
         _confirm = confirm ?? (text => MessageBox.Show(this, text, "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes);

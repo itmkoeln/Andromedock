@@ -2,8 +2,9 @@
 ; Velopack legt App, Verknüpfungen und den Eintrag unter "Installierte Apps" an und macht später die Updates.
 ; Deshalb hat dieser Installer selbst keinen Deinstallationseintrag, sonst stünde Andromedock dort doppelt.
 ; Aufruf aus tools/pack.ps1: ISCC /DAppVersion=0.27.0-preview.1 /DNumber=0.27.0 /DVelopackSetup=...
+; Heraus kommt "Andromedock 0.27.0-preview.1.exe".
 
-#define Name "Andromedock"
+#define Name "Andromedock " + AppVersion
 #define Owner "Thomas Müller"
 #define Folder "itmkoeln.Andromedock"
 #define Site "https://github.com/itmkoeln/Andromedock"
@@ -12,7 +13,7 @@
 AppId={#Folder}.Installer
 AppName={#Name}
 AppVersion={#AppVersion}
-AppVerName={#Name} {#AppVersion}
+AppVerName={#Name}
 AppPublisher={#Owner}
 AppPublisherURL={#Site}
 AppSupportURL={#Site}
@@ -40,7 +41,7 @@ MinVersion=10.0.19041
 ; Ein laufendes Spiel soll nie mitten im Speichern beendet werden.
 AppMutex=Andromedock.SingleInstance,Andromedock.SingleInstance.2
 OutputDir=..\build\installer
-OutputBaseFilename=Andromedock-Setup
+OutputBaseFilename={#Name}
 Compression=none
 ShowLanguageDialog=auto
 
@@ -63,7 +64,7 @@ Name: "desktop"; Description: "{cm:Desktop}"
 Source: "{#VelopackSetup}"; DestDir: "{tmp}"; DestName: "velopack-setup.exe"; Flags: deleteafterinstall; AfterInstall: InstallApp
 
 [Run]
-Filename: "{localappdata}\{#Folder}\current\Andromedock.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
+Filename: "{localappdata}\{#Folder}\current\{#Name}.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 procedure InstallApp;
@@ -73,7 +74,7 @@ begin
   WizardForm.StatusLabel.Caption := CustomMessage('Installing');
   if not Exec(ExpandConstant('{tmp}\velopack-setup.exe'), '--silent', '', SW_HIDE, ewWaitUntilTerminated, Code) then
     RaiseException(FmtMessage(CustomMessage('Failed'), [IntToStr(Code)]));
-  if (Code <> 0) or not FileExists(ExpandConstant('{localappdata}\{#Folder}\current\Andromedock.exe')) then
+  if (Code <> 0) or not FileExists(ExpandConstant('{localappdata}\{#Folder}\current\{#Name}.exe')) then
     RaiseException(FmtMessage(CustomMessage('Failed'), [IntToStr(Code)]));
   { Velopack legt die Verknüpfung immer an. Einmal gelöscht, kommt sie auch bei Updates nicht wieder. }
   if not WizardIsTaskSelected('desktop') then

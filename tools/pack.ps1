@@ -13,6 +13,9 @@ $velopack = ([xml](Get-Content src/Andromedock.App/Andromedock.App.csproj)).Sele
 dotnet tool update --global vpk --version $velopack; Assert-Exit 'vpk'
 Remove-Item publish, Releases -Recurse -Force -ErrorAction SilentlyContinue
 dotnet publish src/Andromedock.App -c Release -r win-x64 --self-contained -o publish -p:Version=$Version; Assert-Exit 'Publish'
+# Der Name mit Nummer gilt für App, Verknüpfungen, Setup und beide Exe-Dateien. Beim Update zieht Velopack die Verknüpfungen um.
+$name = "Andromedock $Version"
+Rename-Item publish/Andromedock.exe "$name.exe"
 Copy-Item LICENSE.txt, THIRD-PARTY-NOTICES.txt publish
 Copy-Item licenses publish -Recurse
 # Die Hinweise von .NET aus genau der Version, die gerade eingepackt wurde.
@@ -30,11 +33,13 @@ if ($Previous) {
     vpk @older
     if ($LASTEXITCODE -ne 0) { Write-Host 'Noch keine frühere Version vorhanden.' }
 }
+New-Item build -ItemType Directory -Force | Out-Null
+(Get-Content NEUIGKEITEN.md -Raw).Replace('{NAME}', $name) | Set-Content build/neuigkeiten.md
 # Eigene Kennung statt "Andromedock": Der gleichnamige Ordner in LocalAppData gehört Android und den Spielständen
 # und würde sonst bei einer Deinstallation gelöscht.
-vpk pack --packId itmkoeln.Andromedock --packVersion $Version --packDir publish --runtime win-x64 --mainExe Andromedock.exe `
-    --packTitle Andromedock --packAuthors 'Thomas Müller' --icon src/Andromedock.App/Assets/andromedock.ico `
-    --releaseNotes NEUIGKEITEN.md
+vpk pack --packId itmkoeln.Andromedock --packVersion $Version --packDir publish --runtime win-x64 --mainExe "$name.exe" `
+    --packTitle $name --packAuthors 'Thomas Müller' --icon src/Andromedock.App/Assets/andromedock.ico `
+    --releaseNotes build/neuigkeiten.md
 Assert-Exit 'vpk pack'
 
 # Der Installer, den die Nutzer sehen. Er enthält das Setup von Velopack.
@@ -44,5 +49,5 @@ if (-not $iscc) { throw 'Inno Setup fehlt. Installiere es mit: winget install JR
 Remove-Item build/installer -Recurse -Force -ErrorAction SilentlyContinue
 & $iscc.FullName /Qp "/DAppVersion=$Version" "/DNumber=$($Version.Split('-')[0])" "/DVelopackSetup=$PWD\Releases\itmkoeln.Andromedock-win-Setup.exe" installer/andromedock.iss
 Assert-Exit 'Inno Setup'
-Get-Item build/installer/Andromedock-Setup.exe | Format-Table Name, Length
+Get-Item "build/installer/$name.exe" | Format-Table Name, Length
 Get-ChildItem Releases | Format-Table Name, Length

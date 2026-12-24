@@ -197,8 +197,8 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 Inno Setup (https://jrsoftware.org/)
-Steckt nur im Installer Andromedock-Setup.exe, nicht im installierten Programm.
-Only part of the installer Andromedock-Setup.exe, not of the installed program.
+Steckt nur im Installer, nicht im installierten Programm.
+Only part of the installer, not of the installed program.
 
 Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
 Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.

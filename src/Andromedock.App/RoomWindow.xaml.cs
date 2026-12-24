@@ -17,6 +17,7 @@ public partial class RoomWindow : Window
     public RoomWindow(string person, bool opensAtStart)
     {
         InitializeComponent();
+        Title = Updater.AppName;
         _opensAtStart = opensAtStart;
         Heading.Text = person.Length > 0 ? person : "Andromedock";
         WindowState = WindowState.Maximized;

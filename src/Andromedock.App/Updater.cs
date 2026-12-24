@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Reflection;
 using Andromedock.Core;
 using Velopack;
@@ -16,6 +17,21 @@ internal sealed class Updater
     /// <summary>Etwa "0.15.0" oder "0.15.0-preview.1". Der Teil hinter "+" ist nur die Kennung des Quellcodes.</summary>
     public static string CurrentVersion { get; } =
         (typeof(Updater).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "").Split('+')[0];
+
+    /// <summary>So heißt die App überall in Windows, auch ihre Datei. Vergeben wird der Name in tools/pack.ps1.</summary>
+    public static string AppName { get; } = $"Andromedock {CurrentVersion}";
+
+    /// <summary>Neben dem Programmordner legt jedes Update einen Starter mit der Nummer im Namen ab. Die alten bleiben sonst liegen.</summary>
+    public static void RemoveOldStarters()
+    {
+        if (!IsInstalled || Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)) is not { } root) return;
+        try
+        {
+            foreach (string file in Directory.GetFiles(root, "Andromedock*.exe"))
+                if (Path.GetFileName(file) != Path.GetFileName(Environment.ProcessPath)) File.Delete(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // beim nächsten Start wieder
+    }
 
     /// <summary>Wer eine Vorschau installiert hat und nichts anderes wählt, bekommt weitere Vorschauen.</summary>
     public static bool IsPreviewWanted => AppSettings.Load(AppSettings.DefaultPath).UpdateChannel switch

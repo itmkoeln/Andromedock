@@ -24,7 +24,7 @@ function Wait-Element($id) {
         Start-Sleep 1
     }
     Save-Screen fehler
-    $all = Get-Process Andromedock -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) '$($_.MainWindowTitle)' seit $($_.StartTime)" }
+    $all = Get-Process Andromedock* -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) '$($_.MainWindowTitle)' seit $($_.StartTime)" }
     $crash = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime'; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 1 -ErrorAction SilentlyContinue
     throw "$id ist nicht erschienen. Prozess $($process.Id) beendet: $($process.HasExited). Vorhanden: $($all -join ', '). $($crash.Message)"
 }
@@ -49,7 +49,10 @@ function Push-Button($id) {
     (Wait-Element $id).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
-$setup = Get-Item build/installer/Andromedock-Setup.exe
+$setup = Get-Item build/installer/Andromedock*.exe
+$name = $setup.BaseName # etwa "Andromedock 0.28.0-preview.0"
+if ($name -notmatch '^Andromedock \d+\.\d+\.\d+-preview\.0$') { throw "Falscher Name des Installers: $name" }
+$exe = "$app\current\$name.exe"
 $about = $setup.VersionInfo
 if ($about.LegalCopyright.Trim() -ne 'Copyright © 2026 Thomas Müller' -or $about.CompanyName.Trim() -ne 'Thomas Müller') { throw "Falsche Angaben im Installer: $($about.LegalCopyright), $($about.CompanyName)" }
 
@@ -57,24 +60,24 @@ if ($about.LegalCopyright.Trim() -ne 'Copyright © 2026 Thomas Müller' -or $abo
 $shown = Start-Process $setup -PassThru
 Start-Sleep 8
 Save-Screen installer
-Get-Process Andromedock-Setup* | Stop-Process -Force
+Get-Process Andromedock* | Stop-Process -Force
 $shown.WaitForExit()
 
 function Install($tasks) {
     $run = Start-Process $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/MERGETASKS=`"$tasks`"", "/LOG=`"$PWD\Releases\installer.log`"" -PassThru -Wait
-    if ($run.ExitCode -ne 0 -or -not (Test-Path "$app\current\Andromedock.exe")) {
+    if ($run.ExitCode -ne 0 -or -not (Test-Path $exe)) {
         Get-Content Releases/installer.log -Tail 25
         throw "Die App wurde nicht installiert, der Installer endete mit $($run.ExitCode)."
     }
 }
 # Erst ohne Verknüpfung auf dem Desktop, dann noch einmal darüber mit.
-$desktop = "$([Environment]::GetFolderPath('Desktop'))\Andromedock.lnk"
+$desktop = "$([Environment]::GetFolderPath('Desktop'))\$name.lnk"
 Install '!desktop'
 if (Test-Path $desktop) { throw 'Die Verknüpfung auf dem Desktop entstand trotz Abwahl.' }
 Install 'desktop'
 if (-not (Test-Path $desktop)) { throw 'Die Verknüpfung auf dem Desktop fehlt.' }
 $links = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'Andromedock*.lnk'
-if (-not $links) { throw 'Der Startmenü-Eintrag fehlt.' }
+if ($links.Name -ne "$name.lnk") { throw "Im Startmenü steht: $($links.Name -join ', ')" }
 
 # Überall unser Symbol und genau ein Eintrag unter "Installierte Apps".
 function Get-Look($file) {
@@ -84,9 +87,10 @@ function Get-Look($file) {
 $wanted = [System.Drawing.Icon]::new("$PWD\src\Andromedock.App\Assets\andromedock.ico", 32, 32).ToBitmap()
 $wanted = -join (0..31 | ForEach-Object { $wanted.GetPixel($_, 16).ToArgb().ToString('x8') })
 $entries = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'Andromedock*' })
+if ($entries.DisplayName -ne $name) { throw "Unter Installierte Apps steht: $($entries.DisplayName -join ', ')" }
 if ($entries.Count -ne 1) { throw "Einträge unter Installierte Apps: $($entries.Count)" }
 $shell = New-Object -ComObject WScript.Shell
-$places = [ordered]@{ Installer = $setup.FullName; Programm = "$app\current\Andromedock.exe"; 'Installierte Apps' = $entries[0].DisplayIcon.Trim('"') }
+$places = [ordered]@{ Installer = $setup.FullName; Programm = $exe; 'Installierte Apps' = $entries[0].DisplayIcon.Trim('"') }
 foreach ($link in @($desktop) + @($links.FullName)) {
     $icon = $shell.CreateShortcut($link).IconLocation -replace ',-?\d+$'
     $places[$link] = if ($icon) { $icon } else { $shell.CreateShortcut($link).TargetPath }
@@ -94,13 +98,13 @@ foreach ($link in @($desktop) + @($links.FullName)) {
 foreach ($place in $places.Keys) { if ((Get-Look $places[$place]) -ne $wanted) { throw "Falsches Symbol: $place ($($places[$place]))" } }
 "Installer in Ordnung. Eintrag: $($entries[0].DisplayName), $($entries[0].Publisher). Symbol geprüft: $($places.Keys -join ', ')"
 
-Get-Process Andromedock -ErrorAction SilentlyContinue | Stop-Process -Force
-$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+Get-Process Andromedock* -ErrorAction SilentlyContinue | Stop-Process -Force
+$process = Start-Process $exe -PassThru
 Start-Sleep 15
 $process.Refresh()
 if ($process.HasExited) { throw "Die App hat sich beim Start beendet (Code $($process.ExitCode))." }
 if ($process.MainWindowHandle -eq 0) { throw 'Die App zeigt kein Fenster.' }
-"Fenster: $($process.MainWindowTitle)"
+if ($process.MainWindowTitle -ne $name) { throw "Das Fenster heißt $($process.MainWindowTitle)." }
 Assert-English Startseite
 Save-Screen start
 
@@ -109,7 +113,7 @@ foreach ($step in @(@('GermanLanguage', 'Ohne Anleitung weiter'), @('EnglishLang
     $old = $process
     (Wait-Element $step[0]).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     if (-not $old.WaitForExit(15000)) { throw 'Die App startet beim Sprachwechsel nicht neu.' }
-    foreach ($i in 1..30) { $process = Get-Process Andromedock -ErrorAction SilentlyContinue | Where-Object Id -ne $old.Id | Select-Object -First 1; if ($process) { break }; Start-Sleep 1 }
+    foreach ($i in 1..30) { $process = Get-Process Andromedock* -ErrorAction SilentlyContinue | Where-Object Id -ne $old.Id | Select-Object -First 1; if ($process) { break }; Start-Sleep 1 }
     $label = (Wait-Element 'GuideSkipButton').Current.Name
     if ($label -ne $step[1]) { throw "Nach dem Sprachwechsel heißt der Knopf '$label' statt '$($step[1])'." }
 }
@@ -124,7 +128,7 @@ if (-not (Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).GuideDone) 
 
 # Beispiel-App öffnen und bis zur Lizenz von Google durchklicken. Zugestimmt wird hier nicht.
 dotnet run --project tests/Andromedock.Tests -c Release --no-build -- --write-sample "$PWD\Releases\beispiel.apk"
-Start-Process "$app\current\Andromedock.exe" "`"$PWD\Releases\beispiel.apk`""
+Start-Process $exe "`"$PWD\Releases\beispiel.apk`""
 Start-Sleep 5
 Assert-English Spielseite
 Push-Button 'PlayButton'
@@ -136,7 +140,7 @@ $process | Stop-Process -Force
 $process.WaitForExit()
 
 # Fenster für Updates und Hilfe, von dort zum Melden. Gemeldet wird nichts.
-$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+$process = Start-Process $exe -PassThru
 Push-Button 'HelpButton'
 Wait-Element 'CheckButton' | Out-Null
 Assert-English Hilfe
@@ -154,7 +158,7 @@ $process.WaitForExit()
 
 # Zahnrad auf der Karte: Seite öffnen, ohne das Spiel zu starten.
 dotnet run --project tests/Andromedock.Tests -c Release --no-build -- --write-library "$data\library"
-$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+$process = Start-Process $exe -PassThru
 Push-Button 'SettingsButton'
 Wait-Element 'SoundDirect' | Out-Null
 Start-Sleep 2
@@ -176,7 +180,7 @@ if (-not (Get-Content $game -Raw | ConvertFrom-Json).Options.Kiosk) { throw 'Kio
 if ((Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).Kiosk) { throw 'Kiosk gilt fälschlich für alle Spiele.' }
 $process | Stop-Process -Force
 $process.WaitForExit()
-$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+$process = Start-Process $exe -PassThru
 Push-Button 'SettingsButton'
 Start-Sleep 2
 foreach ($id in 'ScopeOwn', 'KioskOn') { if (-not (Get-Choice $id).Current.IsSelected) { throw "$id ist nach dem Neustart nicht gewählt." } }
@@ -208,7 +212,7 @@ Assert-English Belegungen
 Save-Screen belegungen
 $process | Stop-Process -Force
 $process.WaitForExit()
-$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+$process = Start-Process $exe -PassThru
 Push-Button 'SettingsButton'
 Start-Sleep 2
 Select-Choice 'ScopeAll'
@@ -222,7 +226,7 @@ $process.WaitForExit()
 
 # Mit einem Kinderprofil fragt Andromedock zuerst, wer spielt, und zeigt dem Kind nur seine Spiele.
 Set-Content "$data\people.json" '{"All":[{"Id":"","Name":"Alex"},{"Id":"ab","Name":"Mia","IsChild":true,"MinutesPerDay":60}],"Pin":"AAAA:AAAA"}'
-$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+$process = Start-Process $exe -PassThru
 $rows = Wait-Element 'Rows'
 Save-Screen personen
 Assert-English Personen
@@ -251,13 +255,13 @@ Set-Content "$data\people.json" '{"All":[{"Id":"","Name":"Alex"},{"Id":"cd","Nam
 $settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
 $settings | Add-Member Person '' -Force
 Set-Content "$data\settings.json" ($settings | ConvertTo-Json)
-$first = $process = Start-Process "$app\current\Andromedock.exe" -PassThru
+$first = $process = Start-Process $exe -PassThru
 if ((Wait-Element 'PersonText').Current.Name -ne 'Alex') { throw 'Das erste Fenster gehört der falschen Person.' }
-$process = Start-Process "$app\current\Andromedock.exe" '--second cd' -PassThru
+$process = Start-Process $exe '--second cd' -PassThru
 if ((Wait-Element 'PersonText').Current.Name -ne 'Kim') { throw 'Das zweite Fenster gehört der falschen Person.' }
 Start-Sleep 2
 if ($first.HasExited) { throw 'Das zweite Fenster hat das erste beendet.' }
-$third = Start-Process "$app\current\Andromedock.exe" '--second cd' -PassThru
+$third = Start-Process $exe '--second cd' -PassThru
 if (-not $third.WaitForExit(15000)) { throw 'Ein drittes Fenster ist aufgegangen.' }
 if ((Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).Person) { throw 'Das zweite Fenster hat die Person des ersten geändert.' }
 $first, $process | Stop-Process -Force
@@ -270,7 +274,7 @@ $settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
 $settings | Add-Member OpensRoom $true -Force
 $settings | Add-Member Person '' -Force
 Set-Content "$data\settings.json" ($settings | ConvertTo-Json)
-$process = Start-Process "$app\current\Andromedock.exe" -PassThru
+$process = Start-Process $exe -PassThru
 $hints = (Wait-Element 'Hints').Current.Name
 Start-Sleep 1
 Assert-English Wohnzimmer
@@ -280,6 +284,40 @@ if ($hints -notmatch 'Always start here: On') { throw "Falsche Hinweise: $hints"
 $process | Stop-Process -Force
 $process.WaitForExit()
 
+# Ein Update ändert den Namen der Exe. Alles, was auf sie zeigt, muss mitkommen, auch die Verknüpfung eines Spiels.
+$next = $name -replace '0$', '1'
+Copy-Item publish build/next -Recurse
+Rename-Item "build/next/$name.exe" "$next.exe"
+vpk pack --packId itmkoeln.Andromedock --packVersion $next.Split(' ')[1] --packDir build/next --runtime win-x64 --mainExe "$next.exe" `
+    --packTitle $next --packAuthors 'Thomas Müller' --outputDir build/update --delta None --noInst --noPortable
+if ($LASTEXITCODE -ne 0) { throw 'Das Update zum Testen ließ sich nicht bauen.' }
+$game = $shell.CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Beispielspiel.lnk")
+$game.TargetPath = $exe
+$game.Arguments = '--play beispiel.spiel'
+$game.Save()
+Start-Process "$app\Update.exe" 'apply', '--silent', '--norestart', '--package', "`"$((Get-Item build/update/*-full.nupkg).FullName)`"" -Wait
+$old, $exe = $exe, "$app\current\$next.exe"
+if ((Test-Path $old) -or -not (Test-Path $exe)) { throw "Nach dem Update liegen dort: $((Get-ChildItem "$app\current\*.exe").Name -join ', ')" }
+$desktop = $desktop.Replace($name, $next)
+foreach ($link in $desktop, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$next.lnk", $game.FullName) {
+    if (-not (Test-Path $link)) { throw "Nach dem Update fehlt $link." }
+    if ($shell.CreateShortcut($link).TargetPath -ne $exe) { throw "$link zeigt auf $($shell.CreateShortcut($link).TargetPath)." }
+}
+if ($shell.CreateShortcut($game.FullName).Arguments -ne '--play beispiel.spiel') { throw 'Die Verknüpfung des Spiels hat ihr Spiel verloren.' }
+if (Test-Path $desktop.Replace($next, $name)) { throw 'Die alte Verknüpfung liegt noch auf dem Desktop.' }
+$entries = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'Andromedock*' })
+if ($entries.Count -ne 1 -or $entries[0].DisplayName -ne $next) { throw "Nach dem Update steht unter Installierte Apps: $($entries.DisplayName -join ', ')" }
+$process = Start-Process $exe -PassThru
+Wait-Element 'Hints' | Out-Null
+Start-Sleep 2
+$command = (Get-Item 'HKCU:\Software\Classes\Andromedock.Belegung\shell\open\command').GetValue('')
+if (-not $command.Contains($exe)) { throw "Die Dateiendung startet noch $command." }
+$starters = (Get-ChildItem "$app\Andromedock*.exe").Name
+if ($starters -and $starters -ne "$next.exe") { throw "Alte Starter liegen noch da: $($starters -join ', ')" }
+$process | Stop-Process -Force
+$process.WaitForExit()
+"Update mit neuem Namen in Ordnung: $name wurde $next."
+
 # Android und Spielstände müssen eine Deinstallation überstehen.
 New-Item "$data\avd" -ItemType Directory -Force | Out-Null
 Set-Content "$data\avd\spielstand.txt" 'bleibt'
@@ -287,6 +325,6 @@ Start-Process "$app\Update.exe" '--uninstall', '--silent' -Wait
 Start-Sleep 5
 if (Test-Path 'HKCU:\Software\Classes\.andromap') { throw 'Die Dateiendung ist nach der Deinstallation noch eingetragen.' }
 if (Test-Path $desktop) { throw 'Die Verknüpfung auf dem Desktop ist nach der Deinstallation noch da.' }
-if (Test-Path "$app\current\Andromedock.exe") { throw 'Die App ist nach der Deinstallation noch da.' }
+if (Test-Path $exe) { throw 'Die App ist nach der Deinstallation noch da.' }
 if (-not (Test-Path "$data\avd\spielstand.txt")) { throw 'Die Deinstallation hat Spielstände gelöscht.' }
 'Setup in Ordnung.'
