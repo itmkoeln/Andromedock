@@ -54,6 +54,8 @@ public sealed record AppSettings
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Andromedock", "settings.json");
 
     public LanguageChoice Language { get; init; } = LanguageChoice.System;
+    /// <summary>Andromedock beginnt im Wohnzimmer-Modus.</summary>
+    public bool OpensRoom { get; init; }
     /// <summary>Kennung der Person, die zuletzt gespielt hat, siehe People.</summary>
     public string Person { get; init; } = "";
     /// <summary>Version vor dem letzten Update, für den Weg zurück.</summary>

@@ -120,6 +120,7 @@ public partial class MainWindow
 
     private bool ConfirmRemoval(ApkInfo app)
     {
+        _room?.Close(); // die Rückfrage braucht das Hauptfenster
         ShowMainWindow();
         return MessageBox.Show(this,
         F($"{app.Label} wurde aus einer Datei installiert. Für die Installation aus dem Play Store muss diese Fassung samt Spielstand in Android entfernt werden.\n\nJetzt entfernen?"),
@@ -151,6 +152,7 @@ public partial class MainWindow
         StopButton.Content = T("Abbrechen");
         StopButton.Visibility = Visibility.Visible;
         WatchForEmulatorWindow();
+        if (_room is not null) _room.IsBusy = true;
         try
         {
             string? status = await action(new Progress<string>(SetStatus), _starting.Token);
@@ -165,6 +167,7 @@ public partial class MainWindow
                 _runs.Add(_run);
             }
             _fpsTimer.Start();
+            if (_room is not null) _room.IsBusy = false; // gibt das Spiel frei
             if (_game is { IsAlive: true })
             {
                 _game.Activate();
@@ -186,6 +189,7 @@ public partial class MainWindow
         {
             _starting.Dispose();
             _starting = null;
+            if (_room is not null) _room.IsBusy = false;
             if (!_session.IsRunning) StopWatchingWindow();
             ShowIdleButtons();
         }
@@ -366,5 +370,9 @@ public partial class MainWindow
         ReportButton.Visibility = Visibility.Visible;
     }
 
-    private void SetStatus(string text) => PlayStatus.Text = text;
+    private void SetStatus(string text)
+    {
+        PlayStatus.Text = text;
+        _room?.Say(text);
+    }
 }

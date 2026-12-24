@@ -17,6 +17,7 @@
 - Einstellungen je Spiel, dazu Arbeitsspeicher und Prozessorkerne wählbar
 - Profile für die Familie mit eigenem Google-Konto und eigenen Spielständen, für Kinder mit PIN und täglicher Spielzeit
 - Android auf ein anderes Laufwerk verschieben
+- Wohnzimmer-Modus: große Ansicht, ganz mit dem Gamepad bedienbar
 - Spielzeit in der Bibliothek
 - Bildschirmfoto (F8), Video mit Spielton (F9), auf Wunsch die letzten 30 Sekunden nachträglich (F10)
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
@@ -54,6 +55,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Settings per game, plus a choice of memory and processor cores
 - Family profiles with their own Google account and saved games, with PIN and daily time limit for children
 - Move Android to another drive
+- Living room mode: large view, fully usable with a gamepad
 - Play time in the library
 - Screenshot (F8), video with game sound (F9), optionally the last 30 seconds after the fact (F10)
 - Play Store and Android desktop, installed games appear in the library automatically

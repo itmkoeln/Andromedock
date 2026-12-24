@@ -22,6 +22,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         InitializePlay();
         InitializePeople();
+        Closed += (_, _) => _room?.Close();
         RefreshShortcuts();
         ShowHome();
         ApplyLock();

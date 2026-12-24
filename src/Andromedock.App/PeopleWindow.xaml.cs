@@ -43,6 +43,7 @@ public partial class PeopleWindow : Window
         ExtraButton.Visibility = child && _people.Find(current).MinutesPerDay > 0 ? Visibility.Visible : Visibility.Collapsed;
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
         ShowRows();
+        PadNavigator.Attach(this);
     }
 
     /// <summary>Gewählte Person, null ohne Wechsel.</summary>

@@ -14,6 +14,9 @@
                 <Button x:Name="HelpButton" DockPanel.Dock="Right" Content="&#xE897;" FontFamily="{StaticResource IconFont}" Padding="11,9" Margin="8,0,0,0"
                         ToolTip="{t:T 'Updates und Hilfe'}" AutomationProperties.Name="{t:T 'Updates und Hilfe'}"
                         Style="{StaticResource QuietButton}" Click="OnHelpClick" />
+                <Button x:Name="RoomButton" DockPanel.Dock="Right" Content="&#xE7F4;" FontFamily="{StaticResource IconFont}" Padding="11,9" Margin="8,0,0,0"
+                        ToolTip="{t:T 'Wohnzimmer-Modus: große Ansicht für Gamepad und Fernseher'}" AutomationProperties.Name="{t:T 'Wohnzimmer-Modus: große Ansicht für Gamepad und Fernseher'}"
+                        Style="{StaticResource QuietButton}" Click="OnRoomClick" />
                 <Button x:Name="PeopleButton" DockPanel.Dock="Right" Content="&#xE716;" FontFamily="{StaticResource IconFont}" Padding="11,9" Margin="8,0,0,0"
                         ToolTip="{t:T 'Personen'}" AutomationProperties.Name="{t:T 'Personen'}"
                         Style="{StaticResource QuietButton}" Click="OnPeopleClick" />
