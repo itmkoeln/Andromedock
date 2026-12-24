@@ -13,7 +13,7 @@
 - Android 14, 16 und 17, dazu Android 11 für alte 32-Bit-Spiele, bis 4K und mit der Bildwiederholrate des Monitors
 - Hochskalieren mit FSR 1 auf jeder Grafikkarte
 - Bedienleiste im Spiel, Vollbild, Kiosk-Modus
-- Tasten je Spiel belegen, auch mit Wischen, Schnellfeuer und Stick, und Belegungen teilen, Steuerung mit Xbox- und PlayStation-Gamepad
+- Tasten je Spiel belegen, auch mit Wischen, Schnellfeuer, Makros und Stick, und Belegungen teilen, Steuerung mit Xbox- und PlayStation-Gamepad
 - Einstellungen je Spiel, dazu Arbeitsspeicher und Prozessorkerne wählbar
 - Profile für die Familie mit eigenem Google-Konto und eigenen Spielständen, für Kinder mit PIN und täglicher Spielzeit (Testfunktion)
 - Android auf ein anderes Laufwerk verschieben (Testfunktion)
@@ -24,10 +24,10 @@
 - Zwei Spiele gleichzeitig in zwei Fenstern (Testfunktion)
 - Wohnzimmer-Modus: große Ansicht, ganz mit dem Gamepad bedienbar
 - Erfahrungen anderer auf der Seite jedes Spiels
-- Spielzeit in der Bibliothek
+- Spielzeit in der Bibliothek und als Übersicht der letzten sieben Tage
 - Bildschirmfoto (F8), Video mit Spielton (F9), auf Wunsch die letzten 30 Sekunden nachträglich (F10)
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
-- Sicherungen mit allen Spielständen, von selbst vor jedem Update, auch auf ein anderes Laufwerk
+- Sicherungen mit allen Spielständen, von selbst vor jedem Update, auch auf ein anderes Laufwerk oder als Datei für einen anderen PC (Testfunktion)
 - Updates auf Knopfdruck, wahlweise stabil oder als Vorschau
 - Oberfläche auf Deutsch und Englisch
 
@@ -57,7 +57,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Android 14, 16 and 17, plus Android 11 for old 32-bit games, up to 4K and at your monitor’s refresh rate
 - Upscaling with FSR 1 on any graphics card
 - Game bar, full screen, kiosk mode
-- Key mapping per game, including swipes, rapid fire and stick, and sharing of key mappings, Xbox and PlayStation gamepad support
+- Key mapping per game, including swipes, rapid fire, macros and stick, and sharing of key mappings, Xbox and PlayStation gamepad support
 - Settings per game, plus a choice of memory and processor cores
 - Family profiles with their own Google account and saved games, with PIN and daily time limit for children (experimental)
 - Move Android to another drive (experimental)
@@ -68,10 +68,10 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Two games at once in two windows (experimental)
 - Living room mode: large view, fully usable with a gamepad
 - What others report, on every game’s page
-- Play time in the library
+- Play time in the library and as an overview of the last seven days
 - Screenshot (F8), video with game sound (F9), optionally the last 30 seconds after the fact (F10)
 - Play Store and Android desktop, installed games appear in the library automatically
-- Backups including all saved progress, automatic before every update, also to another drive
+- Backups including all saved progress, automatic before every update, also to another drive or as a file for another PC (experimental)
 - One-click updates, stable or preview
 - German and English interface
 

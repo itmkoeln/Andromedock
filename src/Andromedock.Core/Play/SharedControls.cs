@@ -32,7 +32,8 @@ public sealed record SharedControls(string Package, string Game, IReadOnlyList<T
     private JsonObject ToJson()
     {
         // Vier Stellen sind auf 4K genauer als ein Bildpunkt.
-        var rounded = Bindings.Select(b => b with { X = Round(b.X), Y = Round(b.Y), ToX = b.ToX is { } x ? Round(x) : null, ToY = b.ToY is { } y ? Round(y) : null });
+        var rounded = Bindings.Select(b => b with { X = Round(b.X), Y = Round(b.Y), ToX = b.ToX is { } x ? Round(x) : null, ToY = b.ToY is { } y ? Round(y) : null,
+            Steps = b.Steps?.Select(s => s with { X = Round(s.X), Y = Round(s.Y) }).ToArray() });
         var json = new JsonObject
         {
             ["Format"] = Format, ["Version"] = Version, ["Package"] = Package, ["Game"] = CleanName(Game),

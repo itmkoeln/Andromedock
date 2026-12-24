@@ -88,6 +88,13 @@ public partial class MainWindow
         HomeButton.Visibility = !ReferenceEquals(view, LibraryView) && _library.Load().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private void OnPlayTimeClick(object sender, RoutedEventArgs e)
+    {
+        SavePlaytime(); // das laufende Spiel mitzählen
+        new PlayTimeWindow(_games, _library, Today) { Owner = this }.ShowDialog();
+        if (_atHome) ShowHome();
+    }
+
     private void OnHomeClick(object sender, RoutedEventArgs e) => ShowHome();
 
     private async void OnLibraryCardClick(object sender, RoutedEventArgs e)

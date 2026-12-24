@@ -6,7 +6,7 @@ using Andromedock.Core.Runtime;
 
 namespace Andromedock.Core.Play;
 
-public enum BackupKind { Manual, Weekly, BeforeRestore, BeforeUpdate }
+public enum BackupKind { Manual, Weekly, BeforeRestore, BeforeUpdate, Imported }
 
 /// <param name="Folder">Ordner der Sicherung.</param>
 /// <param name="Created">Ortszeit.</param>
@@ -17,10 +17,10 @@ public sealed record Backup([property: JsonIgnore] string Folder, DateTime Creat
 /// Es sind einfache Kopien: Der Inhalt ist von Android verschlüsselt und ließe sich nicht verkleinern.
 /// </summary>
 /// <param name="target">Vom Nutzer gewählter Ordner, etwa auf einem anderen Laufwerk. null = neben Android.</param>
-public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string? target = null)
+public sealed partial class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string? target = null)
 {
     public const int Keep = 3;
-    private const int KeepBeforeRestore = 2;
+    private const int KeepBeforeRestore = 2, KeepImported = 2;
     private const string InfoFile = "sicherung.json", Unfinished = ".unfertig", DataFile = "userdata-qemu.img.qcow2", FolderFormat = "yyyy-MM-dd HH-mm-ss";
     private const long Reserve = 2L << 30;
     private static readonly TimeSpan Week = TimeSpan.FromDays(7);
@@ -54,15 +54,15 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
     }
 
     /// <summary>
-    /// Was vor einem Update oder dem Zurückspielen von selbst entsteht, zählt jeweils extra.
+    /// Was vor einem Update oder dem Zurückspielen von selbst entsteht oder von einem anderen PC kommt, zählt jeweils extra.
     /// Sonst verdrängte es die Sicherungen, auf die sich der Nutzer verlässt.
     /// </summary>
-    private static int LimitOf(BackupKind kind) => kind switch { BackupKind.BeforeUpdate => 1, BackupKind.BeforeRestore => KeepBeforeRestore, _ => Keep };
+    private static int LimitOf(BackupKind kind) => kind switch { BackupKind.BeforeUpdate => 1, BackupKind.BeforeRestore => KeepBeforeRestore, BackupKind.Imported => KeepImported, _ => Keep };
 
-    public bool IsWeeklyDue(DateTime now) => HasData && !List().Any(b => b.Kind != BackupKind.BeforeRestore && now - b.Created < Week);
+    public bool IsWeeklyDue(DateTime now) => HasData && !List().Any(b => b.Kind is not (BackupKind.BeforeRestore or BackupKind.Imported) && now - b.Created < Week);
 
     /// <summary>Hat sich seit der letzten Sicherung etwas getan? Sonst wäre eine weitere nur doppelt.</summary>
-    public bool HasChanged => HasData && !List().Any(b => b.Created >= File.GetLastWriteTime(Path.Combine(Device, DataFile)));
+    public bool HasChanged => HasData && !List().Any(b => b.Kind != BackupKind.Imported && b.Created >= File.GetLastWriteTime(Path.Combine(Device, DataFile)));
 
     /// <summary>Behält danach nur die neuesten Sicherungen. Android muss beendet sein.</summary>
     public async Task<Backup> CreateAsync(BackupKind kind, DateTime now, IProgress<double>? progress = null, CancellationToken cancel = default)
@@ -78,7 +78,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
             var backup = new Backup(folder, now, bytes, kind);
             WriteInfo(temp, backup);
             Directory.Move(temp, folder);
-            foreach (var old in ListIn(Home).GroupBy(b => LimitOf(b.Kind)).SelectMany(g => g.Skip(g.Key))) TryDelete(old.Folder);
+            foreach (var old in ListIn(Home).GroupBy(b => b.Kind == BackupKind.Weekly ? BackupKind.Manual : b.Kind).SelectMany(g => g.Skip(LimitOf(g.Key)))) TryDelete(old.Folder);
             CleanUp();
             return backup;
         }
@@ -96,6 +96,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         {
             await CopyAsync(backup.Folder, Staging, progress, cancel);
             File.Delete(Path.Combine(Staging, InfoFile));
+            Relocate(Staging, foreign: false); // die Sicherung liegt vielleicht auf einem Laufwerk, das zwei PCs benutzen
         }
         catch { TryDelete(Staging); throw; }
 
@@ -201,11 +202,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         var files = Files(from).ToList();
         long total = files.Sum(f => f.Length), done = 0;
         Directory.CreateDirectory(to);
-        var drive = AndroidMove.DriveOf(to);
-        if (drive?.DriveFormat == "FAT32" && files.Exists(f => f.Length > uint.MaxValue))
-            throw new PlayException(T("Dieses Laufwerk ist mit FAT32 formatiert und kann keine Dateien über 4 GB speichern. Nimm eins mit NTFS oder exFAT."));
-        if (drive?.AvailableFreeSpace < total + Reserve)
-            throw new PlayException(F($"Auf dem Laufwerk ist zu wenig Platz. Die Kopie braucht {total / 1e9:0.0} GB."));
+        CheckSpace(to, total, files.Count == 0 ? 0 : files.Max(f => f.Length));
 
         byte[] buffer = new byte[4 << 20];
         foreach (var file in files)
@@ -226,6 +223,15 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         }
         if (done != total) throw new IOException(T("Die Dateien haben sich während des Kopierens geändert. Versuche es noch einmal."));
         return total;
+    }
+
+    private static void CheckSpace(string folder, long total, long largest)
+    {
+        var drive = AndroidMove.DriveOf(folder);
+        if (drive?.DriveFormat == "FAT32" && largest > uint.MaxValue)
+            throw new PlayException(T("Dieses Laufwerk ist mit FAT32 formatiert und kann keine Dateien über 4 GB speichern. Nimm eins mit NTFS oder exFAT."));
+        if (drive?.AvailableFreeSpace < total + Reserve)
+            throw new PlayException(F($"Auf dem Laufwerk ist zu wenig Platz. Die Kopie braucht {total / 1e9:0.0} GB."));
     }
 
     /// <summary>

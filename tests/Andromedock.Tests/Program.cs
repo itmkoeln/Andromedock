@@ -1,9 +1,11 @@
+using System.IO.Compression;
 using System.Text;
 using Andromedock.Core;
 using Andromedock.Core.Apk;
 using Andromedock.Core.Play;
 using Andromedock.Core.Runtime;
 using Andromedock.Core.Setup;
+using Andromedock.Tests;
 using static Andromedock.Tests.Fixtures;
 
 Console.OutputEncoding = Encoding.UTF8;
@@ -516,6 +518,165 @@ Test("Steuerung: Einrasten, Schnellfeuer, Wischen und Stick", () =>
     mapper.Change("Key:49", true, 0);
     Equal("200,850,1- 100,100,2-", Show(mapper.ReleaseAll()));
     Equal("", Show(mapper.MovePadStick(0.1, 0.1)));
+});
+
+Test("Makro: tippt der Reihe nach, einmal je Druck", () =>
+{
+    var macro = new TouchBinding("Key:49", 0.1, 0.1) { Kind = BindingKind.Macro, Steps = [new(0.2, 0.2, 100), new(0.3, 0.3, 500)] };
+    string Show(IEnumerable<Contact> touches) => string.Join(" ", touches.Select(t => $"{t.X},{t.Y},{t.Finger}{(t.Down ? "+" : "-")}"));
+    var mapper = new TouchMapper([macro, new("Key:50", 0.9, 0.9)], 1000, 1000);
+    Equal("100,100,1+", Show(mapper.Change("Key:49", true, 0)));
+    Equal("", Show(mapper.Change("Key:49", false, 10)));
+    var seen = new List<string>();
+    for (long t = 10; mapper.IsMoving; t += 10)
+    {
+        if (t == 200) Equal("900,900,2+", Show(mapper.Change("Key:50", true, t))); // andere Tasten gehen nebenher
+        if (t == 210) Equal("", Show(mapper.Change("Key:49", true, t))); // mittendrin beginnt es nicht von vorn
+        if (mapper.Tick(t) is { Length: > 0 } touches) seen.Add($"{t}: {Show(touches)}");
+        True(t < 5000);
+    }
+    Equal("60: 100,100,1- | 100: 200,200,1+ | 160: 200,200,1- | 600: 300,300,1+ | 660: 300,300,1-", string.Join(" | ", seen));
+    mapper.Change("Key:49", false, 1000);
+    Equal("100,100,1+", Show(mapper.Change("Key:49", true, 1000)));
+    Equal("900,900,2- 100,100,1-", Show(mapper.ReleaseAll().OrderByDescending(t => t.Finger)));
+
+    var store = new ControlStore(Path.Combine(temp, Path.GetRandomFileName()));
+    TouchBinding Wrong(int key, params MacroStep[] steps) => macro with { Input = $"Key:{key}", Steps = steps };
+    True(store.TrySave("a.b", [macro, Wrong(50), Wrong(51, new MacroStep(2, 0, 100)), Wrong(52, new MacroStep(0, 0, 1)), Wrong(53, [.. Enumerable.Repeat(new MacroStep(0, 0, 100), 12)]),
+        macro with { Input = "Key:54", Kind = BindingKind.Hold }, macro with { Input = "Key:55", ToX = 0.1, ToY = 0.2 }]));
+    True(store.Load("a.b") is [{ Kind: BindingKind.Macro, Steps: { Length: 2 } saved }] && saved.SequenceEqual(macro.Steps));
+    True(SharedControls.Read(new SharedControls("a.b", "Spiel", [macro]).Write()).Bindings is [{ Steps: { } shared }] && shared.SequenceEqual(macro.Steps));
+    var most = Enumerable.Range(0, ControlStore.Limit).Select(i => Wrong(60 + i, [.. Enumerable.Repeat(new MacroStep(0.1234, 0.1234, 10000), TouchBinding.MaxSteps)])).ToList();
+    True(System.Text.Encoding.UTF8.GetByteCount(new SharedControls("a.b", "Spiel", most).Write()) <= SharedControls.MaxFileBytes);
+});
+
+Test("Spielzeit: je Tag und Woche, ältere Angaben bleiben", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    var games = new GameStore(Path.Combine(home, "games"));
+    var library = new LibraryStore(Path.Combine(home, "library"));
+    var today = new DateOnly(2026, 12, 24);
+    True(PlayTime.Load(games, library, today) is { Week: 0, Games.Count: 0, Days.Count: 7 });
+    library.TrySave(new LibraryEntry(App(), 34, DateTime.UtcNow));
+    games.TryUpdate("a.b", g => g with { PlayedSeconds = 7200 }); // schon vor der Zählung je Tag
+    games.TryUpdate("a.b", g => g.Add(60, today.AddDays(-70)).Add(60, today.AddDays(-7)).Add(60, today.AddDays(-6)).Add(60, today).Add(60, today));
+    games.TryUpdate("c.d", g => g.Add(600, today.AddDays(-1)));
+    games.TryUpdate("e.f", g => g.Add(59, today));
+    True(games.Load("a.b") is { PlayedSeconds: 7500, Days.Count: 3 }); // der erste Tag ist zu alt
+    var time = PlayTime.Load(games, library, today);
+    Equal("c.d 600 600, A 7500 180", string.Join(", ", time.Games.Select(g => $"{g.Name} {g.Total} {g.Week}")));
+    Equal("60 0 0 0 0 600 179", string.Join(" ", time.Days.Select(d => d.Seconds)));
+    Equal(today, time.Days[^1].Day);
+    File.WriteAllText(Path.Combine(home, "games", "c.d.json"), """{ "PlayedSeconds": 600, "Days": { "gestern": 5, "2026-12-24": 90 } }""");
+    True(games.Load("c.d").PlayedSeconds == 600);
+    True(games.TryUpdate("a.b", g => g.WithoutTime()) && games.Load("a.b") == new GameData());
+});
+
+Test("Sicherung als Datei: auf einem anderen PC einlesen und zurückspielen", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, file = Path.Combine(home, "x.andromedock");
+    var profile = AndroidProfile.Android14;
+    AndroidSdk Pc(string name, string person) => new(Path.Combine(home, name, "sdk"), Path.Combine(home, name, "avd"), person);
+    string DeviceOf(AndroidSdk sdk, string? config)
+    {
+        string folder = Directory.CreateDirectory(Path.GetDirectoryName(sdk.AvdConfig(profile))!).FullName;
+        if (config is not null) File.WriteAllText(Path.Combine(folder, "config.ini"), config);
+        Directory.CreateDirectory(sdk.PackagePath(profile.SystemImage));
+        File.WriteAllText(Path.Combine(sdk.PackagePath(profile.SystemImage), "vendor.img"), "");
+        return folder;
+    }
+    // Kopf wie vom Emulator: Name der Vorlage am Ende des ersten Blocks, danach der Inhalt.
+    void Disk(string path, string backing, int version = 3, byte features = 0)
+    {
+        byte[] name = System.Text.Encoding.UTF8.GetBytes(backing), disk = new byte[(1 << 16) + 4];
+        new byte[] { 0x51, 0x46, 0x49, 0xFB, 0, 0, 0, (byte)version }.CopyTo(disk, 0);
+        (disk[14], disk[15], disk[18], disk[19], disk[23], disk[79]) = (2, 0, (byte)(name.Length >> 8), (byte)name.Length, 16, features);
+        name.CopyTo(disk, 512);
+        "ENDE"u8.CopyTo(disk.AsSpan(1 << 16));
+        File.WriteAllBytes(path, disk);
+    }
+    string data = "userdata-qemu.img.qcow2";
+
+    var (first, second) = (Pc("eins", ""), Pc("zwei mit einem viel längeren Namen", "mia"));
+    string device = DeviceOf(first, "eins");
+    Disk(Path.Combine(device, data), @"C:\Users\Jörg\avd\andromedock-34.avd\userdata-qemu.img");
+    Disk(Path.Combine(device, "vendor.img.qcow2"), "/alt/sdk/system-images/vendor.img");
+    foreach (string name in new[] { "userdata-qemu.img", "hardware-qemu.ini", "emu-launch-params.txt" }) File.WriteAllText(Path.Combine(device, name), "eins");
+    Directory.CreateDirectory(Path.Combine(device, "data", "misc"));
+    File.WriteAllText(Path.Combine(device, "data", "misc", "a.txt"), "tief");
+    var backups = new DeviceBackup(first, profile);
+    var own = backups.CreateAsync(BackupKind.Manual, new DateTime(2026, 12, 20)).Result;
+    double done = 0;
+    backups.ExportAsync(own, file, new Direct(p => done = p)).Wait();
+    True(done == 1 && Directory.GetFiles(home).Length == 1);
+    Equal("Andromedock Android 14 2026-12-20.andromedock", backups.FileNameOf(own));
+    using (var zip = ZipFile.OpenRead(file)) Equal("andromedock.json data/misc/a.txt userdata-qemu.img userdata-qemu.img.qcow2 vendor.img.qcow2", string.Join(" ", zip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal)));
+
+    string Refused(Func<Task> action)
+    {
+        try { action().GetAwaiter().GetResult(); }
+        catch (PlayException e) { return e.Message; }
+        throw new Exception("Es wurde kein Fehler gemeldet.");
+    }
+    var there = new DeviceBackup(second, profile);
+    True(Refused(() => there.ImportAsync(file, DateTime.Now)).Contains("noch nicht eingerichtet"));
+    string target = DeviceOf(second, "zwei");
+    True(Refused(() => new DeviceBackup(second, AndroidProfile.Android16).ImportAsync(file, DateTime.Now)).Contains("gehört zu Android 14"));
+    File.WriteAllText(Path.Combine(target, data), "bisher");
+    var imported = there.ImportAsync(file, DateTime.Now).Result;
+    True(imported.Kind == BackupKind.Imported && there.List().Single() == imported && there.HasChanged && there.IsWeeklyDue(new DateTime(2026, 12, 21)));
+    Equal("bisher", File.ReadAllText(Path.Combine(target, data))); // erst Zurückspielen ändert etwas
+    there.RestoreAsync(imported, DateTime.Now).Wait();
+    Equal("zwei", File.ReadAllText(Path.Combine(target, "config.ini")));
+    Equal("tief", File.ReadAllText(Path.Combine(target, "data", "misc", "a.txt")));
+    Equal(Path.Combine(target, "userdata-qemu.img"), Qcow2.BackingOf(Path.Combine(target, data)));
+    Equal(Path.Combine(second.PackagePath(profile.SystemImage), "vendor.img"), Qcow2.BackingOf(Path.Combine(target, "vendor.img.qcow2")));
+    True(File.ReadAllBytes(Path.Combine(target, data))[^4..].SequenceEqual("ENDE"u8.ToArray()));
+    True(there.List().Count(b => b.Kind == BackupKind.BeforeRestore) == 1);
+
+    // Eingelesene verdrängen keine eigenen.
+    for (int day = 1; day <= 3; day++) there.CreateAsync(BackupKind.Manual, new DateTime(2027, 1, day)).Wait();
+    there.ImportAsync(file, DateTime.Now).Wait();
+    there.ImportAsync(file, DateTime.Now).Wait();
+    there.CreateAsync(BackupKind.Weekly, new DateTime(2027, 1, 4)).Wait();
+    Equal("BeforeRestore 1, Imported 2, Manual 2, Weekly 1", string.Join(", ", there.List().GroupBy(b => b.Kind).OrderBy(g => $"{g.Key}").Select(g => $"{g.Key} {g.Count()}")));
+
+    // Fremde oder beschädigte Dateien richten nichts an.
+    int before = there.List().Count;
+    void Broken(Action<ZipArchive> change)
+    {
+        string copy = Path.Combine(home, "kaputt.andromedock");
+        File.Copy(file, copy, overwrite: true);
+        using (var zip = ZipFile.Open(copy, ZipArchiveMode.Update)) change(zip);
+        True(Refused(() => there.ImportAsync(copy, DateTime.Now)).Contains("beschädigt"));
+        Equal(before, there.List().Count);
+        True(!Directory.EnumerateDirectories(there.Home, "*.unfertig").Any());
+    }
+    string Text(ZipArchive zip) { using var reader = new StreamReader(zip.GetEntry("andromedock.json")!.Open()); return reader.ReadToEnd(); }
+    void Replace(ZipArchive zip, string name, byte[] content) { zip.GetEntry(name)?.Delete(); using var stream = zip.CreateEntry(name).Open(); stream.Write(content); }
+    Broken(zip => zip.GetEntry("andromedock.json")!.Delete());
+    Broken(zip => zip.GetEntry("userdata-qemu.img")!.Delete());
+    Broken(zip => Replace(zip, "userdata-qemu.img", "zwei"u8.ToArray()));
+    Broken(zip => Replace(zip, "userdata-qemu.img", new byte[5000]));
+    Broken(zip => Replace(zip, "andromedock.json", System.Text.Encoding.UTF8.GetBytes(Text(zip).Replace("data/misc/a.txt", "../../boese.txt"))));
+    File.WriteAllText(Path.Combine(home, "text.andromedock"), "kein Archiv");
+    True(Refused(() => there.ImportAsync(Path.Combine(home, "text.andromedock"), DateTime.Now)).Contains("beschädigt"));
+    foreach (var (backing, features) in new[] { (@"C:\Windows\win.ini", (byte)0), ("/etc/passwd", (byte)0), ("userdata-qemu.img.qcow2", (byte)0), ("/x/userdata-qemu.img", (byte)4) })
+    {
+        // Eine Platte, die eine Datei dieses PCs als Vorlage nennt, könnte sie in Android sichtbar machen.
+        string evil = Path.Combine(home, "boese.andromedock");
+        Disk(Path.Combine(own.Folder, data), backing, features: features);
+        backups.ExportAsync(own, evil).Wait();
+        True(Refused(() => there.ImportAsync(evil, DateTime.Now)).Contains("beschädigt"));
+    }
+    foreach (string name in new[] { "../a", "a/../b", "/a", @"a\b", "C:/a", "a:b", "a.", "a//b", "config.ini", "Sicherung.json", "", ".." }) True(!DeviceBackup.IsSafe(name));
+    True(DeviceBackup.IsSafe("a/b-c_1.img.qcow2"));
+
+    using var stopped = new CancellationTokenSource();
+    stopped.Cancel();
+    try { backups.ExportAsync(own, Path.Combine(home, "nie.andromedock"), null, stopped.Token).GetAwaiter().GetResult(); throw new Exception("nicht abgebrochen"); }
+    catch (OperationCanceledException) { }
+    True(!Directory.EnumerateFiles(home, "nie*").Any());
 });
 
 Test("Aufnahme: Dateinamen, Größe, lückenloser Ton", () =>

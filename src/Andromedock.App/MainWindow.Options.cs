@@ -216,6 +216,6 @@ public partial class MainWindow
     {
         if (_countedPackage is not { } package || _uncounted <= 0) return;
         double seconds = _uncounted;
-        if (_games.TryUpdate(package, g => g with { PlayedSeconds = g.PlayedSeconds + seconds })) _uncounted = 0;
+        if (_games.TryUpdate(package, g => g.Add(seconds, Today))) _uncounted = 0;
     }
 }

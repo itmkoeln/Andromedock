@@ -112,6 +112,7 @@ internal static class Program
         CheckErrors();
         CheckHotkeys();
         CheckBackups();
+        CheckPlayTime();
         CheckReport();
         CheckUpscaling();
         CheckRecording();
@@ -181,12 +182,20 @@ internal static class Program
         editor.Kind = BindingKind.Rapid;
         editor.Place(0.5, 0.2);
         editor.Assign("Key:50");
+        editor.Kind = BindingKind.Macro;
+        Check(((UIElement)editor.FindName("PausePanel")).IsVisible, "Beim Makro fehlt die Pause.");
+        editor.Place(0.1, 0.1);
+        editor.Assign("Key:51"); // eine Stelle ist noch kein Makro
+        editor.Place(0.2, 0.2);
+        editor.Place(0.3, 0.3);
+        editor.Assign("Key:51");
+        Check(editor.Bindings[^1] is { Kind: BindingKind.Macro, Steps: [{ X: 0.2, Wait: 300 }, { X: 0.3 }] }, "Das Makro stimmt nicht.");
         editor.Kind = BindingKind.Stick;
         editor.Place(0.2, 0.8);
         editor.Assign("Key:70"); // F ist kein Stick
         editor.Assign("Key:87");
         Wait(200);
-        Check(string.Join(" ", editor.Bindings.Select(b => $"{b.Input}/{b.Kind}")) == "Key:49/Swipe Key:50/Rapid Stick:Wasd/Stick", "Die neuen Arten der Belegung stimmen nicht.");
+        Check(string.Join(" ", editor.Bindings.Select(b => $"{b.Input}/{b.Kind}")) == "Key:49/Swipe Key:50/Rapid Key:51/Macro Stick:Wasd/Stick", "Die neuen Arten der Belegung stimmen nicht.");
         input.Use(editor.Bindings);
         editor.Close();
         game.Activate();
@@ -645,6 +654,25 @@ internal static class Program
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern void mouse_event(uint flags, uint x, uint y, uint data, nuint extra);
 
+    private static void CheckPlayTime()
+    {
+        string home = Directory.CreateTempSubdirectory("andromedock-").FullName;
+        var (games, today) = (new GameStore(Path.Combine(home, "games")), new DateOnly(2026, 12, 24));
+        games.TryUpdate("a.b", g => g.Add(1800, today.AddDays(-1)).Add(3600, today));
+        var window = new PlayTimeWindow(games, new LibraryStore(Path.Combine(home, "library")), today);
+        window.Show();
+        window.UpdateLayout();
+        string heading() => ((TextBlock)window.FindName("Heading")).Text;
+        Check(heading().EndsWith("1 Std. 30 Min."), $"Falsche Spielzeit: {heading()}");
+        Check(((ItemsControl)window.FindName("Days")).Items is [.., DayRow { Height: 50 }, DayRow { Height: 100, Name: "Do" }], "Die Balken stimmen nicht.");
+        Check(((ItemsControl)window.FindName("Games")).Items is [PlayedRow { Name: "a.b", Total: "1 Std. 30 Min." }], "Das Spiel fehlt.");
+        window.Clear();
+        Check(((ItemsControl)window.FindName("Games")).Items.Count == 0 && heading().EndsWith("0 Min."), "Zurücksetzen wirkt nicht.");
+        window.Close();
+        Directory.Delete(home, true);
+        Console.WriteLine("Spielzeit in Ordnung.");
+    }
+
     private static void CheckBackups()
     {
         string home = Directory.CreateTempSubdirectory("andromedock-").FullName;
@@ -661,6 +689,20 @@ internal static class Program
         Check(((ItemsControl)window.FindName("Items")).Items.Count == 1, "Die Sicherung steht nicht in der Liste.");
         window.UpdateLayout();
         Check(Buttons(window).Count(b => b.IsVisible && b.Content is "Zurückspielen" or "Löschen") == 2, "Die Knöpfe der Sicherung fehlen.");
+        string file = Path.Combine(home, "x.andromedock");
+        string status() => ((TextBlock)window.FindName("Status")).Text;
+        running = true; // beides geht, während Android läuft
+        window.Dispatcher.InvokeAsync(() => window.ExportAsync(backups.List()[0], file));
+        Wait(1000);
+        Check(File.Exists(file), $"Die Sicherung ließ sich nicht als Datei speichern: {status()}");
+        File.WriteAllText(sdk.AvdConfig(AndroidProfile.Android14), "");
+        window.Dispatcher.InvokeAsync(() => window.ImportAsync(file));
+        Wait(1000);
+        Check(backups.List().Count(b => b.Kind == BackupKind.Imported) == 1 && ((ItemsControl)window.FindName("Items")).Items.Count == 2, $"Die Datei ließ sich nicht einlesen: {status()}");
+        window.Dispatcher.InvokeAsync(() => window.ImportAsync(sdk.AvdConfig(AndroidProfile.Android14)));
+        Wait(500);
+        Check(status().Contains("beschädigt"), $"Eine falsche Datei fällt nicht auf: {status()}");
+        running = false;
         window.Close();
         Directory.Delete(home, true);
     }

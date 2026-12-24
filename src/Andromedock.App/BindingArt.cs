@@ -22,7 +22,14 @@ internal static class BindingArt
             if (binding.Kind == BindingKind.Swipe) AddArrow(board, at, to);
             else AddRing(board, at, (to - at).Length);
         }
-        var text = new TextBlock { Text = name + binding.Kind switch { BindingKind.Latch => " ⏺", BindingKind.Rapid => " ⁝⁝", _ => "" }, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        for (var (i, from) = (0, at); i < binding.Steps?.Length; i++)
+        {
+            var to = OnBoard(board, binding.Steps[i].X, binding.Steps[i].Y);
+            AddShape(board, new Line { X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y });
+            AddNumber(board, to, i + 2);
+            from = to;
+        }
+        var text = new TextBlock { Text = name + binding.Kind switch { BindingKind.Latch => " ⏺", BindingKind.Rapid => " ⁝⁝", BindingKind.Macro => " · 1", _ => "" }, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         text.SetResourceReference(TextBlock.ForegroundProperty, waiting ? "Ink" : "OnAccent");
         var mark = new Border
         {
@@ -48,6 +55,19 @@ internal static class BindingArt
         var head = to - way * 16;
         AddShape(board, new Line { X1 = from.X, Y1 = from.Y, X2 = head.X, Y2 = head.Y });
         AddShape(board, new Polyline { Points = [to - way * 18 + side * 10, to, to - way * 18 - side * 10] });
+    }
+
+    private static void AddNumber(Canvas board, Point at, int number)
+    {
+        const double size = 28;
+        var text = new TextBlock { Text = $"{number}", FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "OnAccent");
+        var mark = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), IsHitTestVisible = false, Child = text };
+        mark.SetResourceReference(Border.BackgroundProperty, "Accent");
+        Canvas.SetLeft(mark, at.X - size / 2);
+        Canvas.SetTop(mark, at.Y - size / 2);
+        Panel.SetZIndex(mark, 1); // über den Linien
+        board.Children.Add(mark);
     }
 
     private static void AddRing(Canvas board, Point center, double radius)
