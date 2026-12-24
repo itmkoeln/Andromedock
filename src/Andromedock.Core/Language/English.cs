@@ -278,6 +278,8 @@ internal static class English
         ["Entfernt Eintrag und Verknüpfung. Das Spiel und dein Spielstand bleiben in Android."] = "Removes the entry and the shortcut. The game and your progress stay in Android.",
         ["Die Sprache wechselt, sobald du Android beendest und Andromedock neu startest."] = "The language changes once you close Android and restart Andromedock.",
         ["Sprache"] = "Language",
+        ["Belegte Tasten im Spiel anzeigen"] = "Show mapped keys in the game",
+        ["Für dieses Spiel ist noch nichts belegt."] = "Nothing is mapped for this game yet.",
         ["Andromedock braucht einen Prozessor von Intel oder AMD. Auf PCs mit ARM-Prozessor läuft Googles Emulator noch nicht."] = "Andromedock needs an Intel or AMD processor. Google’s emulator does not run on PCs with an ARM processor yet.",
         ["Dieses Windows ist zu alt. Andromedock braucht Windows 11 oder Windows 10 ab Version 2004."] = "This Windows is too old. Andromedock needs Windows 11 or Windows 10 version 2004 or later.",
         ["Android braucht mindestens 8 GB Arbeitsspeicher, dieser PC hat {0:0}."] = "Android needs at least 8 GB of memory, this PC has {0:0}.",

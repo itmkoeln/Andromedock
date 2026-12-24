@@ -95,6 +95,7 @@ internal static class Program
         CheckPeople();
         CheckRoom();
         CheckExperience();
+        CheckKeys();
         CheckBackups();
         CheckReport();
         CheckUpscaling();
@@ -192,6 +193,30 @@ internal static class Program
         Check(typed.Text == "21", "Belegte Tasten kommen noch im Fenster an.");
         Console.WriteLine($"Wischen mit {swipe.Split(' ').Length} Berührungen, Schnellfeuer {rapid.Split('-').Length - 1} Mal in 0,4 s.");
         game.Close();
+    }
+
+    private static void CheckKeys()
+    {
+        var under = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Left = 60, Top = 60, Width = 400, Height = 300, Background = Brushes.White, Topmost = true };
+        under.Show();
+        var screen = new PixelRect(60, 60, 460, 360);
+        var keys = new KeyOverlay();
+        keys.Use([new TouchBinding("Key:49", 0.5, 0.5), new TouchBinding("Pad:X", 0.2, 0.5) { Kind = BindingKind.Swipe, ToX = 0.8, ToY = 0.5 }]);
+        keys.Update(screen, visible: true);
+        Wait(400);
+        nint handle = new WindowInteropHelper(keys).Handle;
+        Check(EmulatorWindow.BoundsOf(handle) == screen, $"Die Tasten liegen falsch: {EmulatorWindow.BoundsOf(handle)}");
+        var names = ((Canvas)keys.Content).Children.OfType<Border>().Select(b => ((TextBlock)b.Child).Text);
+        Check(string.Join(" ", names) is "1 X" or "1 □", $"Falsche Beschriftung: {string.Join(" ", names)}");
+        Check(WindowFromPoint(260, 210) != handle, "Klicks landen auf den eingeblendeten Tasten statt im Spiel.");
+        keys.Update(screen, visible: false);
+        Check(!keys.IsVisible, "Die Tasten bleiben stehen, obwohl das Spiel nicht vorn ist.");
+        keys.Use([]);
+        keys.Update(screen, visible: true);
+        Check(!keys.IsVisible, "Ohne Belegung erscheint ein leeres Fenster.");
+        keys.Close();
+        under.Close();
+        Console.WriteLine("Eingeblendete Tasten in Ordnung.");
     }
 
     private static void CheckExperience()

@@ -22,6 +22,7 @@ public partial class MainWindow
     private void InitializeGame(AppSettings settings)
     {
         (_ownWindow, _fullscreen, _keepReplay) = (settings.OwnWindow, settings.Fullscreen, settings.KeepReplay);
+        _showsKeys = settings.ShowsKeys;
         (_keepReplay ? ReplayOn : ReplayOff).IsChecked = true;
         (_ownWindow ? WindowOwn : WindowEmulator).IsChecked = true;
         _windowTimer.Tick += OnWindowTick;
@@ -56,6 +57,7 @@ public partial class MainWindow
             // Erst wenn das Spiel offen ist, während des Hochfahrens richtet der Emulator sein Fenster noch selbst ein.
             if (_starting is null && _run is not null) _game.SetFullscreen(_fullscreen || _room is not null);
             UpdateReplay();
+            UpdateKeys();
             return;
         }
 
