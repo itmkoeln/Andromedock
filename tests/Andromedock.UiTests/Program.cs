@@ -96,6 +96,7 @@ internal static class Program
         CheckRoom();
         CheckExperience();
         CheckKeys();
+        CheckFiles();
         CheckBackups();
         CheckReport();
         CheckUpscaling();
@@ -193,6 +194,24 @@ internal static class Program
         Check(typed.Text == "21", "Belegte Tasten kommen noch im Fenster an.");
         Console.WriteLine($"Wischen mit {swipe.Split(' ').Length} Berührungen, Schnellfeuer {rapid.Split('-').Length - 1} Mal in 0,4 s.");
         game.Close();
+    }
+
+    private static void CheckFiles()
+    {
+        var stored = new List<AndroidFile> { new("/sdcard/Download/Bild.png", 1500, DateTime.Now), new("/sdcard/DCIM/Film.mp4", 25_000_000, DateTime.Now) };
+        var sent = new List<string>();
+        var window = new FilesWindow(() => Task.FromResult<IReadOnlyList<AndroidFile>>([.. stored]),
+            (files, _) => { sent.AddRange(files); stored.Add(new("/sdcard/Download/neu.txt", 1, DateTime.Now)); return Task.CompletedTask; }, (_, _) => throw new PlayException("voll"));
+        window.Show();
+        Wait(300);
+        var list = (ItemsControl)window.FindName("Files");
+        Check(list.Items.Count == 2 && Buttons(list).Count() == 2, "Die Dateien aus Android fehlen.");
+        Finish(window.SendAsync([Path.GetTempPath()]));
+        Check(sent.Count == 0, "Ein ganzer Ordner wurde kopiert.");
+        Finish(window.SendAsync([@"C:\neu.txt"]));
+        Check(sent.Count == 1 && list.Items.Count == 3, "Nach dem Kopieren zeigt die Liste die neue Datei nicht.");
+        window.Close();
+        Console.WriteLine("Dateien in Ordnung.");
     }
 
     private static void CheckKeys()

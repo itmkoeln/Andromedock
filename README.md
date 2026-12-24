@@ -29,6 +29,7 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Bildschirmfoto (F8), Aufnahme mit Spielton (F9)** und auf Wunsch die letzten 30 Sekunden nachträglich (F10). Bilder und Videos liegen in den Windows-Ordnern „Bilder“ und „Videos“ unter `Andromedock`.
 - **Erfahrungen anderer** auf der Seite jedes Spiels: läuft es, mit welchem Android, woran hakt es. Eigene über „Erfahrung teilen“.
 - **Tasten einblenden:** zeigt die Belegung halb durchsichtig im Spiel, an und aus über die Bedienleiste. Auf Aufnahmen ist sie nicht zu sehen.
+- **Dateien austauschen:** ins Fenster ziehen, sie landen in den Downloads von Android. Bilder, Videos und Downloads lassen sich über „Dateien“ zurückholen.
 - **Belegungen teilen** als `.andromap`-Datei oder über die Liste in der App.
 - **Einstellungen je Spiel:** „Gilt für: Nur dieses Spiel“ merkt sich Auflösung, Bildrate, Ton, Hochskalieren, Kiosk, Arbeitsspeicher und Kerne für dieses Spiel.
 - **Spielzeit** in der Bibliothek, gezählt wird nur, solange das Spiel Bilder zeichnet.

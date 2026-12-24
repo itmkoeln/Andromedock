@@ -139,7 +139,7 @@ public partial class MainWindow : Window
 
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        bool accepted = DroppedApp(e) is not null;
+        bool accepted = DroppedApp(e) is not null || CanSend(e);
         e.Effects = accepted ? DragDropEffects.Copy : DragDropEffects.None;
         DropFrame.Visibility = accepted ? Visibility.Visible : Visibility.Collapsed;
         e.Handled = true;
@@ -151,7 +151,11 @@ public partial class MainWindow : Window
     {
         DropFrame.Visibility = Visibility.Collapsed;
         if (DroppedApp(e) is { } path) await OpenAsync(path);
+        else if (CanSend(e)) OpenFiles((string[])e.Data.GetData(DataFormats.FileDrop));
     }
+
+    /// <summary>Alles, was keine App und keine Belegung ist, geht als Datei nach Android.</summary>
+    private bool CanSend(DragEventArgs e) => !IsLocked && _session.IsRunning && _starting is null && e.Data.GetDataPresent(DataFormats.FileDrop);
 
     private static string? DroppedApp(DragEventArgs e) => (e.Data.GetData(DataFormats.FileDrop) as string[])?
         .FirstOrDefault(f => IsMapping(f) || ApkReader.SupportedExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
