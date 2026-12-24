@@ -95,7 +95,7 @@ public sealed record AppSettings
     /// <summary>Arbeitsspeicher für Android. 0 = passend zum PC.</summary>
     public int RamGb { get; init; }
     /// <summary>Prozessorkerne für Android. 0 = passend zum PC.</summary>
-    public int Cores { get; init; }
+    public int Cores { get; init => field = Math.Clamp(value, 0, Play.HardwarePlan.MaxCores); }
 
     /// <summary>Angaben einer neueren Version. Sie bleiben erhalten, wenn man vorübergehend zu dieser zurückgeht.</summary>
     [JsonExtensionData]
