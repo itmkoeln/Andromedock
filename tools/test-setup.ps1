@@ -111,6 +111,7 @@ Save-Screen start
 # Sprache umschalten: Die App startet dabei neu. Danach zurück, damit der Rest auf Englisch weitergeht.
 foreach ($step in @(@('GermanLanguage', 'Ohne Anleitung weiter'), @('EnglishLanguage', 'Continue without guide'))) {
     $old = $process
+    Push-Button 'HelpButton'
     (Wait-Element $step[0]).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     if (-not $old.WaitForExit(15000)) { throw 'Die App startet beim Sprachwechsel nicht neu.' }
     foreach ($i in 1..30) { $process = Get-Process Andromedock* -ErrorAction SilentlyContinue | Where-Object Id -ne $old.Id | Select-Object -First 1; if ($process) { break }; Start-Sleep 1 }
@@ -153,6 +154,16 @@ Push-Button 'AboutButton'
 "Über: $((Wait-Element 'VersionText').Current.Name), $((Wait-Element 'CopyrightText').Current.Name)"
 Assert-English Über
 Save-Screen ueber
+Push-Button 'CloseButton'
+Push-Button 'TestButton'
+Wait-Element 'spielstand-Works' | Out-Null
+Assert-English Testrunde
+Save-Screen testrunde
+Select-Choice 'spielstand-Works'
+Start-Sleep 1
+if ((Get-Content "$data\testrunde.json" -Raw | ConvertFrom-Json).Results.spielstand.Verdict -ne 'Works') { throw 'Die Antwort der Testrunde wurde nicht gespeichert.' }
+Remove-Item "$data\testrunde.json"
+'Testrunde in Ordnung.'
 $process | Stop-Process -Force
 $process.WaitForExit()
 
@@ -160,6 +171,7 @@ $process.WaitForExit()
 dotnet run --project tests/Andromedock.Tests -c Release --no-build -- --write-library "$data\library"
 $process = Start-Process $exe -PassThru
 Push-Button 'SettingsButton'
+Push-Button 'MoreButton'
 Wait-Element 'SoundDirect' | Out-Null
 Start-Sleep 2
 Assert-English Bibliothek
@@ -182,7 +194,7 @@ $process | Stop-Process -Force
 $process.WaitForExit()
 $process = Start-Process $exe -PassThru
 Push-Button 'SettingsButton'
-Start-Sleep 2
+Start-Sleep 2 # Kiosk ist an, deshalb steht „Mehr“ von selbst offen
 foreach ($id in 'ScopeOwn', 'KioskOn') { if (-not (Get-Choice $id).Current.IsSelected) { throw "$id ist nach dem Neustart nicht gewählt." } }
 
 # Eine Belegung per Doppelklick: Windows kennt die Endung, Andromedock fragt nach und speichert.

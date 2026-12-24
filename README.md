@@ -39,7 +39,7 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Zwei Spiele gleichzeitig** (Testfunktion): Unter „Personen“ ein weiteres Profil in einem zweiten Fenster öffnen. Es hat sein eigenes Android, Spiele und Spielstände sind also getrennt. Empfohlen ab 16 GB Arbeitsspeicher.
 - **Android verschieben** (Testfunktion)**:** Im Hilfefenster unter „Speicherplatz“ auf ein anderes Laufwerk mit NTFS. Am alten Ort bleiben Verknüpfungen (Junctions), so findet auch eine ältere Version alles wieder.
 - Vor jedem Update sichert Andromedock deine Spielstände. Macht die neue Version Probleme, führt „Zurück zu …“ im Hilfefenster zur vorherigen.
-- **Updates und Hilfe** (Fragezeichen oben rechts): Update-Weg Stabil oder Vorschau, Fehler melden. Vor dem Melden siehst du den ganzen Text, abgeschickt wird erst bei GitHub.
+- **Einstellungen und Hilfe** (Zahnrad oben rechts): Aussehen, Sprache, Testrunde mit einem echten Spiel, Update-Weg Stabil oder Vorschau, Fehler melden. Vor dem Melden siehst du den ganzen Text, abgeschickt wird erst bei GitHub.
 - **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen. Was du dort installierst, erscheint von selbst in der Bibliothek, Deinstalliertes verschwindet wieder.
 
 ## Entwickeln

@@ -62,6 +62,24 @@ public partial class MainWindow
         if (before.Kiosk != _active.Kiosk && _starting is null) await TellAndroidAsync(() => _session.KeepInGameAsync(_active.Kiosk));
     }
 
+    /// <summary>Unter „Mehr“ ist etwas verstellt. Das soll niemand suchen müssen.</summary>
+    private bool HasSpecialOptions => _shown is not { Supersampling: Supersampling.Off, Kiosk: false, Sound: SoundOutput.DirectSound, RamGb: 0, Cores: 0 };
+
+    private void ShowMore(bool show)
+    {
+        MorePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        MoreButton.Content = show ? T("Weniger Einstellungen") : T("Mehr Einstellungen");
+    }
+
+    private void OnMoreClick(object sender, RoutedEventArgs e) => ShowMore(MorePanel.Visibility != Visibility.Visible);
+
+    private void OnVersionsClick(object sender, RoutedEventArgs e)
+    {
+        VersionItems.Visibility = VersionItems.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        VersionItems.UpdateLayout();
+        if (VersionItems.Visibility == Visibility.Visible) VersionItems.BringIntoView();
+    }
+
     private void ShowOptions()
     {
         // Erst merken, dann ankreuzen: So erkennen die Ereignisse unten, dass der Nutzer nichts geändert hat.

@@ -214,6 +214,28 @@ Test("Einstellungen: speichern, laden, beschädigte Datei überstehen", () =>
     }
 });
 
+Test("Testrunde: Antworten bleiben, Fremdes auch, der Bericht nennt nur Eingetragenes", () =>
+{
+    string path = Path.Combine(temp, "testrunde.json");
+    Equal("", TestRound.Load(path).Describe("1.0"));
+    True(TestRound.TryUpdate(path, "ton", r => r with { Verdict = TestVerdict.Fails, Note = "knackt\nlaut", Version = "0.9" }));
+    True(TestRound.TryUpdate(path, "spielstand", r => r with { Verdict = TestVerdict.Works, Version = "1.0" }));
+    Equal("Spielstand bleibt: geht\nTon: geht nicht (Version 0.9): knackt laut", TestRound.Load(path).Describe("1.0"));
+    Equal(2, TestRound.Load(path).Done);
+    File.WriteAllText(path, """{"Results":{"ton":{"Verdict":"Works","Neu":1},"spaeter":{"Verdict":"Works"},"datei":null}}""");
+    True(TestRound.TryUpdate(path, "spielstand", r => r with { Verdict = TestVerdict.Works }));
+    True(File.ReadAllText(path) is var text && text.Contains("spaeter") && text.Contains("Neu"));
+    Equal(2, TestRound.Load(path).Done);
+    foreach (string broken in new[] { "", "null", "{\"Results\":null}", "{\"Results\":7}" })
+    {
+        File.WriteAllText(path, broken);
+        Equal(0, TestRound.Load(path).Done);
+        True(TestRound.TryUpdate(path, "ton", r => r with { Verdict = TestVerdict.Works }));
+        Equal(1, TestRound.Load(path).Done);
+    }
+    Equal(TestRound.Steps.Count, TestRound.Steps.Select(s => s.Id).Distinct().Count());
+});
+
 Test("Emulator-Einstellungen: eigene Werte setzen, fremde behalten", () =>
 {
     var plan = HardwarePlan.For(2048, AppOrientation.Landscape, 15.8, 16);

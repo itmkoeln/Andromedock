@@ -85,7 +85,23 @@ public partial class MainWindow
         return F($"Andromedock {version} ist da. Installieren kannst du es im Hauptfenster.");
     }
 
-    private void OnHelpClick(object sender, RoutedEventArgs e) => new HelpWindow(() => CheckForUpdateAsync(), GoBackAsync, MoveAndroidAsync, () => OnProblemClick(this, new RoutedEventArgs())) { Owner = this }.ShowDialog();
+    private void OnHelpClick(object sender, RoutedEventArgs e) => new HelpWindow(() => CheckForUpdateAsync(), GoBackAsync, MoveAndroidAsync, () => OnProblemClick(this, new RoutedEventArgs()),
+        ChangeLanguage, OpenTestRound) { Owner = this }.ShowDialog();
+
+    private TestRoundWindow? _testRound;
+
+    /// <summary>Bleibt neben dem Spiel offen, deshalb kein Dialog.</summary>
+    private void OpenTestRound()
+    {
+        if (_testRound is not null)
+        {
+            _testRound.Activate();
+            return;
+        }
+        _testRound = new TestRoundWindow(TestRound.DefaultPath, BuildReportAsync, () => OnProblemClick(this, new RoutedEventArgs())) { Owner = this };
+        _testRound.Closed += (_, _) => _testRound = null;
+        _testRound.Show();
+    }
 
     private async void OnProblemClick(object sender, RoutedEventArgs e) => new ReportWindow(await BuildReportAsync()) { Owner = this }.ShowDialog();
 

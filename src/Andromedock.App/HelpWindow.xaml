@@ -3,14 +3,42 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:t="clr-namespace:Andromedock.App"
         Icon="Assets/andromedock.ico"
-        Title="{t:T 'Updates und Hilfe'}" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        Title="{t:T 'Einstellungen und Hilfe'}" Width="560" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
         Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
     <StackPanel Margin="28,24">
         <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" />
 
-        <DockPanel Margin="0,20,0,0">
+        <WrapPanel Margin="0,20,0,0">
+            <StackPanel Orientation="Horizontal" Margin="0,0,28,0">
+                <TextBlock Text="{t:T 'Aussehen'}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="SystemTheme" Style="{StaticResource ThemeSegment}" GroupName="Theme" Tag="System"
+                                     Content="&#xE770;" ToolTip="{t:T 'Wie Windows'}" AutomationProperties.Name="{t:T 'Wie Windows'}" Checked="OnThemeChecked" />
+                        <RadioButton x:Name="LightTheme" Style="{StaticResource ThemeSegment}" GroupName="Theme" Tag="Light"
+                                     Content="&#xE706;" ToolTip="{t:T 'Hell'}" AutomationProperties.Name="{t:T 'Hell'}" Checked="OnThemeChecked" />
+                        <RadioButton x:Name="DarkTheme" Style="{StaticResource ThemeSegment}" GroupName="Theme" Tag="Dark"
+                                     Content="&#xE708;" ToolTip="{t:T 'Dunkel'}" AutomationProperties.Name="{t:T 'Dunkel'}" Checked="OnThemeChecked" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{t:T 'Sprache'}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3"
+                        ToolTip="{t:T 'Sprache'}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="GermanLanguage" Content="DE" GroupName="Language" AutomationProperties.Name="Deutsch"
+                                     Style="{StaticResource TextSegment}" Checked="OnLanguageChecked" />
+                        <RadioButton x:Name="EnglishLanguage" Content="EN" GroupName="Language" AutomationProperties.Name="English"
+                                     Style="{StaticResource TextSegment}" Checked="OnLanguageChecked" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </WrapPanel>
+
+        <DockPanel Margin="0,24,0,0">
             <Border DockPanel.Dock="Right" Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
                 <StackPanel Orientation="Horizontal">
                     <RadioButton x:Name="StableChannel" Content="{t:T 'Stabil'}" GroupName="Channel"
@@ -38,6 +66,7 @@
 
         <TextBlock Text="{t:T 'Hilfe'}" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,0" />
         <WrapPanel Margin="0,10,0,0">
+            <Button x:Name="TestButton" Content="{t:T 'Testrunde'}" ToolTip="{t:T 'Checkliste für einen Test mit einem echten Spiel'}" Style="{StaticResource QuietButton}" Click="OnTestClick" Margin="0,0,10,8" />
             <Button x:Name="ReportButton" Content="{t:T 'Fehler melden'}" Style="{StaticResource PrimaryButton}" Click="OnReportClick" Margin="0,0,10,8" />
             <Button x:Name="DiscordButton" Content="Discord" Style="{StaticResource QuietButton}" Click="OnDiscordClick" Margin="0,0,10,8" />
             <Button x:Name="MailButton" Content="{t:T 'E-Mail'}" Style="{StaticResource QuietButton}" Click="OnMailClick" Margin="0,0,10,8" />

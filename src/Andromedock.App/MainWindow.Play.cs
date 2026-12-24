@@ -331,6 +331,7 @@ public partial class MainWindow
             {T("Emulator-Meldungen")}:
             {_session.ReportLog}
             """;
+        if (TestRound.Load(TestRound.DefaultPath).Describe(Updater.CurrentVersion) is { Length: > 0 } tested) report += $"\n\n{T("Testrunde")}:\n{tested}";
         return ProblemReport.Anonymize(report, Environment.UserName, Environment.MachineName);
     }
 
