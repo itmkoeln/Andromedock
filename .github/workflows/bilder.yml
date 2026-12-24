@@ -1,0 +1,33 @@
+name: Bilder
+
+# Zeichnet die Bilder der Webseite aus der echten Oberfläche neu und legt sie in denselben Zweig.
+# Auf master danach nur über einen Pull Request: Zweig "bilder-…" anlegen und pushen oder dort von Hand starten.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["bilder-**"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    if: github.ref != 'refs/heads/master'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests/Andromedock.UiTests -c Release -- --pictures "$PWD\bilder-neu"
+        shell: pwsh
+      # Nur was die Webseite zeigt. WebP ist etwa ein Zehntel so groß wie PNG.
+      - run: |
+          pip install pillow==11.3.0
+          python -c "import glob,os;from PIL import Image;os.makedirs('docs/bilder',exist_ok=True);[Image.open(f).convert('RGB').save('docs/bilder/'+os.path.basename(f)[:-4]+'.webp',quality=88,method=6) for n in ('bibliothek-*-dark','spiel-*','wohnzimmer-*-dark') for f in glob.glob('bilder-neu/'+n+'.png')]"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/bilder
+          git diff --cached --quiet; if ($LASTEXITCODE -ne 0) { git commit -m 'Bilder der Oberfläche'; git push }
+          exit $LASTEXITCODE
+        shell: pwsh

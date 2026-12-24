@@ -39,7 +39,7 @@ Im Spiel erscheint die Bedienleiste, wenn du mit der Maus oben in die Mitte fäh
 - **Zwei Spiele gleichzeitig** (Testfunktion): Unter „Personen“ ein weiteres Profil in einem zweiten Fenster öffnen. Es hat sein eigenes Android, Spiele und Spielstände sind also getrennt. Empfohlen ab 16 GB Arbeitsspeicher.
 - **Android verschieben** (Testfunktion)**:** Im Hilfefenster unter „Speicherplatz“ auf ein anderes Laufwerk mit NTFS. Am alten Ort bleiben Verknüpfungen (Junctions), so findet auch eine ältere Version alles wieder.
 - Vor jedem Update sichert Andromedock deine Spielstände. Macht die neue Version Probleme, führt „Zurück zu …“ im Hilfefenster zur vorherigen.
-- **Updates und Hilfe** (Fragezeichen oben rechts): Update-Weg Stabil oder Vorschau, Fehler melden. Vor dem Melden siehst du den ganzen Text, abgeschickt wird erst bei GitHub.
+- **Einstellungen und Hilfe** (Zahnrad oben rechts): Aussehen, Sprache, Testrunde mit einem echten Spiel, Update-Weg Stabil oder Vorschau, Fehler melden. Vor dem Melden siehst du den ganzen Text, abgeschickt wird erst bei GitHub.
 - **Play Store** und **Android-Desktop** lassen sich von der Startseite aus ohne Spiel öffnen. Was du dort installierst, erscheint von selbst in der Bibliothek, Deinstalliertes verschwindet wieder.
 
 ## Entwickeln
@@ -61,6 +61,10 @@ Im Code steht immer der deutsche Text: `T("Fertig")`, mit Werten `F($"{name} lä
 ## Installer
 
 `installer/andromedock.iss` (Inno Setup) ist der Installer für die Nutzer. Er führt das darin enthaltene Setup von Velopack aus, das auch die Updates und die Deinstallation übernimmt. `tools/pack.ps1` baut beides, lokal braucht es dafür `winget install JRSoftware.InnoSetup`. Nach einer Änderung am Logo die Bilder mit `installer/make-images.py` neu zeichnen.
+
+## Webseite
+
+Der Ordner `docs` ist die Webseite für GitHub Pages. Die Texte beider Sprachen stehen in `tools/webseite.py`, nach einer Änderung `python tools/webseite.py` ausführen. Die Bilder zeichnet der Lauf „Bilder“ aus der echten Oberfläche: einen Zweig `bilder-…` pushen, sie landen dort in `docs/bilder`.
 
 ## Neue Version veröffentlichen
 

@@ -196,6 +196,14 @@ SOFTWARE.
 
 
 --------------------------------------------------------------------------------
+Rubik (https://github.com/googlefonts/rubik)
+Schrift der Webseite, nicht Teil der App. / Font of the website, not part of the app.
+
+Copyright 2015 The Rubik Project Authors
+SIL Open Font License 1.1, siehe / see docs/schrift/OFL.txt
+
+
+--------------------------------------------------------------------------------
 Inno Setup (https://jrsoftware.org/)
 Steckt nur im Installer, nicht im installierten Programm.
 Only part of the installer, not of the installed program.

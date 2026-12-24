@@ -18,6 +18,7 @@
 - Profile für die Familie mit eigenem Google-Konto und eigenen Spielständen, für Kinder mit PIN und täglicher Spielzeit (Testfunktion)
 - Android auf ein anderes Laufwerk verschieben (Testfunktion)
 - Geführter erster Start in vier Schritten
+- Testrunde: eine Checkliste für den Test mit einem echten Spiel, die Antworten stehen im Bericht
 - Belegte Tasten im Spiel einblenden
 - Dateien mit Android austauschen
 - Zwei Spiele gleichzeitig in zwei Fenstern (Testfunktion)
@@ -61,6 +62,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Family profiles with their own Google account and saved games, with PIN and daily time limit for children (experimental)
 - Move Android to another drive (experimental)
 - Guided first start in four steps
+- Test round: a checklist for testing with a real game, the answers become part of the report
 - Show mapped keys in the game
 - Exchange files with Android
 - Two games at once in two windows (experimental)

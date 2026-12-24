@@ -28,19 +28,10 @@ public partial class MainWindow : Window
         ShowHome();
         ApplyLock();
         if (!AndroidMove.Default.IsReachable) SetStatus(MissingDrive);
-        (IsEnglish ? EnglishLanguage : GermanLanguage).IsChecked = true;
-        (ThemeManager.Choice switch
-        {
-            ThemeChoice.Light => LightTheme,
-            ThemeChoice.Dark => DarkTheme,
-            _ => SystemTheme,
-        }).IsChecked = true;
     }
 
-    private void OnLanguageChecked(object sender, RoutedEventArgs e)
+    private void ChangeLanguage(LanguageChoice choice)
     {
-        var choice = ReferenceEquals(sender, EnglishLanguage) ? LanguageChoice.English : LanguageChoice.German;
-        if (choice == LanguageChoice.English == IsEnglish) return;
         AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { Language = choice });
         if (_session.IsRunning || _starting is not null)
         {
@@ -105,15 +96,13 @@ public partial class MainWindow : Window
 
     private void ShowApp()
     {
+        ShowMore(false);
+        ShowMore(HasSpecialOptions);
+        VersionItems.Visibility = _profile is null ? Visibility.Visible : Visibility.Collapsed; // erklärt, warum es nicht geht
         ShowOnly(AppView);
         AppView.ScrollToTop();
         if (SystemParameters.ClientAreaAnimation) // respektiert "Animationseffekte" in Windows
             AppView.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
-    }
-
-    private void OnThemeChecked(object sender, RoutedEventArgs e)
-    {
-        if (sender is RadioButton { Tag: string tag } && Enum.TryParse(tag, out ThemeChoice choice)) ThemeManager.Choose(choice);
     }
 
     private async void OnOpenClick(object sender, RoutedEventArgs e) => await ChooseFileAsync();

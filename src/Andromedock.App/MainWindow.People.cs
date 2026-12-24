@@ -23,6 +23,7 @@ public partial class MainWindow
     private void InitializePeople()
     {
         PersonText.Text = People.Load(People.DefaultPath).All.Length > 1 ? _person.Name : "";
+        PersonText.Visibility = PersonText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed; // sonst rückt der Name nach oben
         _limitTimer.Tick += OnLimitTick;
         _limitTimer.Start();
     }

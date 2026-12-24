@@ -11,8 +11,8 @@
         <DockPanel Margin="32,24,20,24">
 
             <DockPanel DockPanel.Dock="Top" Margin="0,0,12,24">
-                <Button x:Name="HelpButton" DockPanel.Dock="Right" Content="&#xE897;" FontFamily="{StaticResource IconFont}" Padding="11,9" Margin="8,0,0,0"
-                        ToolTip="{t:T 'Updates und Hilfe'}" AutomationProperties.Name="{t:T 'Updates und Hilfe'}"
+                <Button x:Name="HelpButton" DockPanel.Dock="Right" Content="&#xE713;" FontFamily="{StaticResource IconFont}" Padding="11,9" Margin="8,0,0,0"
+                        ToolTip="{t:T 'Einstellungen und Hilfe'}" AutomationProperties.Name="{t:T 'Einstellungen und Hilfe'}"
                         Style="{StaticResource QuietButton}" Click="OnHelpClick" />
                 <Button x:Name="RoomButton" DockPanel.Dock="Right" Content="&#xE7F4;" FontFamily="{StaticResource IconFont}" Padding="11,9" Margin="8,0,0,0"
                         ToolTip="{t:T 'Wohnzimmer-Modus: große Ansicht für Gamepad und Fernseher'}" AutomationProperties.Name="{t:T 'Wohnzimmer-Modus: große Ansicht für Gamepad und Fernseher'}"
@@ -20,25 +20,6 @@
                 <Button x:Name="PeopleButton" DockPanel.Dock="Right" Content="&#xE716;" FontFamily="{StaticResource IconFont}" Padding="11,9" Margin="8,0,0,0"
                         ToolTip="{t:T 'Personen'}" AutomationProperties.Name="{t:T 'Personen'}"
                         Style="{StaticResource QuietButton}" Click="OnPeopleClick" />
-                <Border DockPanel.Dock="Right" Background="{DynamicResource Raised}" CornerRadius="10" Padding="3" Margin="10,0,0,0"
-                        ToolTip="{t:T 'Sprache'}">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="GermanLanguage" Content="DE" GroupName="Language" AutomationProperties.Name="Deutsch"
-                                     Style="{StaticResource TextSegment}" Checked="OnLanguageChecked" />
-                        <RadioButton x:Name="EnglishLanguage" Content="EN" GroupName="Language" AutomationProperties.Name="English"
-                                     Style="{StaticResource TextSegment}" Checked="OnLanguageChecked" />
-                    </StackPanel>
-                </Border>
-                <Border DockPanel.Dock="Right" Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="SystemTheme" Style="{StaticResource ThemeSegment}" GroupName="Theme" Tag="System"
-                                     Content="&#xE770;" ToolTip="{t:T 'Wie Windows'}" AutomationProperties.Name="{t:T 'Wie Windows'}" Checked="OnThemeChecked" />
-                        <RadioButton x:Name="LightTheme" Style="{StaticResource ThemeSegment}" GroupName="Theme" Tag="Light"
-                                     Content="&#xE706;" ToolTip="{t:T 'Hell'}" AutomationProperties.Name="{t:T 'Hell'}" Checked="OnThemeChecked" />
-                        <RadioButton x:Name="DarkTheme" Style="{StaticResource ThemeSegment}" GroupName="Theme" Tag="Dark"
-                                     Content="&#xE708;" ToolTip="{t:T 'Dunkel'}" AutomationProperties.Name="{t:T 'Dunkel'}" Checked="OnThemeChecked" />
-                    </StackPanel>
-                </Border>
                 <Button x:Name="OpenButton" DockPanel.Dock="Right" Content="{t:T 'App hinzufügen'}" Padding="16,7" Margin="0,0,12,0"
                         ToolTip="{t:T 'Strg+O'}" Visibility="Collapsed" Style="{StaticResource QuietButton}" Click="OnOpenClick" />
                 <Button x:Name="HomeButton" DockPanel.Dock="Right" Content="{t:T 'Bibliothek'}" Padding="16,7" Margin="0,0,4,0"
@@ -258,193 +239,206 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <WrapPanel Margin="-4,10,0,-8">
+                                        <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Click="OnPlayClick" Margin="0,0,10,8" />
+                                        <Button x:Name="StoreButton" Content="{t:T 'Im Play Store öffnen'}" Style="{StaticResource QuietButton}"
+                                                ToolTip="{t:T 'Für Spiele, die eine Lizenz oder Zusatzdaten aus dem Play Store brauchen'}"
+                                                Click="OnStoreClick" Margin="0,0,10,8" />
+                                    </WrapPanel>
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+                        <TextBlock x:Name="ExperienceText" Visibility="Collapsed" TextWrapping="Wrap" Margin="2,14,0,0" />
+                        <TextBlock Text="{Binding Verdict}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Margin="2,14,0,0" />
 
-                        <WrapPanel x:Name="OptionsPanel" Margin="0,18,0,0">
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8">
-                                <TextBlock Text="Android" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="Android11" Content="11" GroupName="Android"
-                                                     Style="{StaticResource TextSegment}" Checked="OnProfileChecked" />
-                                        <RadioButton x:Name="Android14" Content="14" GroupName="Android"
-                                                     Style="{StaticResource TextSegment}" Checked="OnProfileChecked" />
-                                        <RadioButton x:Name="Android16" Content="16" GroupName="Android"
-                                                     Style="{StaticResource TextSegment}" Checked="OnProfileChecked" />
-                                        <RadioButton x:Name="Android17" Content="17" GroupName="Android"
-                                                     Style="{StaticResource TextSegment}" Checked="OnProfileChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8"
-                                        ToolTip="{t:T 'Nur dieses Spiel: Auflösung, Bildrate, Ton, Hochskalieren, Kiosk, Arbeitsspeicher und Kerne ändern sich nur hier. Fenster und Letzte 30 Sekunden gelten immer für alle.'}">
-                                <TextBlock Text="{t:T 'Gilt für'}" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="ScopeAll" Content="{t:T 'Alle Spiele'}" GroupName="Scope"
-                                                     Style="{StaticResource TextSegment}" Checked="OnScopeChecked" />
-                                        <RadioButton x:Name="ScopeOwn" Content="{t:T 'Nur dieses Spiel'}" GroupName="Scope"
-                                                     Style="{StaticResource TextSegment}" Checked="OnScopeChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8">
-                                <TextBlock Text="{t:T 'Auflösung'}" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="AutoResolution" Content="{t:T 'Automatisch'}" Tag="Auto" GroupName="Resolution"
-                                                     Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
-                                        <RadioButton x:Name="FhdResolution" Content="1080p" Tag="Fhd" GroupName="Resolution"
-                                                     Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
-                                        <RadioButton x:Name="QhdResolution" Content="1440p" Tag="Qhd" GroupName="Resolution"
-                                                     Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
-                                        <RadioButton x:Name="UhdResolution" Content="4K" Tag="Uhd" GroupName="Resolution"
-                                                     Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8">
-                                <TextBlock Text="Supersampling" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="SuperOff" Content="{t:T 'Aus'}" Tag="Off" GroupName="Supersampling"
-                                                     Style="{StaticResource TextSegment}" Checked="OnSupersamplingChecked" />
-                                        <RadioButton x:Name="Super15" Content="{t:T '1,5×'}" Tag="X15" GroupName="Supersampling"
-                                                     Style="{StaticResource TextSegment}" Checked="OnSupersamplingChecked" />
-                                        <RadioButton x:Name="Super2" Content="2×" Tag="X2" GroupName="Supersampling"
-                                                     Style="{StaticResource TextSegment}" Checked="OnSupersamplingChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8">
-                                <TextBlock Text="{t:T 'Bildrate'}" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="Refresh60" Content="60 Hz" GroupName="RefreshRate"
-                                                     Style="{StaticResource TextSegment}" Checked="OnRefreshRateChecked" />
-                                        <RadioButton x:Name="RefreshMonitor" GroupName="RefreshRate"
-                                                     Style="{StaticResource TextSegment}" Checked="OnRefreshRateChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8">
-                                <TextBlock Text="{t:T 'Ton'}" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="SoundDirect" Content="DirectSound" Tag="DirectSound" GroupName="Sound"
-                                                     Style="{StaticResource TextSegment}" Checked="OnSoundChecked" />
-                                        <RadioButton x:Name="SoundWin" Content="WinAudio" ToolTip="{t:T 'Nur als Notlösung, falls DirectSound stumm bleibt. Der Ton kann knacken oder stottern.'}" Tag="WinAudio" GroupName="Sound"
-                                                     Style="{StaticResource TextSegment}" Checked="OnSoundChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8">
-                                <TextBlock Text="{t:T 'Fenster'}" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="WindowOwn" Content="Andromedock" GroupName="Window"
-                                                     Style="{StaticResource TextSegment}" Checked="OnWindowModeChecked" />
-                                        <RadioButton x:Name="WindowEmulator" Content="Emulator" GroupName="Window"
-                                                     Style="{StaticResource TextSegment}" Checked="OnWindowModeChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8"
-                                        ToolTip="{t:T 'Weniger Bildpunkte berechnen und im Vollbild scharf vergrößern. Entlastet die Grafikkarte, läuft auf jeder.'}">
-                                <TextBlock Text="{t:T 'Hochskalieren'}" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="UpscaleOff" Content="{t:T 'Aus'}" GroupName="Upscale"
-                                                     Style="{StaticResource TextSegment}" Checked="OnUpscaleChecked" />
-                                        <RadioButton x:Name="UpscaleOn" Content="FSR" GroupName="Upscale"
-                                                     Style="{StaticResource TextSegment}" Checked="OnUpscaleChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8"
-                                        ToolTip="{t:T 'Hält dich im Spiel: Home, Benachrichtigungen und andere Apps sind gesperrt'}">
-                                <TextBlock Text="Kiosk" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="KioskOff" Content="{t:T 'Aus'}" GroupName="Kiosk"
-                                                     Style="{StaticResource TextSegment}" Checked="OnKioskChecked" />
-                                        <RadioButton x:Name="KioskOn" Content="{t:T 'An'}" GroupName="Kiosk"
-                                                     Style="{StaticResource TextSegment}" Checked="OnKioskChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8" ToolTip="{t:T 'Mehr hilft nur, wenn ein Spiel abstürzt oder oft neu lädt. Android startet dafür neu.'}">
-                                <TextBlock Text="{t:T 'Arbeitsspeicher'}" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel x:Name="RamChoices" Orientation="Horizontal">
-                                        <RadioButton Content="{t:T 'Automatisch'}" Tag="0" GroupName="Ram"
-                                                     Style="{StaticResource TextSegment}" Checked="OnRamChecked" />
-                                        <RadioButton Content="4 GB" Tag="4" GroupName="Ram"
-                                                     Style="{StaticResource TextSegment}" Checked="OnRamChecked" />
-                                        <RadioButton Content="6 GB" Tag="6" GroupName="Ram"
-                                                     Style="{StaticResource TextSegment}" Checked="OnRamChecked" />
-                                        <RadioButton Content="8 GB" Tag="8" GroupName="Ram"
-                                                     Style="{StaticResource TextSegment}" Checked="OnRamChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8" ToolTip="{t:T 'Mehr Kerne machen die meisten Spiele nicht schneller. Android startet dafür neu.'}">
-                                <TextBlock Text="{t:T 'Kerne'}" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel x:Name="CoreChoices" Orientation="Horizontal">
-                                        <RadioButton Content="{t:T 'Automatisch'}" Tag="0" GroupName="Cores"
-                                                     Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
-                                        <RadioButton Content="2" Tag="2" GroupName="Cores"
-                                                     Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
-                                        <RadioButton Content="4" Tag="4" GroupName="Cores"
-                                                     Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
-                                        <RadioButton Content="6" Tag="6" GroupName="Cores"
-                                                     Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
-                                        <RadioButton Content="8" Tag="8" GroupName="Cores"
-                                                     Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,24,8"
-                                        ToolTip="{t:T 'Zeichnet beim Spielen ständig in den Arbeitsspeicher auf. Mit F10 speicherst du die letzten 30 Sekunden als Video. Braucht etwa 200 MB und etwas Leistung.'}">
-                                <TextBlock Text="{t:T 'Letzte 30 Sekunden'}" VerticalAlignment="Center" Margin="2,0,12,0" />
-                                <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton x:Name="ReplayOff" Content="{t:T 'Aus'}" GroupName="Replay"
-                                                     Style="{StaticResource TextSegment}" Checked="OnReplayChecked" />
-                                        <RadioButton x:Name="ReplayOn" Content="{t:T 'An'}" GroupName="Replay"
-                                                     Style="{StaticResource TextSegment}" Checked="OnReplayChecked" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                        </WrapPanel>
-                        <TextBlock x:Name="ExperienceText" Visibility="Collapsed" TextWrapping="Wrap" Margin="2,4,0,12" />
-                        <TextBlock x:Name="RenderSizeText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,0,0,0" />
+                        <TextBlock x:Name="ComparisonText" Visibility="Collapsed" TextWrapping="Wrap" LineHeight="22"
+                                   Foreground="{DynamicResource Muted}" Margin="2,8,0,0" />
 
-                        <WrapPanel Margin="0,14,0,0">
-                            <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Click="OnPlayClick" Margin="0,0,10,8" />
-                            <Button x:Name="StoreButton" Content="{t:T 'Im Play Store öffnen'}" Style="{StaticResource QuietButton}"
-                                    ToolTip="{t:T 'Für Spiele, die eine Lizenz oder Zusatzdaten aus dem Play Store brauchen'}"
-                                    Click="OnStoreClick" Margin="0,0,10,8" />
-                            <Button x:Name="ExperienceButton" Content="{t:T 'Erfahrung teilen'}" Style="{StaticResource QuietButton}" Click="OnExperienceClick" Margin="0,0,10,8"
-                                    ToolTip="{t:T 'Sag anderen, wie dieses Spiel bei dir läuft'}" />
+
+                        <Border x:Name="OptionsPanel" Background="{DynamicResource Surface}" CornerRadius="16" Padding="24,20,24,14" Margin="0,16,0,0">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,16">
+                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right"
+                                                ToolTip="{t:T 'Nur dieses Spiel: Auflösung, Bildrate, Ton, Hochskalieren, Kiosk, Arbeitsspeicher und Kerne ändern sich nur hier. Fenster und Letzte 30 Sekunden gelten immer für alle.'}">
+                                        <TextBlock Text="{t:T 'Gilt für'}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="ScopeAll" Content="{t:T 'Alle Spiele'}" GroupName="Scope"
+                                                             Style="{StaticResource TextSegment}" Checked="OnScopeChecked" />
+                                                <RadioButton x:Name="ScopeOwn" Content="{t:T 'Nur dieses Spiel'}" GroupName="Scope"
+                                                             Style="{StaticResource TextSegment}" Checked="OnScopeChecked" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{t:T 'Einstellungen'}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBlock Text="Android" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                    <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="Android11" Content="11" GroupName="Android"
+                                                         Style="{StaticResource TextSegment}" Checked="OnProfileChecked" />
+                                            <RadioButton x:Name="Android14" Content="14" GroupName="Android"
+                                                         Style="{StaticResource TextSegment}" Checked="OnProfileChecked" />
+                                            <RadioButton x:Name="Android16" Content="16" GroupName="Android"
+                                                         Style="{StaticResource TextSegment}" Checked="OnProfileChecked" />
+                                            <RadioButton x:Name="Android17" Content="17" GroupName="Android"
+                                                         Style="{StaticResource TextSegment}" Checked="OnProfileChecked" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBlock Text="{t:T 'Auflösung'}" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                    <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="AutoResolution" Content="{t:T 'Automatisch'}" Tag="Auto" GroupName="Resolution"
+                                                         Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
+                                            <RadioButton x:Name="FhdResolution" Content="1080p" Tag="Fhd" GroupName="Resolution"
+                                                         Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
+                                            <RadioButton x:Name="QhdResolution" Content="1440p" Tag="Qhd" GroupName="Resolution"
+                                                         Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
+                                            <RadioButton x:Name="UhdResolution" Content="4K" Tag="Uhd" GroupName="Resolution"
+                                                         Style="{StaticResource TextSegment}" Checked="OnResolutionChecked" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBlock Text="{t:T 'Bildrate'}" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                    <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="Refresh60" Content="60 Hz" GroupName="RefreshRate"
+                                                         Style="{StaticResource TextSegment}" Checked="OnRefreshRateChecked" />
+                                            <RadioButton x:Name="RefreshMonitor" GroupName="RefreshRate"
+                                                         Style="{StaticResource TextSegment}" Checked="OnRefreshRateChecked" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10"
+                                            ToolTip="{t:T 'Weniger Bildpunkte berechnen und im Vollbild scharf vergrößern. Entlastet die Grafikkarte, läuft auf jeder.'}">
+                                    <TextBlock Text="{t:T 'Hochskalieren'}" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                    <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="UpscaleOff" Content="{t:T 'Aus'}" GroupName="Upscale"
+                                                         Style="{StaticResource TextSegment}" Checked="OnUpscaleChecked" />
+                                            <RadioButton x:Name="UpscaleOn" Content="FSR" GroupName="Upscale"
+                                                         Style="{StaticResource TextSegment}" Checked="OnUpscaleChecked" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel x:Name="MorePanel" Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                        <TextBlock Text="Supersampling" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                        <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="SuperOff" Content="{t:T 'Aus'}" Tag="Off" GroupName="Supersampling"
+                                                             Style="{StaticResource TextSegment}" Checked="OnSupersamplingChecked" />
+                                                <RadioButton x:Name="Super15" Content="{t:T '1,5×'}" Tag="X15" GroupName="Supersampling"
+                                                             Style="{StaticResource TextSegment}" Checked="OnSupersamplingChecked" />
+                                                <RadioButton x:Name="Super2" Content="2×" Tag="X2" GroupName="Supersampling"
+                                                             Style="{StaticResource TextSegment}" Checked="OnSupersamplingChecked" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10"
+                                                ToolTip="{t:T 'Hält dich im Spiel: Home, Benachrichtigungen und andere Apps sind gesperrt'}">
+                                        <TextBlock Text="Kiosk" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                        <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="KioskOff" Content="{t:T 'Aus'}" GroupName="Kiosk"
+                                                             Style="{StaticResource TextSegment}" Checked="OnKioskChecked" />
+                                                <RadioButton x:Name="KioskOn" Content="{t:T 'An'}" GroupName="Kiosk"
+                                                             Style="{StaticResource TextSegment}" Checked="OnKioskChecked" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                        <TextBlock Text="{t:T 'Ton'}" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                        <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="SoundDirect" Content="DirectSound" Tag="DirectSound" GroupName="Sound"
+                                                             Style="{StaticResource TextSegment}" Checked="OnSoundChecked" />
+                                                <RadioButton x:Name="SoundWin" Content="WinAudio" ToolTip="{t:T 'Nur als Notlösung, falls DirectSound stumm bleibt. Der Ton kann knacken oder stottern.'}" Tag="WinAudio" GroupName="Sound"
+                                                             Style="{StaticResource TextSegment}" Checked="OnSoundChecked" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10" ToolTip="{t:T 'Mehr hilft nur, wenn ein Spiel abstürzt oder oft neu lädt. Android startet dafür neu.'}">
+                                        <TextBlock Text="{t:T 'Arbeitsspeicher'}" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                        <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                            <StackPanel x:Name="RamChoices" Orientation="Horizontal">
+                                                <RadioButton Content="{t:T 'Automatisch'}" Tag="0" GroupName="Ram"
+                                                             Style="{StaticResource TextSegment}" Checked="OnRamChecked" />
+                                                <RadioButton Content="4 GB" Tag="4" GroupName="Ram"
+                                                             Style="{StaticResource TextSegment}" Checked="OnRamChecked" />
+                                                <RadioButton Content="6 GB" Tag="6" GroupName="Ram"
+                                                             Style="{StaticResource TextSegment}" Checked="OnRamChecked" />
+                                                <RadioButton Content="8 GB" Tag="8" GroupName="Ram"
+                                                             Style="{StaticResource TextSegment}" Checked="OnRamChecked" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10" ToolTip="{t:T 'Mehr Kerne machen die meisten Spiele nicht schneller. Android startet dafür neu.'}">
+                                        <TextBlock Text="{t:T 'Kerne'}" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                        <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                            <StackPanel x:Name="CoreChoices" Orientation="Horizontal">
+                                                <RadioButton Content="{t:T 'Automatisch'}" Tag="0" GroupName="Cores"
+                                                             Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
+                                                <RadioButton Content="2" Tag="2" GroupName="Cores"
+                                                             Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
+                                                <RadioButton Content="4" Tag="4" GroupName="Cores"
+                                                             Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
+                                                <RadioButton Content="6" Tag="6" GroupName="Cores"
+                                                             Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
+                                                <RadioButton Content="8" Tag="8" GroupName="Cores"
+                                                             Style="{StaticResource TextSegment}" Checked="OnCoresChecked" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10"
+                                                ToolTip="{t:T 'Zeichnet beim Spielen ständig in den Arbeitsspeicher auf. Mit F10 speicherst du die letzten 30 Sekunden als Video. Braucht etwa 200 MB und etwas Leistung.'}">
+                                        <TextBlock Text="{t:T 'Letzte 30 Sekunden'}" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                        <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="ReplayOff" Content="{t:T 'Aus'}" GroupName="Replay"
+                                                             Style="{StaticResource TextSegment}" Checked="OnReplayChecked" />
+                                                <RadioButton x:Name="ReplayOn" Content="{t:T 'An'}" GroupName="Replay"
+                                                             Style="{StaticResource TextSegment}" Checked="OnReplayChecked" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                        <TextBlock Text="{t:T 'Fenster'}" VerticalAlignment="Center" Width="160" TextWrapping="Wrap" />
+                                        <Border Background="{DynamicResource Raised}" CornerRadius="10" Padding="3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="WindowOwn" Content="Andromedock" GroupName="Window"
+                                                             Style="{StaticResource TextSegment}" Checked="OnWindowModeChecked" />
+                                                <RadioButton x:Name="WindowEmulator" Content="Emulator" GroupName="Window"
+                                                             Style="{StaticResource TextSegment}" Checked="OnWindowModeChecked" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock x:Name="RenderSizeText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,12" />
+
+                                <Button x:Name="MoreButton" Style="{StaticResource QuietButton}" Padding="16,7" HorizontalAlignment="Left" Click="OnMoreClick" Margin="-4,0,0,8" />
+                            </StackPanel>
+                        </Border>
+
+                        <WrapPanel Margin="-4,16,0,0">
                             <Button x:Name="MappingsButton" Content="{t:T 'Belegungen'}" Style="{StaticResource QuietButton}" Click="OnMappingsClick" Margin="0,0,10,8"
                                     ToolTip="{t:T 'Tastenbelegung als Datei weitergeben oder eine von anderen übernehmen'}" />
+                            <Button x:Name="ExperienceButton" Content="{t:T 'Erfahrung teilen'}" Style="{StaticResource QuietButton}" Click="OnExperienceClick" Margin="0,0,10,8"
+                                    ToolTip="{t:T 'Sag anderen, wie dieses Spiel bei dir läuft'}" />
                             <Button x:Name="ShortcutButton" Visibility="Collapsed"
                                     Style="{StaticResource QuietButton}" Click="OnShortcutClick" Margin="0,0,10,8" />
                             <Button x:Name="RemoveButton" Content="{t:T 'Aus Bibliothek entfernen'}" Visibility="Collapsed"
                                     ToolTip="{t:T 'Entfernt Eintrag und Verknüpfung. Das Spiel und dein Spielstand bleiben in Android.'}"
-                                    Style="{StaticResource QuietButton}" Click="OnRemoveClick" Margin="0,0,0,8" />
+                                    Style="{StaticResource QuietButton}" Click="OnRemoveClick" Margin="0,0,10,8" />
+                            <Button x:Name="VersionsButton" Content="{t:T 'Android-Versionen vergleichen'}" Style="{StaticResource QuietButton}" Click="OnVersionsClick" Margin="0,0,0,8" />
                         </WrapPanel>
-                        <TextBlock x:Name="ComparisonText" Visibility="Collapsed" TextWrapping="Wrap" LineHeight="22"
-                                   Foreground="{DynamicResource Muted}" Margin="2,8,0,0" />
 
-                        <TextBlock Text="{Binding Verdict}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"
-                                   Margin="2,18,0,12" />
-
-                        <ItemsControl ItemsSource="{Binding Profiles}" Focusable="False">
+                        <ItemsControl x:Name="VersionItems" ItemsSource="{Binding Profiles}" Focusable="False" Visibility="Collapsed" Margin="0,8,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border x:Name="Card" Background="{DynamicResource Surface}" CornerRadius="12"

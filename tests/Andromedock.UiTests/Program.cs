@@ -19,10 +19,15 @@ namespace Andromedock.UiTests;
 internal static class Program
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         try
         {
+            if (args is ["--pictures", var folder])
+            {
+                Prepare();
+                return Pictures.Create(folder, Wait);
+            }
             Run();
             Console.WriteLine("Bedienleiste in Ordnung.");
             return 0;
@@ -34,11 +39,16 @@ internal static class Program
         }
     }
 
-    private static void Run()
+    private static void Prepare()
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         foreach (string theme in new[] { "Dark", "Controls" })
             app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/Andromedock;component/Themes/{theme}.xaml") });
+    }
+
+    private static void Run()
+    {
+        Prepare();
         var game = new Window { Title = "Spiel", Width = 900, Height = 500, Left = 40, Top = 40, WindowStartupLocation = WindowStartupLocation.Manual, Background = Brushes.SteelBlue };
         game.Show();
         game.Activate();
@@ -98,6 +108,7 @@ internal static class Program
         CheckKeys();
         CheckFiles();
         CheckAbout();
+        CheckTestRound();
         CheckBackups();
         CheckReport();
         CheckUpscaling();
@@ -195,6 +206,25 @@ internal static class Program
         Check(typed.Text == "21", "Belegte Tasten kommen noch im Fenster an.");
         Console.WriteLine($"Wischen mit {swipe.Split(' ').Length} Berührungen, Schnellfeuer {rapid.Split('-').Length - 1} Mal in 0,4 s.");
         game.Close();
+    }
+
+    private static void CheckTestRound()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"testrunde-{Guid.NewGuid():N}.json");
+        var window = new TestRoundWindow(path, () => Task.FromResult(""), () => { });
+        window.Show();
+        Wait(100);
+        var cards = ((Panel)window.FindName("Rows")).Children.OfType<Border>().Select(b => (Panel)b.Child).ToList();
+        Check(cards.Count == TestRound.Steps.Count, "Es fehlen Schritte der Testrunde.");
+        var note = cards[1].Children.OfType<TextBox>().Single();
+        Check(!note.IsVisible, "Das Feld für die Notiz erscheint zu früh.");
+        ((RadioButton)((Panel)((Border)cards[1].Children[2]).Child).Children[2]).IsChecked = true;
+        note.Text = "knackt";
+        Wait(50);
+        Check(note.IsVisible && TestRound.Load(path).Of("ton") is { Verdict: TestVerdict.Fails, Note: "knackt" }, "Die Antwort wurde nicht gespeichert.");
+        window.Close();
+        File.Delete(path);
+        Console.WriteLine("Testrunde-Fenster in Ordnung.");
     }
 
     private static void CheckAbout()
@@ -403,7 +433,7 @@ internal static class Program
         Check(opened?.Contains("title=Bild%20ist%20schwarz") == true && opened.Contains("Andromedock%20Test") && !window.IsVisible, $"Falsche Adresse: {opened}");
 
         bool reported = false;
-        var help = new HelpWindow(() => Task.FromResult("fertig"), (_, _) => Task.FromResult(""), (_, _) => Task.FromResult(""), () => reported = true);
+        var help = new HelpWindow(() => Task.FromResult("fertig"), (_, _) => Task.FromResult(""), (_, _) => Task.FromResult(""), () => reported = true, _ => { }, () => { });
         help.Show();
         Check(((Button)help.FindName("DiscordButton")).IsVisible, "Der Discord-Knopf fehlt.");
         Click((Button)help.FindName("CheckButton"));

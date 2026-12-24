@@ -5,6 +5,7 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="Bilder/*.png" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Andromedock.App/Andromedock.App.csproj" />
   </ItemGroup>
 </Project>
