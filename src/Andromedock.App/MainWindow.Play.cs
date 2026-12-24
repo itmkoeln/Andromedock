@@ -151,6 +151,7 @@ public partial class MainWindow
         ReportButton.Visibility = WhpxButton.Visibility = SetupButton.Visibility = Visibility.Collapsed;
         StopButton.Content = T("Abbrechen");
         StopButton.Visibility = Visibility.Visible;
+        if (GuideView.Visibility == Visibility.Visible) RefreshGuide();
         WatchForEmulatorWindow();
         if (_room is not null) _room.IsBusy = true;
         try
@@ -364,6 +365,7 @@ public partial class MainWindow
         PlayButton.IsEnabled = StoreButton.IsEnabled = _profile is not null && !_closing;
         StopButton.IsEnabled = true;
         AndroidBar.IsEnabled = !_closing;
+        if (GuideView.Visibility == Visibility.Visible) RefreshGuide();
         StopButton.Content = T("Android beenden");
         StopButton.Visibility = _session.IsRunning ? Visibility.Visible : Visibility.Collapsed;
         ReportButton.Content = T("Bericht kopieren");
