@@ -65,15 +65,22 @@ Assert-English Startseite
 Save-Screen start
 
 # Sprache umschalten: Die App startet dabei neu. Danach zurück, damit der Rest auf Englisch weitergeht.
-foreach ($step in @(@('GermanLanguage', 'App auswählen'), @('EnglishLanguage', 'Choose app'))) {
+foreach ($step in @(@('GermanLanguage', 'Ohne Anleitung weiter'), @('EnglishLanguage', 'Continue without guide'))) {
     $old = $process
     (Wait-Element $step[0]).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     if (-not $old.WaitForExit(15000)) { throw 'Die App startet beim Sprachwechsel nicht neu.' }
     foreach ($i in 1..30) { $process = Get-Process Andromedock -ErrorAction SilentlyContinue | Where-Object Id -ne $old.Id | Select-Object -First 1; if ($process) { break }; Start-Sleep 1 }
-    $label = (Wait-Element 'StartButton').Current.Name
+    $label = (Wait-Element 'GuideSkipButton').Current.Name
     if ($label -ne $step[1]) { throw "Nach dem Sprachwechsel heißt der Knopf '$label' statt '$($step[1])'." }
 }
 'Sprachwechsel in Ordnung.'
+
+# Der geführte Start erkennt, was diesem PC noch fehlt. Übersprungen kommt er nicht wieder.
+foreach ($step in 'GuidePcText', 'GuideHypervisorText', 'GuideAndroidText') { "Anleitung: $((Wait-Element $step).Current.Name)" }
+Push-Button 'GuideSkipButton'
+if ((Wait-Element 'StartButton').Current.Name -ne 'Choose app') { throw 'Nach dem Überspringen fehlt die Startseite.' }
+if (-not (Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).GuideDone) { throw 'Das Überspringen wurde nicht gemerkt.' }
+'Geführter Start in Ordnung.'
 
 # Beispiel-App öffnen und bis zur Lizenz von Google durchklicken. Zugestimmt wird hier nicht.
 dotnet run --project tests/Andromedock.Tests -c Release --no-build -- --write-sample "$PWD\Releases\beispiel.apk"

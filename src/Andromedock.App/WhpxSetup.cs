@@ -20,6 +20,17 @@ internal static class WhpxSetup
     public static bool IsVirtualizationOffInFirmware
         => !(X86Base.IsSupported && X86Base.CpuId(1, 0).Ecx < 0) && !IsProcessorFeaturePresent(VirtualizationFirmwareEnabled);
 
+    /// <summary>Fragt Windows selbst, auch wenn der Emulator noch gar nicht da ist.</summary>
+    public static bool IsActive
+    {
+        get
+        {
+            const int hypervisorPresent = 0;
+            try { return WHvGetCapability(hypervisorPresent, out int present, sizeof(int), out _) == 0 && present != 0; }
+            catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return false; } // die Funktion ist nicht eingeschaltet
+        }
+    }
+
     public static async Task<WhpxResult> EnableAsync()
     {
         // Das Skript steckt in der App, damit niemand die Datei vor dem Start mit Adminrechten austauschen kann.
@@ -49,6 +60,9 @@ internal static class WhpxSetup
             return e.NativeErrorCode == UacDeclined ? WhpxResult.Declined : WhpxResult.Failed;
         }
     }
+
+    [DllImport("WinHvPlatform.dll")]
+    private static extern int WHvGetCapability(int code, out int value, int size, out int written);
 
     [DllImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

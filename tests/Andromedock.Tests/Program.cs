@@ -658,6 +658,23 @@ Test("Gamepad im Menü: ein Schritt je Druck, Wiederholung nur bei Richtungen", 
     Equal(PadButton.Up, At(6050, PadButton.None, y: 0.8));
 });
 
+Test("Erster Start: der Schritt folgt aus dem, was schon da ist", () =>
+{
+    var pc = new PcFacts(26100, true, 31.8, 200, false, true);
+    string Step(PcFacts facts, bool ready = false, bool download = true) => Guide.For(facts, ready, download) is var s ? $"{s.Step}{(s.Problem.Length > 0 ? "!" : "")}{(s.Warning.Length > 0 ? "?" : "")}" : "";
+    Equal("Android", Step(pc));
+    Equal("FirstGame", Step(pc, ready: true));
+    Equal("Hypervisor", Step(pc with { HasHypervisor = false }, ready: true));
+    Equal("Pc!", Step(pc with { HasHypervisor = false, IsVirtualizationOff = true }));
+    Equal("Android", Step(pc with { IsVirtualizationOff = true })); // läuft der Hypervisor, zählt die Meldung der Firmware nicht
+    Equal("Pc!", Step(pc with { FreeGb = 12 }));
+    Equal("FirstGame", Step(pc with { FreeGb = 12 }, ready: true, download: false)); // schon da, braucht keinen Platz zum Laden
+    Equal("Pc!", Step(pc with { WindowsBuild = 18363 }));
+    Equal("Pc!", Step(pc with { Is64BitX86 = false }));
+    Equal("Android?", Step(pc with { RamGb = 7.8 }));
+    Equal("Pc!?", Step(pc with { RamGb = 3.9 }));
+});
+
 Test("Kompatibilität: melden, annehmen, zusammenfassen, Fremdes abweisen", () =>
 {
     var today = new DateOnly(2026, 12, 24);

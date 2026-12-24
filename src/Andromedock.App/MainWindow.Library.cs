@@ -53,7 +53,7 @@ public partial class MainWindow
             if (_library.Find(package) is { } entry) await PlayEntryAsync(entry);
             else ShowStart(T("Spiel nicht gefunden"), T("Es ist nicht mehr in der Bibliothek. Zieh die App-Datei noch einmal hierher."), canOpen: true);
         }
-        else if (StartView.Visibility == Visibility.Visible) ShowHome();
+        else if (!_atHome && StartView.Visibility == Visibility.Visible) ShowHome();
     }
 
     private List<LibraryCard> Cards() => [.. _library.Load().Select(e => new LibraryCard(e, Decode(e.App.Icon), _games.Load(e.App.PackageName).Played))];
@@ -63,6 +63,11 @@ public partial class MainWindow
         var entries = _library.Load();
         if (entries.Count == 0)
         {
+            if (NeedsGuide)
+            {
+                ShowGuide();
+                return;
+            }
             if (IsLocked) ShowStart(T("Noch keine Spiele"), T("Deine Eltern können hier über „Personen“ welche für dich einrichten."), canOpen: false);
             else ShowStart(T("Android-App hierher ziehen"), T("APK, APKS, XAPK oder APKM. Oder installiere ein Spiel über den Play Store."), canOpen: true);
             _atHome = true;
@@ -76,10 +81,10 @@ public partial class MainWindow
     private void ShowOnly(UIElement view)
     {
         _atHome = false;
-        foreach (var other in new UIElement[] { StartView, LibraryView, AppView })
+        foreach (var other in new UIElement[] { StartView, GuideView, LibraryView, AppView })
             other.Visibility = ReferenceEquals(other, view) ? Visibility.Visible : Visibility.Collapsed;
-        AndroidBar.Visibility = IsLocked || ReferenceEquals(view, AppView) ? Visibility.Collapsed : Visibility.Visible;
-        OpenButton.Visibility = IsLocked || ReferenceEquals(view, StartView) ? Visibility.Collapsed : Visibility.Visible;
+        AndroidBar.Visibility = IsLocked || ReferenceEquals(view, AppView) || ReferenceEquals(view, GuideView) ? Visibility.Collapsed : Visibility.Visible;
+        OpenButton.Visibility = IsLocked || ReferenceEquals(view, StartView) || ReferenceEquals(view, GuideView) ? Visibility.Collapsed : Visibility.Visible;
         HomeButton.Visibility = !ReferenceEquals(view, LibraryView) && _library.Load().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

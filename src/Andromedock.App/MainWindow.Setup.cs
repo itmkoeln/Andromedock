@@ -29,6 +29,7 @@ public partial class MainWindow
     {
         if (_missing is not { } profile || _starting is not null) return;
         _starting = new CancellationTokenSource();
+        if (GuideView.Visibility == Visibility.Visible) RefreshGuide();
         PlayButton.IsEnabled = StoreButton.IsEnabled = AndroidBar.IsEnabled = false;
         SetupButton.Visibility = ReportButton.Visibility = Visibility.Collapsed;
         StopButton.Content = T("Abbrechen");
@@ -63,7 +64,7 @@ public partial class MainWindow
             _starting.Dispose();
             _starting = null;
             SetupBar.Visibility = Visibility.Collapsed;
-            SetupButton.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+            SetupButton.Visibility = ready || GuideView.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             ShowIdleButtons();
         }
         if (ready && _retry is { } retry) await retry();

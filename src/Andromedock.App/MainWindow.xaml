@@ -131,6 +131,62 @@
                     </Viewbox>
                 </Border>
 
+                <ScrollViewer x:Name="GuideView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{t:T 'Willkommen! In vier Schritten zum ersten Spiel'}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" Margin="2,0,0,16" />
+                            <Border x:Name="GuidePc" Background="{DynamicResource Surface}" BorderThickness="2" CornerRadius="16" Padding="22,18" Margin="0,0,0,12">
+                                <DockPanel>
+                                    <TextBlock x:Name="GuidePcMark" DockPanel.Dock="Left" FontSize="26" FontWeight="SemiBold" Width="46" />
+                                    <StackPanel>
+                                        <TextBlock Text="{t:T 'Dein PC'}" FontSize="17" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="GuidePcText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
+                                        <WrapPanel>
+                                            <Button x:Name="GuidePcButton" Content="{t:T 'Noch einmal prüfen'}" Style="{StaticResource QuietButton}" Click="OnGuideCheckClick" HorizontalAlignment="Left" Margin="0,12,10,0" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border x:Name="GuideHypervisor" Background="{DynamicResource Surface}" BorderThickness="2" CornerRadius="16" Padding="22,18" Margin="0,0,0,12">
+                                <DockPanel>
+                                    <TextBlock x:Name="GuideHypervisorMark" DockPanel.Dock="Left" FontSize="26" FontWeight="SemiBold" Width="46" />
+                                    <StackPanel>
+                                        <TextBlock Text="{t:T 'Windows vorbereiten'}" FontSize="17" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="GuideHypervisorText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
+                                        <WrapPanel>
+                                            <Button x:Name="GuideHypervisorButton" Content="{t:T 'Einschalten'}" Style="{StaticResource PrimaryButton}" Click="OnGuideHypervisorClick" HorizontalAlignment="Left" Margin="0,12,10,0" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border x:Name="GuideAndroid" Background="{DynamicResource Surface}" BorderThickness="2" CornerRadius="16" Padding="22,18" Margin="0,0,0,12">
+                                <DockPanel>
+                                    <TextBlock x:Name="GuideAndroidMark" DockPanel.Dock="Left" FontSize="26" FontWeight="SemiBold" Width="46" />
+                                    <StackPanel>
+                                        <TextBlock Text="{t:T 'Android einrichten'}" FontSize="17" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="GuideAndroidText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
+                                        <WrapPanel>
+                                            <Button x:Name="GuideAndroidButton" Content="{t:T 'Android 14 einrichten'}" Style="{StaticResource PrimaryButton}" Click="OnGuideAndroidClick" HorizontalAlignment="Left" Margin="0,12,10,0" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border x:Name="GuideGame" Background="{DynamicResource Surface}" BorderThickness="2" CornerRadius="16" Padding="22,18" Margin="0,0,0,12">
+                                <DockPanel>
+                                    <TextBlock x:Name="GuideGameMark" DockPanel.Dock="Left" FontSize="26" FontWeight="SemiBold" Width="46" />
+                                    <StackPanel>
+                                        <TextBlock Text="{t:T 'Das erste Spiel'}" FontSize="17" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="GuideGameText" Text="{t:T 'Melde dich im Play Store mit deinem Google-Konto an und installiere ein Spiel. Es erscheint danach von selbst hier. Oder nimm eine App-Datei, die du schon hast.'}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
+                                        <WrapPanel>
+                                            <Button x:Name="GuideStoreButton" Content="{t:T 'Play Store öffnen'}" Style="{StaticResource PrimaryButton}" Click="OnGuideStoreClick" HorizontalAlignment="Left" Margin="0,12,10,0" />
+                                            <Button x:Name="GuideFileButton" Content="{t:T 'App-Datei auswählen'}" Style="{StaticResource QuietButton}" Click="OnOpenClick" HorizontalAlignment="Left" Margin="0,12,10,0" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        <Button x:Name="GuideSkipButton" Content="{t:T 'Ohne Anleitung weiter'}" Style="{StaticResource QuietButton}" Click="OnGuideSkipClick" HorizontalAlignment="Left" Margin="0,4,0,8" />
+                    </StackPanel>
+                </ScrollViewer>
+
                 <ScrollViewer x:Name="LibraryView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
                     <ItemsControl x:Name="LibraryItems" Focusable="False">
                         <ItemsControl.ItemsPanel>

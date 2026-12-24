@@ -17,6 +17,7 @@
 - Einstellungen je Spiel, dazu Arbeitsspeicher und Prozessorkerne wählbar
 - Profile für die Familie mit eigenem Google-Konto und eigenen Spielständen, für Kinder mit PIN und täglicher Spielzeit (Testfunktion)
 - Android auf ein anderes Laufwerk verschieben (Testfunktion)
+- Geführter erster Start in vier Schritten
 - Wohnzimmer-Modus: große Ansicht, ganz mit dem Gamepad bedienbar
 - Erfahrungen anderer auf der Seite jedes Spiels
 - Spielzeit in der Bibliothek
@@ -56,6 +57,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Settings per game, plus a choice of memory and processor cores
 - Family profiles with their own Google account and saved games, with PIN and daily time limit for children (experimental)
 - Move Android to another drive (experimental)
+- Guided first start in four steps
 - Living room mode: large view, fully usable with a gamepad
 - What others report, on every game’s page
 - Play time in the library

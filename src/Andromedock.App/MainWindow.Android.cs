@@ -51,9 +51,10 @@ public partial class MainWindow
         });
     }
 
-    private async void OnStoreHomeClick(object sender, RoutedEventArgs e)
+    private async void OnStoreHomeClick(object sender, RoutedEventArgs e) => await OpenStoreHomeAsync(_desktop);
+
+    private async Task OpenStoreHomeAsync(AndroidProfile profile)
     {
-        var profile = _desktop;
         await RunAsync(null, profile, async (progress, cancel) =>
         {
             await _session.OpenStoreAsync(profile, HardwareInfo.RamGb, progress, ToRender(_active), cancel);
