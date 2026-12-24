@@ -1,6 +1,6 @@
 ﻿# Stellt genau die Version von Inno Setup bereit, mit der wir testen. GitHub tauscht seine sonst ohne Ankündigung aus.
 $ErrorActionPreference = 'Stop'
-$wanted = 'WANTED'
+$wanted = '6.7.1'
 function Get-Version {
     # ISCC.exe selbst nennt nur 0.0.0.0
     Get-ItemProperty 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup *', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup *' -ErrorAction SilentlyContinue | ForEach-Object DisplayVersion
