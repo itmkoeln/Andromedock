@@ -94,6 +94,7 @@ internal static class Program
         CheckSharing();
         CheckPeople();
         CheckRoom();
+        CheckExperience();
         CheckBackups();
         CheckReport();
         CheckUpscaling();
@@ -191,6 +192,21 @@ internal static class Program
         Check(typed.Text == "21", "Belegte Tasten kommen noch im Fenster an.");
         Console.WriteLine($"Wischen mit {swipe.Split(' ').Length} Berührungen, Schnellfeuer {rapid.Split('-').Length - 1} Mal in 0,4 s.");
         game.Close();
+    }
+
+    private static void CheckExperience()
+    {
+        string? opened = null;
+        var window = new ExperienceWindow(new GameReport("de.spiel.app", "Spiel", GameResult.Good, 34, "AMD", "1.0.0", "", new DateOnly(2026, 12, 24)), "Android 14", link => opened = link);
+        window.Show();
+        var send = (Button)window.FindName("SendButton");
+        Check(!send.IsEnabled, "Eine Meldung ohne Ergebnis lässt sich abschicken.");
+        ((RadioButton)window.FindName("BrokenChoice")).IsChecked = true;
+        ((TextBox)window.FindName("Note")).Text = "Startet nicht";
+        Click(send);
+        string sent = Uri.UnescapeDataString(opened ?? "");
+        Check(sent.Contains("\"Result\":\"Broken\"") && sent.Contains("Startet nicht") && !window.IsVisible, $"Falsche Meldung: {sent}");
+        Console.WriteLine("Erfahrung in Ordnung.");
     }
 
     private static void CheckRoom()

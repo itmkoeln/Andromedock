@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Andromedock.Core.Apk;
 
 namespace Andromedock.Core.Play;
@@ -10,12 +9,12 @@ namespace Andromedock.Core.Play;
 /// Alles darin gilt als fremd und wird beim Lesen geprüft.
 /// </summary>
 /// <param name="Author">Nur in der öffentlichen Liste, dort der Name bei GitHub.</param>
-public sealed partial record SharedControls(string Package, string Game, IReadOnlyList<TouchBinding> Bindings, string? Author = null)
+public sealed record SharedControls(string Package, string Game, IReadOnlyList<TouchBinding> Bindings, string? Author = null)
 {
     public const string Extension = ".andromap";
     public const string ListAddress = "https://raw.githubusercontent.com/itmkoeln/Andromedock/master/belegungen/liste.json";
     public const int MaxFileBytes = 64 * 1024, MaxListBytes = 2 * 1024 * 1024;
-    private const string Format = "andromedock-belegung", Submissions = "https://github.com/itmkoeln/Andromedock/issues/new";
+    private const string Format = "andromedock-belegung";
     private const int Version = 1, MaxName = 80, MaxLink = 7500;
 
     /// <summary>Vorschlag für den Dateinamen, ohne Zeichen, die Windows nicht erlaubt.</summary>
@@ -57,16 +56,16 @@ public sealed partial record SharedControls(string Package, string Game, IReadOn
 
     private static SharedControls Read(JsonElement json)
     {
-        if (json.ValueKind != JsonValueKind.Object || Text(json, "Format") != Format || !json.TryGetProperty("Version", out var number)
+        if (json.ValueKind != JsonValueKind.Object || Submissions.Text(json, "Format") != Format || !json.TryGetProperty("Version", out var number)
             || number.ValueKind != JsonValueKind.Number || !number.TryGetInt32(out int version))
             throw new InvalidDataException(T("Das ist keine Belegung von Andromedock."));
         if (version > Version) throw new InvalidDataException(T("Diese Belegung stammt aus einer neueren Version. Aktualisiere zuerst Andromedock."));
-        string? package = Text(json, "Package"), author = Text(json, "Author");
+        string? package = Submissions.Text(json, "Package"), author = Submissions.Text(json, "Author");
         var bindings = json.TryGetProperty("Bindings", out var list) ? ControlStore.Read(list) : [];
         if (package is null || !ApkReader.IsValidPackageName(package) || bindings.Count == 0)
             throw new InvalidDataException(T("Diese Belegung ist leer oder beschädigt."));
-        string name = CleanName(Text(json, "Game") ?? "");
-        return new SharedControls(package, name.Length > 0 ? name : package, bindings, author is not null && Login().IsMatch(author) ? author : null);
+        string name = CleanName(Submissions.Text(json, "Game") ?? "");
+        return new SharedControls(package, name.Length > 0 ? name : package, bindings, Submissions.IsLogin(author) ? author : null);
     }
 
     /// <summary>Unlesbare Einträge fallen weg, damit einer nicht die ganze Liste sperrt.</summary>
@@ -97,37 +96,25 @@ public sealed partial record SharedControls(string Package, string Game, IReadOn
     /// <returns>null, wenn sie für eine Adresse zu lang ist. Dann gehört Submission in die Zwischenablage.</returns>
     public string? SubmissionLink()
     {
-        string link = EmptySubmissionLink() + $"&body={Uri.EscapeDataString(Submission())}";
+        string link = Submissions.Link(Title, Submission());
         return link.Length <= MaxLink ? link : null;
     }
 
-    public string EmptySubmissionLink() => $"{Submissions}?title={Uri.EscapeDataString($"Belegung: {CleanName(Game)}")}";
+    public string EmptySubmissionLink() => Submissions.Link(Title);
 
-    public string Submission() => $"{T("Meine Belegung für die Liste in Andromedock:")}\n\n```json\n{Write(indented: false)}\n```\n";
+    private string Title => $"Belegung: {CleanName(Game)}";
+
+    public string Submission() => Submissions.Wrap(T("Meine Belegung für die Liste in Andromedock:"), Write(indented: false));
 
     /// <summary>Liest eine angenommene Einsendung.</summary>
     /// <param name="body">Text der Einsendung bei GitHub.</param>
     /// <param name="author">Name des Einsenders bei GitHub. Eine Angabe in der Datei selbst zählt nicht.</param>
     public static SharedControls FromSubmission(string body, string author)
     {
-        if (body.Length > MaxFileBytes || CodeBlock().Match(body) is not { Success: true } match) throw new InvalidDataException(T("Das ist keine Belegung von Andromedock."));
-        if (!Login().IsMatch(author)) throw new InvalidDataException(author);
-        return Read(match.Groups[1].Value) with { Author = author };
+        if (Submissions.Unwrap(body) is not { } json) throw new InvalidDataException(T("Das ist keine Belegung von Andromedock."));
+        if (!Submissions.IsLogin(author)) throw new InvalidDataException(author);
+        return Read(json) with { Author = author };
     }
 
-    private static string? Text(JsonElement json, string name) => json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
-    private static string CleanName(string name)
-    {
-        // Ohne Steuerzeichen und Zeichen, die Text rückwärts laufen lassen. Rune statt char, damit Emojis ganz bleiben.
-        var runes = name.EnumerateRunes().Where(r => System.Text.Rune.GetUnicodeCategory(r) is not (System.Globalization.UnicodeCategory.Control
-            or System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator));
-        return string.Concat(runes.Take(MaxName)).Replace("`", "'").Trim();
-    }
-
-    [GeneratedRegex(@"```(?:json)?\s*(\{.*?\})\s*```", RegexOptions.Singleline)]
-    private static partial Regex CodeBlock();
-
-    [GeneratedRegex(@"\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\z")]
-    private static partial Regex Login();
+    private static string CleanName(string name) => Submissions.Clean(name, MaxName);
 }
