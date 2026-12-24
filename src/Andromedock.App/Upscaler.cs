@@ -42,36 +42,44 @@ internal sealed class Upscaler : IDisposable
     /// <param name="area">Lage des Bilds darin, der Rest bleibt schwarz.</param>
     public Upscaler(nint source, nint target, (int Width, int Height) size, PixelRect area)
     {
-        _area = area;
-        (_device, _context) = (_capture.Device, _capture.Context);
-        using var dxgi = _device.QueryInterface<IDXGIDevice1>();
-        using (var adapter = dxgi.GetAdapter())
-        using (var factory = adapter.GetParent<IDXGIFactory2>())
+        try
         {
-            _swapChain = factory.CreateSwapChainForHwnd(_device, target, new SwapChainDescription1
+            _area = area;
+            (_device, _context) = (_capture.Device, _capture.Context);
+            using var dxgi = _device.QueryInterface<IDXGIDevice1>();
+            using (var adapter = dxgi.GetAdapter())
+            using (var factory = adapter.GetParent<IDXGIFactory2>())
             {
-                Width = (uint)size.Width, Height = (uint)size.Height, Format = Format.B8G8R8A8_UNorm, BufferCount = 2,
-                BufferUsage = Usage.RenderTargetOutput, SampleDescription = new SampleDescription(1, 0),
-                Scaling = Scaling.None, SwapEffect = SwapEffect.FlipDiscard, AlphaMode = Vortice.DXGI.AlphaMode.Ignore,
+                _swapChain = factory.CreateSwapChainForHwnd(_device, target, new SwapChainDescription1
+                {
+                    Width = (uint)size.Width, Height = (uint)size.Height, Format = Format.B8G8R8A8_UNorm, BufferCount = 2,
+                    BufferUsage = Usage.RenderTargetOutput, SampleDescription = new SampleDescription(1, 0),
+                    Scaling = Scaling.None, SwapEffect = SwapEffect.FlipDiscard, AlphaMode = Vortice.DXGI.AlphaMode.Ignore,
+                });
+                factory.MakeWindowAssociation(target, WindowAssociationFlags.IgnoreAll);
+            }
+
+            string code = ReadShader();
+            _corner = _device.CreateVertexShader(Compiler.Compile(code, "Corner", "scale.hlsl", "vs_5_0").Span);
+            _upscale = _device.CreatePixelShader(Compiler.Compile(code, "Upscale", "scale.hlsl", "ps_5_0").Span);
+            _sharpen = _device.CreatePixelShader(Compiler.Compile(code, "Sharpen", "scale.hlsl", "ps_5_0").Span);
+            _clamped = _device.CreateSamplerState(new SamplerDescription
+            {
+                Filter = Filter.MinMagMipLinear, AddressU = TextureAddressMode.Clamp, AddressV = TextureAddressMode.Clamp, AddressW = TextureAddressMode.Clamp,
+                ComparisonFunc = ComparisonFunction.Never, MaxLOD = float.MaxValue,
             });
-            factory.MakeWindowAssociation(target, WindowAssociationFlags.IgnoreAll);
+            _constants = _device.CreateBuffer(new BufferDescription(64, BindFlags.ConstantBuffer));
+            (_scaled, _output) = (Texture(area.Width, area.Height, BindFlags.RenderTarget | BindFlags.ShaderResource), Texture(area.Width, area.Height, BindFlags.RenderTarget));
+            (_scaledTarget, _outputTarget) = (_device.CreateRenderTargetView(_scaled), _device.CreateRenderTargetView(_output));
+            _scaledView = _device.CreateShaderResourceView(_scaled);
+
+            _capture.Start(source, WindowCapture.CropOf(source), Draw);
         }
-
-        string code = ReadShader();
-        _corner = _device.CreateVertexShader(Compiler.Compile(code, "Corner", "scale.hlsl", "vs_5_0").Span);
-        _upscale = _device.CreatePixelShader(Compiler.Compile(code, "Upscale", "scale.hlsl", "ps_5_0").Span);
-        _sharpen = _device.CreatePixelShader(Compiler.Compile(code, "Sharpen", "scale.hlsl", "ps_5_0").Span);
-        _clamped = _device.CreateSamplerState(new SamplerDescription
+        catch
         {
-            Filter = Filter.MinMagMipLinear, AddressU = TextureAddressMode.Clamp, AddressV = TextureAddressMode.Clamp, AddressW = TextureAddressMode.Clamp,
-            ComparisonFunc = ComparisonFunction.Never, MaxLOD = float.MaxValue,
-        });
-        _constants = _device.CreateBuffer(new BufferDescription(64, BindFlags.ConstantBuffer));
-        (_scaled, _output) = (Texture(area.Width, area.Height, BindFlags.RenderTarget | BindFlags.ShaderResource), Texture(area.Width, area.Height, BindFlags.RenderTarget));
-        (_scaledTarget, _outputTarget) = (_device.CreateRenderTargetView(_scaled), _device.CreateRenderTargetView(_output));
-        _scaledView = _device.CreateShaderResourceView(_scaled);
-
-        _capture.Start(source, WindowCapture.CropOf(source), Draw);
+            Dispose(); // sonst bliebe bei jedem Versuch Speicher der Grafikkarte belegt
+            throw;
+        }
     }
 
     /// <param name="crop">Lage des Android-Bilds innerhalb des Emulator-Fensters.</param>

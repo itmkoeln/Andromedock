@@ -29,12 +29,21 @@ internal sealed class WindowCapture : IDisposable
         if (D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, levels, out ID3D11Device? device, out ID3D11DeviceContext? context).Failure)
             D3D11CreateDevice(null, DriverType.Warp, DeviceCreationFlags.BgraSupport, levels, out device, out context).CheckError();
         (Device, Context) = (device!, context!);
-        using (var threads = Device.QueryInterface<ID3D11Multithread>()) threads.SetMultithreadProtected(true);
-        using var dxgi = Device.QueryInterface<IDXGIDevice1>();
-        dxgi.MaximumFrameLatency = 1;
-        Marshal.ThrowExceptionForHR(CreateDirect3D11DeviceFromDXGIDevice(dxgi.NativePointer, out nint shared));
-        try { _captureDevice = MarshalInspectable<IDirect3DDevice>.FromAbi(shared); }
-        finally { Marshal.Release(shared); }
+        try
+        {
+            using (var threads = Device.QueryInterface<ID3D11Multithread>()) threads.SetMultithreadProtected(true);
+            using var dxgi = Device.QueryInterface<IDXGIDevice1>();
+            dxgi.MaximumFrameLatency = 1;
+            Marshal.ThrowExceptionForHR(CreateDirect3D11DeviceFromDXGIDevice(dxgi.NativePointer, out nint shared));
+            try { _captureDevice = MarshalInspectable<IDirect3DDevice>.FromAbi(shared); }
+            finally { Marshal.Release(shared); }
+        }
+        catch
+        {
+            Context.Dispose();
+            Device.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Schützt Device und Context, denn die Bilder kommen aus einem eigenen Thread.</summary>

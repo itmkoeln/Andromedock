@@ -932,6 +932,67 @@ Test("Sicherungen: alte Stände häufen sich nicht, Löschen verschweigt kein fe
     Equal(1, Directory.GetDirectories(sdk.AvdHome).Length);
 });
 
+Test("Zurückspielen verdrängt keine eigene Sicherung, ein leeres Profil lässt sich entfernen", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"), "mia");
+    var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
+    backups.DeleteEverything(); // es gibt noch gar nichts
+    string device = Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!;
+    Directory.CreateDirectory(device);
+    File.WriteAllText(Path.Combine(device, "userdata-qemu.img.qcow2"), "x");
+    var day = new DateTime(2026, 12, 1);
+    var own = backups.CreateAsync(BackupKind.Manual, day).Result;
+    var weekly = backups.CreateAsync(BackupKind.Weekly, day.AddDays(1)).Result;
+    backups.RestoreAsync(own, day.AddDays(2)).Wait();
+    backups.RestoreAsync(weekly, day.AddDays(3)).Wait();
+    backups.CreateAsync(BackupKind.Weekly, day.AddDays(8)).Wait();
+    Equal("9 Weekly, 4 BeforeRestore, 3 BeforeRestore, 2 Weekly, 1 Manual", string.Join(", ", backups.List().Select(b => $"{b.Created.Day} {b.Kind}")));
+});
+
+Test("Kinderschutz: im Zweifel bleibt er an", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, path = Path.Combine(home, "people.json");
+    True(People.TryUpdate(path, p => p.WithPin("4711").With(new Person("mia", "Mia", true, 90)).With(new Person("papa", "Papa"))));
+    string good = File.ReadAllText(path);
+    foreach (var (part, broken, minutes) in new[]
+    {
+        ("\"IsChild\": true", "\"IsChild\": \"ja\"", 90), ("\"IsChild\": true", "\"IsChild\": null", 90), ("\"IsChild\": true", "\"IsChild\": {\"a\":[1]}", 90),
+        ("\"MinutesPerDay\": 90", "\"MinutesPerDay\": \"90x\"", 60), ("\"MinutesPerDay\": 90", "\"MinutesPerDay\": [0]", 60), ("\"MinutesPerDay\": 90", "\"MinutesPerDay\": -1", 60),
+        ("\"MinutesPerDay\": 90", "\"MinutesPerDay\": 99999", 720), ("\"MinutesPerDay\": 90", "\"MinutesPerDay\": 0", 0),
+    })
+    {
+        True(good.Contains(part));
+        File.WriteAllText(path, good.Replace(part, broken));
+        var people = People.Load(path);
+        True(people.Find("mia") is { IsChild: true, Name: "Mia" } mia && mia.MinutesPerDay == minutes);
+        True(people.Find("papa") is { IsChild: false, MinutesPerDay: 0 } && !people.Find("").IsChild && people.All.Length == 3);
+    }
+
+    // Die ganze Datei ist unbrauchbar: Es gilt die letzte lesbare.
+    File.WriteAllText(path, good);
+    _ = People.Load(path);
+    foreach (string rubbish in new[] { "", good[..^20], new string('\0', 200) })
+    {
+        File.WriteAllText(path, rubbish);
+        True(People.Load(path) is { HasChildren: true, All.Length: 3 } saved && saved.Matches("4711"));
+        True(People.TryUpdate(path, p => p.With(new Person("neu", "Neu"))) && People.Load(path) is { HasChildren: true, All.Length: 4 });
+        True(People.TryUpdate(path, p => p.Without("neu")));
+    }
+    // Wer die Datei löscht, fängt wie bisher von vorn an.
+    File.Delete(path);
+    True(People.Load(path) is { HasChildren: false, HasPin: false });
+});
+
+Test("Kiosk: ein Spiel mit AndroidLauncher ist nicht der Startbildschirm", () =>
+{
+    True(!AdbClient.IsAtHome("  mCurrentFocus=Window{1a u0 com.spiel.a/com.spiel.a.AndroidLauncher}", "com.spiel.a"));
+    True(!AdbClient.IsAtHome("mCurrentFocus=Window{1a u0 de.launcher.spiel/.Main}", "de.launcher.spiel"));
+    True(!AdbClient.IsAtHome("mCurrentFocus=Window{1a u0 NotificationShade}", "com.spiel.a") && !AdbClient.IsAtHome("mCurrentFocus=null", "com.spiel.a"));
+    True(AdbClient.IsAtHome("mCurrentFocus=Window{1a u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}", "com.spiel.a"));
+    True(AdbClient.IsAtHome("mCurrentFocus=null\n  mCurrentFocus=Window{1a u0 com.android.launcher3/.Launcher}", "com.spiel.a"));
+});
+
 Test("Beschädigte Dateien: nur der kaputte Wert geht verloren, sonst bleibt eine Kopie", () =>
 {
     string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, path = Path.Combine(home, "people.json");
@@ -1193,8 +1254,8 @@ Test("Sicherung: anlegen, zurückspielen, aufräumen, unterbrochenen Tausch been
 
     Directory.CreateDirectory(Path.Combine(backups.Home, "2026-01-01 00-00-00.unfertig"));
     for (int day = 1; day <= 3; day++) backups.CreateAsync(BackupKind.Manual, now.AddDays(day)).Wait();
-    Equal("26, 25, 24", string.Join(", ", backups.List().Select(b => b.Created.Day)));
-    Equal(3, Directory.GetDirectories(backups.Home).Length);
+    Equal("26 Manual, 25 Manual, 24 Manual, 23 BeforeRestore", string.Join(", ", backups.List().Select(b => $"{b.Created.Day} {b.Kind}")));
+    Equal(4, Directory.GetDirectories(backups.Home).Length);
 
     using (var cancelled = new CancellationTokenSource())
     {

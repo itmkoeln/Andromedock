@@ -278,6 +278,8 @@ internal static class English
         ["Entfernt Eintrag und Verknüpfung. Das Spiel und dein Spielstand bleiben in Android."] = "Removes the entry and the shortcut. The game and your progress stay in Android.",
         ["Die Sprache wechselt, sobald du Android beendest und Andromedock neu startest."] = "The language changes once you close Android and restart Andromedock.",
         ["Sprache"] = "Language",
+        ["Ein anderes Programm benutzt schon {0}. Nimm solange die Bedienleiste."] = "Another program already uses {0}. Use the game bar for now.",
+        ["Andromedock arbeitet gerade an den Dateien von Android. Starte das Spiel, sobald es fertig ist."] = "Andromedock is working on Android’s files. Start the game once it has finished.",
         ["Profil"] = "Profile",
         ["Unerwartete Fehler"] = "Unexpected errors",
         ["Der Ordner für Sicherungen ist nicht da: {0}. Dort können noch Spielstände und die Google-Anmeldung liegen. Schließ das Laufwerk an oder wähle unter „Sicherungen“ einen anderen Ort."] = "The backup folder is not available: {0}. It may still hold saved games and the Google sign-in. Connect the drive or choose another place under “Backups”.",

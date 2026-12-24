@@ -15,6 +15,7 @@ public partial class MainWindow
     private GameBar? _bar;
     private string _windowInfo = "";
     private bool _ownWindow, _fullscreen;
+    private string _toldKeys = "";
 
     /// <summary>Über eine Verknüpfung gestartet: Mit dem Spiel endet dann auch Andromedock.</summary>
     public bool CloseAfterGame { get; set; }
@@ -54,6 +55,11 @@ public partial class MainWindow
         if (_game is { IsAlive: true })
         {
             _game.Update(_emulatorIds);
+            if (_bar is not null && _game.BlockedKeys is { Length: > 0 } blocked && blocked != _toldKeys)
+            {
+                _toldKeys = blocked; // einmal genügt
+                _bar.Say(F($"Ein anderes Programm benutzt schon {blocked}. Nimm solange die Bedienleiste."));
+            }
             // Erst wenn das Spiel offen ist, während des Hochfahrens richtet der Emulator sein Fenster noch selbst ein.
             if (_starting is null && _run is not null) _game.SetFullscreen(_fullscreen || _room is not null);
             UpdateReplay();

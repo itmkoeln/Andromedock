@@ -23,6 +23,30 @@ internal static partial class SettingsFile
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(); }
     }
 
+    /// <returns>false, wenn es die Datei gibt, sie aber nicht zu lesen ist. Fehlt sie, gelten die Vorgaben.</returns>
+    public static bool TryLoad<T>(string path, out T value) where T : new()
+    {
+        value = new();
+        try
+        {
+            value = Parse<T>(Read(path), out bool broken);
+            return !broken;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <returns>false auch dann, wenn die Datei nur gerade gesperrt ist.</returns>
+    public static bool IsBroken<T>(string path) where T : new()
+    {
+        try
+        {
+            Parse<T>(Read(path), out bool broken);
+            return broken;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     /// <summary>Ändert einzelne Werte, ohne die übrigen zu verlieren.</summary>
     public static bool TryUpdate<T>(string path, Func<T, T> change) where T : new()
     {
@@ -80,7 +104,7 @@ internal static partial class SettingsFile
     }
 
     /// <summary>Lässt immer nur einen an eine Datei, auch über Programme hinweg.</summary>
-    private readonly struct Gate : IDisposable
+    internal readonly struct Gate : IDisposable
     {
         private readonly Mutex _mutex;
         private readonly bool _mine;

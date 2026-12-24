@@ -15,9 +15,10 @@ internal sealed class GameWindow : IDisposable
     public const int HotkeyMessage = 0x0312;
     /// <summary>Kennung und zugleich Tastencode: F8, F9, F10 und F11.</summary>
     public const int ScreenshotKey = 0x77, RecordKey = 0x78, ReplayKey = 0x79, FullscreenKey = 0x7A;
-    private const int NoRepeat = 0x4000, MaxCorrections = 3, SteadyTicks = 4;
+    private const int MaxCorrections = 3, SteadyTicks = 4;
 
-    private readonly nint _window, _hotkeyOwner;
+    private readonly nint _window;
+    private readonly Hotkeys _hotkeys;
     private nint _icon;
     private string _title = "";
     private readonly int _screenWidth, _screenHeight;
@@ -26,7 +27,6 @@ internal sealed class GameWindow : IDisposable
     private PixelRect _windowedBounds;
     private PixelRect _lastWindow, _lastScreen;
     private int _corrections, _steady;
-    private bool _hotkeyActive;
     private Window? _backdrop;
     private UpscaleWindow? _upscale;
     private string _upscaleError = "";
@@ -35,10 +35,14 @@ internal sealed class GameWindow : IDisposable
     /// <param name="hotkeyOwner">Unser eigenes Fenster. Die Tasten landen sonst im Emulator, einem fremden Prozess.</param>
     public GameWindow(nint window, int screenWidth, int screenHeight, nint hotkeyOwner, Func<Contact[], Task> send)
     {
-        (_window, _screenWidth, _screenHeight, _hotkeyOwner, _send) = (window, screenWidth, screenHeight, hotkeyOwner, send);
+        (_window, _screenWidth, _screenHeight, _send) = (window, screenWidth, screenHeight, send);
+        _hotkeys = new Hotkeys(hotkeyOwner, ScreenshotKey, RecordKey, ReplayKey, FullscreenKey);
     }
 
     public nint Handle => _window;
+
+    /// <summary>Etwa "F9, F10", wenn ein anderes Programm diese Tasten behält. Sonst leer.</summary>
+    public string BlockedKeys => string.Join(", ", _hotkeys.Blocked.Select(k => $"F{k - 0x6F}"));
     public bool IsAlive => EmulatorWindow.IsAlive(_window);
     public bool IsFullscreen { get; private set; }
 
@@ -75,7 +79,7 @@ internal sealed class GameWindow : IDisposable
     {
         if (EmulatorWindow.SetTitle(_window, _title) && _icon != 0) EmulatorWindow.SetIcon(_window, _icon);
         EmulatorWindow.HideToolbar(processIds);
-        SetHotkey(EmulatorWindow.IsForeground(_window));
+        _hotkeys.Update(EmulatorWindow.IsForeground(_window));
         if (!IsFullscreen) return;
 
         if (_upscale is { } big)
@@ -156,7 +160,7 @@ internal sealed class GameWindow : IDisposable
 
     public void Dispose()
     {
-        SetHotkey(false);
+        _hotkeys.Update(false);
         StopUpscaling();
         CloseBackdrop();
         EmulatorWindow.FreeIcon(_icon);
@@ -203,19 +207,6 @@ internal sealed class GameWindow : IDisposable
         _backdrop = null;
     }
 
-    private void SetHotkey(bool active)
-    {
-        if (active == _hotkeyActive) return;
-        _hotkeyActive = active;
-        foreach (int key in new[] { ScreenshotKey, RecordKey, ReplayKey, FullscreenKey })
-        {
-            if (active) RegisterHotKey(_hotkeyOwner, key, NoRepeat, key);
-            else UnregisterHotKey(_hotkeyOwner, key);
-        }
-    }
-
-    [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint window, int id, int modifiers, int key);
-    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(nint window, int id);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint window, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint window, int index, nint value);
 }

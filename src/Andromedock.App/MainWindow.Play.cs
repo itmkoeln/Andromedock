@@ -132,6 +132,11 @@ public partial class MainWindow
     private async Task RunAsync(ApkInfo? app, AndroidProfile profile, Func<IProgress<string>, CancellationToken, Task<string?>> action)
     {
         if (_starting is not null) return;
+        if (_reserved)
+        {
+            SetStatus(T("Andromedock arbeitet gerade an den Dateien von Android. Starte das Spiel, sobald es fertig ist."));
+            return;
+        }
         if (!AndroidMove.Default.IsReachable) { SetStatus(MissingDrive); return; }
         if (TimeLeft == TimeSpan.Zero) { SetStatus(T("Die Spielzeit für heute ist um. Morgen geht es weiter.")); return; }
 

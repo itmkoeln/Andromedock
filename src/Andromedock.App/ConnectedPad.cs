@@ -12,6 +12,7 @@ internal sealed class ConnectedPad : IDisposable
     private int _slot = -1;
     private PlayStationReader? _playStation;
     private int _reads;
+    private long _skipUntil;
 
     public bool TryRead(out PadState state)
     {
@@ -28,6 +29,8 @@ internal sealed class ConnectedPad : IDisposable
         if (_playStation is null) return false;
         // Ab und zu nachsehen, ob inzwischen ein Übersetzer übernommen hat.
         if (_playStation.TryGet(out state) && (++_reads % 500 != 0 || FindXbox() < 0)) return true;
+        // Sonst würde es gleich wieder gefunden, und die Suche liefe ohne Pause.
+        if (!_playStation.HasReported) _skipUntil = Environment.TickCount64 + 10_000;
         _playStation.Dispose();
         _playStation = null;
         return false;
@@ -38,7 +41,7 @@ internal sealed class ConnectedPad : IDisposable
         isPlayStation = false;
         if ((_slot = FindXbox()) >= 0) return true;
         _playStation?.Dispose();
-        _playStation = PlayStationReader.Find();
+        _playStation = Environment.TickCount64 < _skipUntil ? null : PlayStationReader.Find();
         return isPlayStation = _playStation is not null;
     }
 
