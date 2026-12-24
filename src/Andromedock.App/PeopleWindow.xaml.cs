@@ -6,8 +6,9 @@ using Andromedock.Core.Play;
 
 namespace Andromedock.App;
 
-internal sealed record PersonRow(Person Person, bool IsCurrent, bool CanManage)
+internal sealed record PersonRow(Person Person, bool IsCurrent, bool CanManage, bool CanOpenSecond)
 {
+    public Visibility SecondVisibility => CanOpenSecond && !IsCurrent ? Visibility.Visible : Visibility.Collapsed;
     public string Name => Person.Name;
     public string Action => IsCurrent ? T("Aktiv") : T("Auswählen");
     public bool CanChoose => !IsCurrent;
@@ -22,7 +23,7 @@ public partial class PeopleWindow : Window
 {
     private readonly string _path;
     private readonly string? _current;
-    private readonly bool _locked;
+    private readonly bool _locked, _canOpenSecond;
     private readonly Func<Person, Task>? _remove;
     private readonly Func<string, bool> _confirm;
     private People _people;
@@ -30,10 +31,11 @@ public partial class PeopleWindow : Window
     /// <param name="current">null beim Programmstart, dann ist noch niemand aktiv.</param>
     /// <param name="locked">Ein Kind ist aktiv und die Eltern haben nicht freigegeben.</param>
     /// <param name="remove">Löscht alles, was einer Person gehört.</param>
-    public PeopleWindow(string? current, bool locked, Func<Person, Task>? remove = null, string? path = null, Func<string, bool>? confirm = null)
+    public PeopleWindow(string? current, bool locked, Func<Person, Task>? remove = null, string? path = null, Func<string, bool>? confirm = null, bool canOpenSecond = false)
     {
         InitializeComponent();
         (_current, _locked, _remove, _path) = (current, locked, remove, path ?? People.DefaultPath);
+        _canOpenSecond = canOpenSecond;
         _confirm = confirm ?? (text => MessageBox.Show(this, text, "Andromedock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes);
         _people = People.Load(_path);
         bool atStart = current is null, child = !atStart && _people.Find(current).IsChild;
@@ -51,13 +53,16 @@ public partial class PeopleWindow : Window
     /// <summary>Gewählte Person, null ohne Wechsel.</summary>
     public Person? Chosen { get; private set; }
 
+    /// <summary>Die gewählte Person soll nebenan spielen statt hier.</summary>
+    public bool InSecondWindow { get; private set; }
+
     /// <summary>Neuer Zustand der Sperre, null ohne Änderung.</summary>
     public bool? Unlocked { get; private set; }
 
     /// <summary>Zusätzlich erlaubte Minuten für heute.</summary>
     public int ExtraMinutes { get; private set; }
 
-    private void ShowRows() => Rows.ItemsSource = _people.All.Select(p => new PersonRow(p, p.Id == _current, _current is not null && !_locked)).ToList();
+    private void ShowRows() => Rows.ItemsSource = _people.All.Select(p => new PersonRow(p, p.Id == _current, _current is not null && !_locked, _canOpenSecond)).ToList();
 
     private void Update(Func<People, People> change)
     {
@@ -74,6 +79,13 @@ public partial class PeopleWindow : Window
         if (!row.Person.IsChild && _people.HasChildren && !trusted && !PinWindow.Ask(_people, this)) return;
         Chosen = row.Person;
         DialogResult = true;
+    }
+
+    private void OnSecondClick(object sender, RoutedEventArgs e)
+    {
+        InSecondWindow = true;
+        OnChooseClick(sender, e);
+        InSecondWindow = Chosen is not null; // die PIN kann gefehlt haben
     }
 
     private void OnNameChanged(object sender, TextChangedEventArgs e) => AddButton.IsEnabled = NameBox.Text.Trim().Length > 0;

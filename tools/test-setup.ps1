@@ -202,6 +202,24 @@ if ($name -ne 'Mia') { throw "Falsche Person: $name" }
 $process | Stop-Process -Force
 $process.WaitForExit()
 
+# Zwei Fenster für zwei Personen, ein drittes mit derselben Person nicht.
+Set-Content "$data\people.json" '{"All":[{"Id":"","Name":"Alex"},{"Id":"cd","Name":"Kim"}]}'
+$settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
+$settings | Add-Member Person '' -Force
+Set-Content "$data\settings.json" ($settings | ConvertTo-Json)
+$first = $process = Start-Process "$app\current\Andromedock.exe" -PassThru
+if ((Wait-Element 'PersonText').Current.Name -ne 'Alex') { throw 'Das erste Fenster gehört der falschen Person.' }
+$process = Start-Process "$app\current\Andromedock.exe" '--second cd' -PassThru
+if ((Wait-Element 'PersonText').Current.Name -ne 'Kim') { throw 'Das zweite Fenster gehört der falschen Person.' }
+Start-Sleep 2
+if ($first.HasExited) { throw 'Das zweite Fenster hat das erste beendet.' }
+$third = Start-Process "$app\current\Andromedock.exe" '--second cd' -PassThru
+if (-not $third.WaitForExit(15000)) { throw 'Ein drittes Fenster ist aufgegangen.' }
+if ((Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).Person) { throw 'Das zweite Fenster hat die Person des ersten geändert.' }
+$first, $process | Stop-Process -Force
+$first.WaitForExit(); $process.WaitForExit()
+'Zwei Fenster in Ordnung.'
+
 # Wohnzimmer-Modus als Startansicht.
 Remove-Item "$data\people.json"
 $settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json

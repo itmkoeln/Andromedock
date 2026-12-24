@@ -132,6 +132,18 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    /// <summary>Unter Windows hält der Emulator seine Platte offen, solange er läuft.</summary>
+    private bool IsInUse()
+    {
+        try
+        {
+            using var file = new FileStream(Path.Combine(Device, DataFile), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
+    }
+
     /// <summary>Nach dem Beenden läuft der Prozess des Emulators noch einen Moment nach.</summary>
     private async Task WaitUntilStoppedAsync(CancellationToken cancel)
     {
@@ -139,7 +151,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         {
             bool running = false;
             EmulatorProcesses.ForEach(sdk.Root, _ => running = true);
-            if (!running) return;
+            if (!running || (OperatingSystem.IsWindows() && !IsInUse())) return; // im anderen Fenster darf eines laufen
             if (i == 20) throw new PlayException(T("Android läuft noch. Beende es zuerst."));
             await Task.Delay(500, cancel);
         }

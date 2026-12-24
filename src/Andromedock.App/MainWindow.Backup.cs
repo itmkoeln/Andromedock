@@ -11,6 +11,8 @@ public partial class MainWindow
 {
     private void RepairDevices()
     {
+        // Spielt nebenan jemand, könnte dort gerade eine Sicherung zurückkommen.
+        if (SingleInstance.IsOtherOpen) return;
         foreach (var person in People.Load(People.DefaultPath).All)
             foreach (var profile in AndroidProfile.All) BackupsOf(profile, person.Id).Repair();
     }

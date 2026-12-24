@@ -27,6 +27,7 @@ public sealed class GameSession(AndroidSdk sdk)
     private bool _fullSpeed, _pinned;
     private LibrarySync? _sync;
     private EmulatorTouch? _touch;
+    private HashSet<int> _foreign = [];
 
     /// <summary>Bildgröße, in der ein Spiel im Querformat gerendert würde.</summary>
     public static (int Width, int Height) PreviewSize(RenderSettings render, double hostRamGb)
@@ -63,9 +64,13 @@ public sealed class GameSession(AndroidSdk sdk)
         {
             var ids = new List<int>();
             if (IsRunning) EmulatorProcesses.ForEach(sdk.Root, process => ids.Add(process.Id));
-            return ids;
+            return Own(ids, _foreign, _log.ProcessId);
         }
     }
+
+    /// <summary>Läuft im anderen Fenster auch ein Android, darf dieses hier nicht dessen Fenster greifen.</summary>
+    internal static IReadOnlyCollection<int> Own(IReadOnlyCollection<int> running, IReadOnlySet<int> foreign, int? reported)
+        => reported is { } id && running.Contains(id) ? [id] : [.. running.Where(i => !foreign.Contains(i))];
 
     public async Task<string> DescribeSoundAsync(CancellationToken cancel = default)
         => _adb is { } adb ? await adb.DescribeSoundAsync(cancel) : T("Android läuft nicht");
@@ -300,8 +305,7 @@ public sealed class GameSession(AndroidSdk sdk)
 
     private async Task BootAsync(AndroidProfile profile, HardwarePlan plan, string graphics, bool fresh, IProgress<string> progress, CancellationToken cancel)
     {
-        // adb findet Emulatoren von selbst nur auf den Ports 5554 bis 5584.
-        int port = profile.ApiLevel switch { 30 => 5578, 34 => 5580, 36 => 5582, _ => 5584 };
+        int port = AndroidSdk.PortOf(profile, sdk.Slot);
         string avd = sdk.AvdName(profile);
         var adb = new AdbClient(sdk, $"emulator-{port}");
         long started = Stopwatch.GetTimestamp();
@@ -315,13 +319,13 @@ public sealed class GameSession(AndroidSdk sdk)
 
         progress.Report(F($"{profile.Name} wird gestartet…"));
         await adb.StartServerAsync(cancel);
-        if ((await adb.RunningAvdAsync(cancel))?.StartsWith(AndroidSdk.NamePrefix, StringComparison.Ordinal) == true)
-        {
-            // Rest eines früheren Laufs: sauber beenden, damit Auflösung und RAM sicher stimmen.
-            await FlushAsync(adb, cancel);
-            await adb.RunAsync(["emu", "kill"], TimeSpan.FromSeconds(10), cancel);
-            for (int i = 0; i < 30 && await adb.RunningAvdAsync(cancel) is not null; i++) await Task.Delay(1000, cancel);
-        }
+        if ((await adb.RunningAvdAsync(cancel))?.StartsWith(AndroidSdk.NamePrefix, StringComparison.Ordinal) == true) await EndLeftoverAsync(adb);
+        // Dasselbe Android kann nach einem Absturz auch noch auf dem Platz des anderen Fensters laufen.
+        var other = new AdbClient(sdk, $"emulator-{AndroidSdk.PortOf(profile, 1 - sdk.Slot)}");
+        if (await other.RunningAvdAsync(cancel) == avd) await EndLeftoverAsync(other);
+        var foreign = new HashSet<int>();
+        EmulatorProcesses.ForEach(sdk.Root, process => foreign.Add(process.Id));
+        _foreign = foreign;
 
         string config = sdk.AvdConfig(profile);
         await File.WriteAllTextAsync(config, AvdConfig.Patch(await File.ReadAllTextAsync(config, cancel), plan), cancel);
@@ -367,6 +371,14 @@ public sealed class GameSession(AndroidSdk sdk)
         // Manche Emulator-Versionen runden ungewöhnliche Werte aus der Konfiguration.
         await adb.ShellAsync($"wm density {plan.Dpi}", cancel);
         Volume = await adb.EnsureAudibleAsync(cancel);
+    }
+
+    /// <summary>Rest eines früheren Laufs: sauber beenden, damit Auflösung und RAM sicher stimmen.</summary>
+    private async Task EndLeftoverAsync(AdbClient adb)
+    {
+        await FlushAsync(adb, CancellationToken.None);
+        await adb.RunAsync(["emu", "kill"], TimeSpan.FromSeconds(10), CancellationToken.None);
+        for (int i = 0; i < 30 && await adb.RunningAvdAsync(CancellationToken.None) is not null; i++) await Task.Delay(1000);
     }
 
     private static PlayException StartError(string log)

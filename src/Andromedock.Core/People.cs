@@ -50,8 +50,11 @@ public sealed record People
     public static People Load(string path) => SettingsFile.Load<People>(path).Clean();
     public static bool TryUpdate(string path, Func<People, People> change) => SettingsFile.TryUpdate<People>(path, p => change(p.Clean()));
 
+    /// <summary>Wer in diesem Programm spielt. Einmal beim Start gesetzt, denn ein zweites Fenster gehört jemand anderem.</summary>
+    public static string? ActiveId { get; set; }
+
     /// <summary>Wer gerade spielt.</summary>
-    public static Person Current => Load(DefaultPath).Find(AppSettings.Load(AppSettings.DefaultPath).Person);
+    public static Person Current => Load(DefaultPath).Find(ActiveId ?? AppSettings.Load(AppSettings.DefaultPath).Person);
 
     /// <summary>Ordner für Bibliothek und Spielzeit einer Person.</summary>
     public static string HomeOf(string id) => id.Length == 0 ? Root : Path.Combine(Root, "people", id);

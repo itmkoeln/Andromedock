@@ -20,6 +20,7 @@
 - Geführter erster Start in vier Schritten
 - Belegte Tasten im Spiel einblenden
 - Dateien mit Android austauschen
+- Zwei Spiele gleichzeitig in zwei Fenstern (Testfunktion)
 - Wohnzimmer-Modus: große Ansicht, ganz mit dem Gamepad bedienbar
 - Erfahrungen anderer auf der Seite jedes Spiels
 - Spielzeit in der Bibliothek
@@ -62,6 +63,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Guided first start in four steps
 - Show mapped keys in the game
 - Exchange files with Android
+- Two games at once in two windows (experimental)
 - Living room mode: large view, fully usable with a gamepad
 - What others report, on every game’s page
 - Play time in the library

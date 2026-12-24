@@ -47,9 +47,7 @@ public partial class MainWindow : Window
             SetStatus(T("Die Sprache wechselt, sobald du Android beendest und Andromedock neu startest."));
             return;
         }
-        SingleInstance.Release();
-        System.Diagnostics.Process.Start(Environment.ProcessPath!, App.ChosenOption).Dispose();
-        Application.Current.Shutdown();
+        App.Restart(_person.Id);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
