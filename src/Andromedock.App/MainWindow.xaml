@@ -239,7 +239,7 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <WrapPanel Margin="0,10,0,-8">
+                                    <WrapPanel Margin="-4,10,0,-8">
                                         <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Click="OnPlayClick" Margin="0,0,10,8" />
                                         <Button x:Name="StoreButton" Content="{t:T 'Im Play Store öffnen'}" Style="{StaticResource QuietButton}"
                                                 ToolTip="{t:T 'Für Spiele, die eine Lizenz oder Zusatzdaten aus dem Play Store brauchen'}"
@@ -421,11 +421,11 @@
                                 </StackPanel>
                                 <TextBlock x:Name="RenderSizeText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,12" />
 
-                                <Button x:Name="MoreButton" Style="{StaticResource QuietButton}" Padding="16,7" HorizontalAlignment="Left" Click="OnMoreClick" Margin="0,0,0,8" />
+                                <Button x:Name="MoreButton" Style="{StaticResource QuietButton}" Padding="16,7" HorizontalAlignment="Left" Click="OnMoreClick" Margin="-4,0,0,8" />
                             </StackPanel>
                         </Border>
 
-                        <WrapPanel Margin="0,16,0,0">
+                        <WrapPanel Margin="-4,16,0,0">
                             <Button x:Name="MappingsButton" Content="{t:T 'Belegungen'}" Style="{StaticResource QuietButton}" Click="OnMappingsClick" Margin="0,0,10,8"
                                     ToolTip="{t:T 'Tastenbelegung als Datei weitergeben oder eine von anderen übernehmen'}" />
                             <Button x:Name="ExperienceButton" Content="{t:T 'Erfahrung teilen'}" Style="{StaticResource QuietButton}" Click="OnExperienceClick" Margin="0,0,10,8"

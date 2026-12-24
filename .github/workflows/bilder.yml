@@ -21,10 +21,10 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet run --project tests/Andromedock.UiTests -c Release -- --pictures "$PWD\bilder-neu"
         shell: pwsh
-      # WebP ist etwa ein Zehntel so groß wie PNG.
+      # Nur was die Webseite zeigt. WebP ist etwa ein Zehntel so groß wie PNG.
       - run: |
           pip install pillow==11.3.0
-          python -c "import glob,os;from PIL import Image;os.makedirs('docs/bilder',exist_ok=True);[Image.open(f).convert('RGB').save('docs/bilder/'+os.path.basename(f)[:-4]+'.webp',quality=88,method=6) for f in glob.glob('bilder-neu/*.png')]"
+          python -c "import glob,os;from PIL import Image;os.makedirs('docs/bilder',exist_ok=True);[Image.open(f).convert('RGB').save('docs/bilder/'+os.path.basename(f)[:-4]+'.webp',quality=88,method=6) for n in ('bibliothek','spiel','wohnzimmer') for f in glob.glob('bilder-neu/'+n+'-*.png')]"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add docs/bilder

@@ -61,9 +61,6 @@ internal static class Pictures
         gear.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         wait(900);
         Save("spiel", window);
-        ((Button)window.FindName("MoreButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        wait(300);
-        Save("spiel-mehr", window);
 
         var help = new HelpWindow(() => Task.FromResult(""), (_, _) => Task.FromResult(""), (_, _) => Task.FromResult(""), () => { }, _ => { }, () => { });
         help.Show();
