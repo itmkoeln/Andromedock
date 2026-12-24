@@ -375,6 +375,45 @@ Test("Schnellstart: nur nach sauberem Ende, sonst gingen Spielstände verloren",
     True(!IsQuick(Play()));
 });
 
+Test("Android 14 nach 16 mitnehmen: Daten von dort, Gerät von hier", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"), "mia");
+    string DeviceOf(AndroidProfile profile) => Path.GetDirectoryName(sdk.AvdConfig(profile))!;
+    string Error(Func<Task> action) { try { action().GetAwaiter().GetResult(); return ""; } catch (PlayException e) { return e.GetType().Name; } }
+    string old = Directory.CreateDirectory(DeviceOf(AndroidProfile.Android14)).FullName, now = DeviceOf(AndroidProfile.Android16);
+    var backups = new DeviceBackup(sdk, AndroidProfile.Android16);
+    True(backups.Older is null && Error(() => backups.TakeOverAsync(DateTime.Now)) == "PlayException");
+    foreach (string name in new[] { "userdata-qemu.img", "userdata-qemu.img.qcow2", "encryptionkey.img", "encryptionkey.img.qcow2", "config.ini", "cache.img", "letzter-lauf.json" }) File.WriteAllText(Path.Combine(old, name), "vierzehn");
+    True(backups.Older == AndroidProfile.Android14 && new DeviceBackup(sdk, AndroidProfile.Android17).Older is null && new DeviceBackup(sdk, AndroidProfile.Android14).Older is null);
+    True(new DeviceBackup(sdk with { Person = "" }, AndroidProfile.Android16).Older is null); // nur dieselbe Person
+    Equal("SetupRequiredException", Error(() => backups.TakeOverAsync(DateTime.Now)));
+
+    Directory.CreateDirectory(now);
+    File.WriteAllText(Path.Combine(now, "config.ini"), "sechzehn");
+    backups.TakeOverAsync(new DateTime(2026, 12, 1)).Wait(); // eingerichtet, aber noch nie gestartet
+    Equal(0, backups.List().Count);
+    string Content() => string.Join(", ", Directory.GetFiles(now).Order(StringComparer.Ordinal).Select(f => $"{Path.GetFileName(f)} {File.ReadAllText(f)}"));
+    const string taken = "config.ini sechzehn, encryptionkey.img vierzehn, encryptionkey.img.qcow2 vierzehn, userdata-qemu.img vierzehn, userdata-qemu.img.qcow2 vierzehn";
+    Equal(taken, Content());
+
+    File.WriteAllText(Path.Combine(now, "userdata-qemu.img.qcow2"), "eigener Stand");
+    Directory.CreateDirectory(Path.Combine(now, "snapshots", "default_boot"));
+    backups.TakeOverAsync(new DateTime(2026, 12, 2)).Wait();
+    Equal(taken, Content());
+    True(!Directory.Exists(Path.Combine(now, "snapshots")) && Directory.GetFiles(old).Length == 7);
+    var before = backups.List().Single();
+    True(before.Kind == BackupKind.BeforeRestore);
+    backups.RestoreAsync(before, new DateTime(2026, 12, 3)).Wait();
+    Equal("eigener Stand", File.ReadAllText(Path.Combine(now, "userdata-qemu.img.qcow2")));
+
+    using var stopped = new CancellationTokenSource();
+    stopped.Cancel();
+    try { backups.TakeOverAsync(DateTime.Now, null, stopped.Token).GetAwaiter().GetResult(); throw new Exception("nicht abgebrochen"); }
+    catch (OperationCanceledException) { }
+    Equal("eigener Stand", File.ReadAllText(Path.Combine(now, "userdata-qemu.img.qcow2")));
+});
+
 Test("Eine geöffnete Sicherung bleibt beim Aufräumen ganz", () =>
 {
     string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;

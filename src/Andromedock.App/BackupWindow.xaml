@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:t="clr-namespace:Andromedock.App"
         Icon="Assets/andromedock.ico"
-        Width="760" Height="560" MinWidth="640" MinHeight="420"
+        Width="800" Height="560" MinWidth="780" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
         Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
@@ -31,7 +31,9 @@
                     <Button x:Name="CancelButton" Content="{t:T 'Abbrechen'}" Style="{StaticResource QuietButton}" Click="OnCancelClick" Visibility="Collapsed" />
                     <Button x:Name="FolderButton" Content="{t:T 'Ordner öffnen'}" Style="{StaticResource QuietButton}" Click="OnFolderClick" Margin="0,0,10,0" />
                     <Button x:Name="ImportButton" Content="{t:T 'Aus Datei'}" ToolTip="{t:T 'Eine Sicherung von einem anderen PC einlesen'}"
-                            Style="{StaticResource QuietButton}" Click="OnImportClick" />
+                            Style="{StaticResource QuietButton}" Click="OnImportClick" Margin="0,0,10,0" />
+                    <Button x:Name="TakeOverButton" Style="{StaticResource QuietButton}" Click="OnTakeOverClick" Visibility="Collapsed"
+                            ToolTip="{t:T 'Kopiert Anmeldung, Spiele und Spielstände hierher, wie bei einem großen Update auf dem Handy'}" />
                 </StackPanel>
             </DockPanel>
         </StackPanel>

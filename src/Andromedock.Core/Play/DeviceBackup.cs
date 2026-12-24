@@ -99,7 +99,12 @@ public sealed partial class DeviceBackup(AndroidSdk sdk, AndroidProfile profile,
             Relocate(Staging, foreign: false); // die Sicherung liegt vielleicht auf einem Laufwerk, das zwei PCs benutzen
         }
         catch { TryDelete(Staging); throw; }
+        await SwapInAsync(now, progress, cancel);
+    }
 
+    /// <summary>Setzt den fertig vorbereiteten Stand ein. Der bisherige wird zur Sicherung.</summary>
+    private async Task SwapInAsync(DateTime now, IProgress<double>? progress, CancellationToken cancel)
+    {
         // Ab hier nur noch Umbenennen. Bricht es dazwischen ab, bringt Repair den neuen Stand an seinen Platz.
         if (Directory.Exists(Device))
         {
@@ -210,9 +215,9 @@ public sealed partial class DeviceBackup(AndroidSdk sdk, AndroidProfile profile,
         }
     }
 
-    private static async Task<long> CopyAsync(string from, string to, IProgress<double>? progress, CancellationToken cancel)
+    private static async Task<long> CopyAsync(string from, string to, IProgress<double>? progress, CancellationToken cancel, Func<string, bool>? only = null)
     {
-        var files = Files(from).ToList();
+        var files = Files(from).Where(f => only is null || only(Path.GetRelativePath(from, f.FullName))).ToList();
         long total = files.Sum(f => f.Length), done = 0;
         Directory.CreateDirectory(to);
         CheckSpace(to, total, files.Count == 0 ? 0 : files.Max(f => f.Length));
