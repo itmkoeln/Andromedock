@@ -1,18 +1,20 @@
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
 S=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager; yes | $S --licenses >/dev/null
 A=$ANDROID_HOME/platform-tools/adb; E=$ANDROID_HOME/emulator/emulator
-for api in 34 30; do
-$S --install "emulator" "platform-tools" "system-images;android-$api;google_apis;x86_64" >/dev/null
-echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -f -n t$api -k "system-images;android-$api;google_apis;x86_64" >/dev/null
-$E -avd t$api -port 5570 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -memory 4096 >/tmp/emu.log 2>&1 & P=$!
-timeout 400 $A wait-for-device; for i in $(seq 200); do [ "$($A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 20
-echo "PROBE == Android $api, $($A devices | tail -n +2 | tr '\n' ' ')"
-printf '\x89PNG\r\n\x1a\n' > "/tmp/Büld mit 'Zeichen' & \$x (1).png"; head -c 3000000 /dev/urandom > /tmp/gross.bin
-$A push "/tmp/Büld mit 'Zeichen' & \$x (1).png" "/sdcard/Download/Büld mit 'Zeichen' & \$x (1).png" | sed 's/^/PROBE push /'
-$A push /tmp/gross.bin /sdcard/Download/gross.bin | tail -1 | sed 's/^/PROBE push /'
-$A shell "content call --method scan_volume --uri content://media --arg external_primary" | sed 's/^/PROBE scan /'
-sleep 3
+
+$S --install "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" >/dev/null; ls -la /dev/kvm; free -g | head -2
+export ANDROID_ADB_SERVER_PORT=5044; $A start-server
+start() { echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -f -n $1 -k "system-images;android-34;google_apis;x86_64" >/dev/null
+ $E -avd $1 -port $2 -grpc $(($2+3000)) -grpc-use-token -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -memory 3072 -cores 2 >/tmp/$1.log 2>&1 & }
+warte() { for i in $(seq 90); do [ "$(timeout 10 $A -s emulator-$1 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { echo "PROBE $1 gestartet nach $SECONDS s"; return; }; sleep 3; done; echo "PROBE $1 NICHT gestartet"; tail -25 /tmp/$2.log | sed 's/^/PROBE log /'; }
+start eins 5580; warte 5580 eins; start zwei 5572; warte 5572 zwei
+$A devices | sed 's/^/PROBE geraete /'; for p in 5580 5572; do echo "PROBE $p heisst $($A -s emulator-$p emu avd name | head -1)"; done
+ps aux | grep -o "qemu-system[^ ]* .*-avd [a-z]*" | cut -c1-120 | sed 's/^/PROBE proc /'; grep -h "Advertising" /tmp/eins.log /tmp/zwei.log | sed 's/^/PROBE /'
+sleep 20; A="$A -s emulator-5572"
+N="Büld mit 'Zeichen' & \$x (1).png"; printf '\x89PNG\r\n\x1a\n' > "/tmp/$N"
+$A push "/tmp/$N" "/sdcard/Download/$N" 2>&1 | tail -1 | sed 's/^/PROBE push /'
+$A shell "content call --method scan_volume --uri content://media --arg external_primary" | cut -c1-150 | sed 's/^/PROBE scan /'; sleep 3
 $A shell "content query --uri content://media/external/file --projection _display_name --where \"_data like '%Download/%'\"" | sed 's/^/PROBE medien /'
 $A shell "find /sdcard/Download /sdcard/Pictures /sdcard/DCIM /sdcard/Movies -type f -exec stat -c '%s %Y %n' {} + 2>/dev/null; echo ok" | sed 's/^/PROBE liste /'
-mkdir -p /tmp/z$api; $A pull "/sdcard/Download/Büld mit 'Zeichen' & \$x (1).png" /tmp/z$api/bild.png | sed 's/^/PROBE pull /'; cmp "/tmp/Büld mit 'Zeichen' & \$x (1).png" /tmp/z$api/bild.png && echo "PROBE gleich"
-$A emu kill; for i in $(seq 60); do kill -0 $P 2>/dev/null || break; sleep 1; done; done
+$A pull "/sdcard/Download/$N" /tmp/zurueck.png 2>&1 | tail -1 | sed 's/^/PROBE pull /'; cmp "/tmp/$N" /tmp/zurueck.png && echo "PROBE gleich"
+A=$ANDROID_HOME/platform-tools/adb; $A -s emulator-5580 emu kill; sleep 25; echo "PROBE nach Ende von eins: $($A -s emulator-5572 shell getprop sys.boot_completed)"; $A -s emulator-5572 emu kill; sleep 20
