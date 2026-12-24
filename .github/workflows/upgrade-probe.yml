@@ -30,11 +30,13 @@ jobs:
             printf 'disk.dataPartition.size=16G\nhw.ramSize=3072\n' >> $ANDROID_AVD_HOME/$1.avd/config.ini
           }
           boot() {
+            $SDK/platform-tools/adb start-server; sleep 2
+            ls ~/.android/adbkey*
             $SDK/emulator/emulator -avd $1 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -port 5580 > /tmp/$1.log 2>&1 &
             EMU=$!
-            for i in $(seq 200); do [ "$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+            for i in $(seq 120); do [ "$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
             sleep 40
-            echo "$1: hochgefahren nach $i von 200 Runden"
+            echo "$1: hochgefahren nach $i von 120 Runden"
           }
           stop() { $ADB shell sync || true; $ADB emu kill || true; wait $EMU || true; $SDK/platform-tools/adb kill-server; sleep 5; }
           facts() {
