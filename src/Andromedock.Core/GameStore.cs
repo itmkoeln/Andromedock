@@ -16,7 +16,7 @@ public sealed record PlayOptions
     /// <summary>0 = passend zum PC.</summary>
     public int RamGb { get; init; }
     /// <summary>0 = passend zum PC.</summary>
-    public int Cores { get; init; }
+    public int Cores { get; init => field = Math.Clamp(value, 0, Play.HardwarePlan.MaxCores); }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; init; }

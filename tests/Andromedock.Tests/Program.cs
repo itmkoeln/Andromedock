@@ -1298,13 +1298,16 @@ Test("Einstellungen je Spiel und Spielzeit", () =>
     File.WriteAllText(file, """{ "Options": { "Sound": "Kino", "Resolution": "Qhd", "Neu": 1 }, "PlayedSeconds": 7300, "Mehr": 2 }""");
     True(games.TryUpdate("a.b", g => g with { PlayedSeconds = 7320 }));
     True(games.Load("a.b") is { Options: { Resolution: RenderResolution.Qhd, Sound: SoundOutput.Standard, Unknown.Count: 1 }, Unknown.Count: 1 });
+    File.WriteAllText(file, """{ "Options": { "Cores": 8 }, "PlayedSeconds": 7320 }"""); // bis 0.30.0 wählbar
+    File.WriteAllText(path, """{ "Cores": 8 }""");
+    True(games.Load("a.b").Options is { Cores: 6 } && AppSettings.Load(path).Cores == 6);
     Equal("2 Std. 2 Min.", games.Load("a.b").Played);
     Equal("59 Min.", new GameData(null, 3599).Played);
     Equal("", new GameData(null, 59).Played);
     Equal("", new GameData(null, double.NaN).Played);
 
     (int, int) Plan(int ram, int cores, double host, int logical) => HardwarePlan.For(2048, AppOrientation.Any, host, logical, RenderSettings.Default with { RamMb = ram, Cores = cores }) is var p ? (p.RamMb, p.Cores) : default;
-    Equal((6144, 8), Plan(6144, 8, 191.7, 24));
+    Equal((6144, 6), Plan(6144, 8, 191.7, 24)); // der Emulator nimmt höchstens 6
     Equal((4096, 4), Plan(8192, 8, 7.8, 4)); // nie mehr als die Hälfte des PCs
     Equal((8192, 6), Plan(0, 0, 191.7, 24));
 });

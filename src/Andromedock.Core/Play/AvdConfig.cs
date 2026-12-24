@@ -5,6 +5,9 @@ namespace Andromedock.Core.Play;
 internal sealed record HardwarePlan(int RamMb, int Cores, int Width, int Height, int Dpi, int RefreshRate = 60,
     SoundOutput Sound = SoundOutput.Standard)
 {
+    /// <summary>Mehr nimmt der Emulator nicht. Bis 0.30.0 ließen sich 8 wählen.</summary>
+    public const int MaxCores = 6;
+
     /// <summary>Spiele profitieren von 4 GB, auf kleinen PCs muss aber genug für Windows übrig bleiben.</summary>
     public static HardwarePlan For(int minimumRamMb, AppOrientation orientation, double hostRamGb, int logicalCores,
         RenderSettings? render = null)
@@ -13,7 +16,7 @@ internal sealed record HardwarePlan(int RamMb, int Cores, int Width, int Height,
         int ram = strong ? 8192 : hostRamGb >= 11 ? 4096 : hostRamGb >= 7 ? 3072 : 2048;
         int cores = strong && logicalCores >= 20 ? 6 : Math.Clamp(logicalCores / 2, 2, 4);
         if (render is { RamMb: > 0 }) ram = Math.Min(render.RamMb, (int)Math.Round(hostRamGb) * 1024 / 2); // die Hälfte bleibt Windows
-        if (render is { Cores: > 0 }) cores = Math.Clamp(render.Cores, 1, Math.Max(1, logicalCores));
+        if (render is { Cores: > 0 }) cores = Math.Clamp(render.Cores, 1, Math.Clamp(logicalCores, 1, MaxCores));
         var (length, lines) = (render ?? RenderSettings.Default).Size(AutoLines(hostRamGb, logicalCores));
         bool portrait = orientation == AppOrientation.Portrait;
         // Die Dichte wächst mit, damit Schrift und Schaltflächen gleich groß bleiben und nur schärfer werden.
