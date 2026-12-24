@@ -4,7 +4,7 @@
 
 ## Installieren
 
-1. Unten `Andromedock-Setup.exe` herunterladen und starten.
+1. Unten `{NAME}.exe` herunterladen und starten.
 2. Windows warnt, weil das Setup noch nicht signiert ist: „Weitere Informationen“, dann „Trotzdem ausführen“.
 3. App-Datei ins Fenster ziehen oder den Play Store öffnen. Android lädt Andromedock beim ersten Start von Google, je nach Version etwa 2 bis 2,7 GB.
 
@@ -47,7 +47,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 
 ## Install
 
-1. Download `Andromedock-Setup.exe` below and run it.
+1. Download `{NAME}.exe` below and run it.
 2. Windows shows a warning because the installer is not signed yet: choose “More info”, then “Run anyway”.
 3. Drag an app file into the window or open the Play Store. On the first start Andromedock downloads Android from Google, about 2 to 2.7 GB depending on the version. Keep about 25 GB of disk space free for this.
 

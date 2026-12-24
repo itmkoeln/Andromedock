@@ -62,6 +62,7 @@ public partial class App : Application
         }
         ThemeManager.Start(this);
         if (Updater.IsInstalled) FileType.Register();
+        Updater.RemoveOldStarters();
         if (!SingleInstance.IsOtherOpen) AndroidMove.Default.Repair();
         var request = LaunchRequest.Parse(e.Args);
         if (second is null && !e.Args.Contains(ChosenOption) && !ChoosePerson(request))

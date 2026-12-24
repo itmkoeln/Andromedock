@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title = Updater.AppName;
         InitializePlay();
         InitializePeople();
         Closed += (_, _) => _room?.Close();
