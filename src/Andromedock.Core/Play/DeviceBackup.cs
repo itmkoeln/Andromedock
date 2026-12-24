@@ -20,6 +20,7 @@ public sealed record Backup([property: JsonIgnore] string Folder, DateTime Creat
 public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string? target = null)
 {
     public const int Keep = 3;
+    private const int KeepBeforeRestore = 2;
     private const string InfoFile = "sicherung.json", Unfinished = ".unfertig", DataFile = "userdata-qemu.img.qcow2", FolderFormat = "yyyy-MM-dd HH-mm-ss";
     private const long Reserve = 2L << 30;
     private static readonly TimeSpan Week = TimeSpan.FromDays(7);
@@ -27,6 +28,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
 
     private string Device => Path.GetDirectoryName(sdk.AvdConfig(profile))!;
     private string Staging => Device + ".neu";
+    private string Replaced => Device + ".alt";
 
     /// <summary>Hier landen neue Sicherungen dieser Android-Version.</summary>
     public string Home => target is null ? Local : Path.Combine(target, "Andromedock-Backups", sdk.AvdName(profile));
@@ -102,18 +104,47 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
             {
                 string previous = NewFolder(Local, now);
                 Directory.CreateDirectory(Local);
-                WriteInfo(Device, new Backup(previous, now, DeviceBytes, BackupKind.BeforeRestore));
-                Directory.Move(Device, previous);
+                var info = new Backup(previous, now, DeviceBytes, BackupKind.BeforeRestore);
+                WriteInfo(Device, info);
+                try { Directory.Move(Device, previous); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await CopyAwayAsync(info, progress, cancel); }
             }
             else Delete(Device);
         }
         Directory.Move(Staging, Device);
+        TryDelete(Replaced);
+        // Jeder ist so groß wie das ganze Android. Einer mehr als nötig, falls das Zurückspielen selbst ein Irrtum war.
+        foreach (var old in ListIn(Local).Where(b => b.Kind == BackupKind.BeforeRestore).Skip(KeepBeforeRestore)) TryDelete(old.Folder);
+    }
+
+    /// <summary>Liegen Android und seine Sicherungen auf verschiedenen Laufwerken, genügt Umbenennen nicht.</summary>
+    private async Task CopyAwayAsync(Backup info, IProgress<double>? progress, CancellationToken cancel)
+    {
+        string temp = info.Folder + Unfinished;
+        try
+        {
+            File.Delete(Path.Combine(Device, InfoFile));
+            await CopyAsync(Device, temp, progress, cancel);
+            WriteInfo(temp, info);
+            Directory.Move(temp, info.Folder);
+            Delete(Replaced);
+            Directory.Move(Device, Replaced); // geht ganz oder gar nicht
+        }
+        catch
+        {
+            foreach (string rest in new[] { temp, info.Folder, Staging }) TryDelete(rest);
+            throw;
+        }
     }
 
     /// <summary>Löscht dieses Android samt Spielständen und allen Sicherungen.</summary>
+    /// <exception cref="PlayException">Das Laufwerk mit den Sicherungen fehlt. Dann ist noch nichts gelöscht.</exception>
     public void DeleteEverything()
     {
+        if (target is not null && !Directory.Exists(target))
+            throw new PlayException(F($"Der Ordner für Sicherungen ist nicht da: {target}. Dort können noch Spielstände und die Google-Anmeldung liegen. Schließ das Laufwerk an oder wähle unter „Sicherungen“ einen anderen Ort."));
         Delete(Device);
+        Delete(Replaced);
         Delete(Staging);
         File.Delete(Path.ChangeExtension(Device, ".ini"));
         Delete(Local);
@@ -128,6 +159,9 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         try
         {
             if (!Directory.Exists(Device) && Directory.Exists(Staging)) Directory.Move(Staging, Device);
+            if (!Directory.Exists(Device)) return;
+            TryDelete(Staging); // eine abgebrochene Kopie, die Sicherung selbst gibt es noch
+            TryDelete(Replaced);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }

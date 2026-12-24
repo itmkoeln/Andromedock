@@ -109,6 +109,7 @@ internal static class Program
         CheckFiles();
         CheckAbout();
         CheckTestRound();
+        CheckErrors();
         CheckBackups();
         CheckReport();
         CheckUpscaling();
@@ -206,6 +207,26 @@ internal static class Program
         Check(typed.Text == "21", "Belegte Tasten kommen noch im Fenster an.");
         Console.WriteLine($"Wischen mit {swipe.Split(' ').Length} Berührungen, Schnellfeuer {rapid.Split('-').Length - 1} Mal in 0,4 s.");
         game.Close();
+    }
+
+    private static void CheckErrors()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"fehler-{Guid.NewGuid():N}.txt");
+        var shown = new List<string>();
+        var window = new Window { Width = 200, Height = 100 };
+        window.Show();
+        ErrorGuard.Attach(Application.Current, path, shown.Add);
+        for (int i = 1; i <= 3; i++)
+        {
+            int number = i;
+            Application.Current.Dispatcher.BeginInvoke(() => throw new InvalidOperationException($"Probe {number}"));
+        }
+        Wait(300);
+        Check(shown.Count == 1, $"Statt einer Meldung kamen {shown.Count}."); // die übrigen nur ins Protokoll
+        Check(ErrorLog.Describe(path) is var text && text.Contains("Probe 2") && text.Contains("Probe 3"), "Der Fehler steht nicht im Protokoll.");
+        window.Close();
+        File.Delete(path);
+        Console.WriteLine("Unerwartete Fehler in Ordnung.");
     }
 
     private static void CheckTestRound()

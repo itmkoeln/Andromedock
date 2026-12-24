@@ -68,12 +68,14 @@ public partial class MainWindow
     {
         if (_editor is not null || _game is null || _input is null || _starting is not null || _current is not { } app) return;
         _input.Paused = _game.IsEditing = true;
-        var editor = _editor = new ControlsWindow(_controls.Load(app.PackageName), _game.Screen);
+        var before = _controls.Load(app.PackageName);
+        var editor = _editor = new ControlsWindow(before, _game.Screen);
         editor.Closed += (_, _) =>
         {
             _editor = null;
             if (_game is not null) _game.IsEditing = false;
-            if (!_controls.TrySave(app.PackageName, editor.Bindings)) SetStatus(T("Die Tastenbelegung ließ sich nicht speichern."));
+            // Nur Geändertes speichern: Was diese Version in der Datei nicht versteht, ginge sonst beim bloßen Ansehen verloren.
+            if (!editor.Bindings.SequenceEqual(before) && !_controls.TrySave(app.PackageName, editor.Bindings)) SetStatus(T("Die Tastenbelegung ließ sich nicht speichern."));
             if (_input is not { } input) return; // das Spiel ist inzwischen beendet
             UseControls();
             input.Paused = false;

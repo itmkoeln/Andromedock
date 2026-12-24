@@ -42,9 +42,10 @@ public sealed class AndroidMove(string home)
     {
         string target = Path.Combine(Path.GetFullPath(folder), FolderName);
         Check(folder, target);
-        CleanUp();
-        var parts = Parts.Where(p => Directory.Exists(Path.Combine(home, p))).ToList();
-        if (parts.Count == 0) throw new PlayException(T("Android ist noch nicht eingerichtet, es gibt nichts zu verschieben."));
+        if (!Parts.Any(p => Directory.Exists(Path.Combine(home, p)))) throw new PlayException(T("Android ist noch nicht eingerichtet, es gibt nichts zu verschieben."));
+        // Immer alle: Entstünden die Sicherungen erst nach dem Umzug, lägen sie auf dem alten Laufwerk.
+        foreach (string part in Parts) Directory.CreateDirectory(Path.Combine(home, part));
+        var parts = Parts.ToList();
         var files = parts.SelectMany(p => Files(Real(Path.Combine(home, p))).Select(f => (Part: p, File: f))).ToList();
         long total = files.Sum(f => f.File.Length), done = 0;
         if (DriveOf(folder)?.AvailableFreeSpace < total + Reserve)
@@ -130,9 +131,14 @@ public sealed class AndroidMove(string home)
     private void Swap(List<string> parts, string target)
     {
         var undo = new Stack<Action>();
-        var old = new List<string>();
+        // Zuerst aufschreiben: Fällt mittendrin der Strom aus, bleibt sonst der alte Stand für immer liegen.
+        // CleanUp löscht davon nur, was nicht mehr in Benutzung ist. Ältere Reste bleiben ebenfalls bis zum ersten Start.
+        string list = Path.Combine(home, OldList);
+        string[] known = File.Exists(list) ? File.ReadAllLines(list) : [];
+        undo.Push(() => { if (known.Length > 0) File.WriteAllLines(list, known); else File.Delete(list); });
         try
         {
+            File.WriteAllLines(list, known.Concat(parts.Select(p => Path.Combine(home, p)).Select(p => Link(p) ?? p + OldSuffix)).Distinct());
             foreach (string part in parts)
             {
                 string path = Path.Combine(home, part), aside = path + OldSuffix;
@@ -140,18 +146,16 @@ public sealed class AndroidMove(string home)
                 {
                     Directory.Delete(path); // nur die Verknüpfung
                     undo.Push(() => MakeLink(path, before));
-                    old.Add(before);
                 }
                 else
                 {
+                    if (Directory.Exists(aside)) Directory.Delete(aside, recursive: true); // Rest eines früheren Umzugs, benutzt wird der andere
                     Directory.Move(path, aside);
                     undo.Push(() => Directory.Move(aside, path));
-                    old.Add(aside);
                 }
                 MakeLink(path, Path.Combine(target, part));
                 undo.Push(() => Directory.Delete(path));
             }
-            File.WriteAllLines(Path.Combine(home, OldList), old);
         }
         catch
         {

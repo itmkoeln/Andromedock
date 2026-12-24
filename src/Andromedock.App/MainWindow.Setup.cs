@@ -90,7 +90,7 @@ public partial class MainWindow
 
     private TestRoundWindow? _testRound;
 
-    /// <summary>Bleibt neben dem Spiel offen, deshalb kein Dialog.</summary>
+    /// <summary>Bleibt neben dem Spiel offen. Deshalb kein Dialog und ohne Owner: Mit dem Hauptfenster verschwände es beim Spielstart.</summary>
     private void OpenTestRound()
     {
         if (_testRound is not null)
@@ -98,16 +98,38 @@ public partial class MainWindow
             _testRound.Activate();
             return;
         }
-        _testRound = new TestRoundWindow(TestRound.DefaultPath, BuildReportAsync, () => OnProblemClick(this, new RoutedEventArgs())) { Owner = this };
+        _testRound = new TestRoundWindow(TestRound.DefaultPath, BuildReportAsync, () => ShowReport(_testRound!));
         _testRound.Closed += (_, _) => _testRound = null;
         _testRound.Show();
     }
 
-    private async void OnProblemClick(object sender, RoutedEventArgs e) => new ReportWindow(await BuildReportAsync()) { Owner = this }.ShowDialog();
+    private void OnProblemClick(object sender, RoutedEventArgs e) => ShowReport(this);
+
+    private async void ShowReport(Window owner)
+    {
+        var window = new ReportWindow(await BuildReportAsync());
+        if (owner.IsLoaded) window.Owner = owner; // inzwischen vielleicht geschlossen
+        window.ShowDialog();
+    }
 
     /// <summary>Sichert vor einem Versionswechsel jedes Android, in dem sich seit der letzten Sicherung etwas getan hat.</summary>
     /// <returns>false, wenn der Nutzer nach einem Fehler lieber nicht wechseln will.</returns>
     private async Task<bool> SecureAsync(Action<string> report)
+    {
+        // Startete jetzt ein Spiel, passten die kopierten Dateien nicht mehr zueinander.
+        var secure = _starting = new CancellationTokenSource();
+        PlayButton.IsEnabled = StoreButton.IsEnabled = AndroidBar.IsEnabled = false;
+        try { return await SecureAsync(report, secure.Token); }
+        catch (OperationCanceledException) { return false; } // das Fenster wird geschlossen
+        finally
+        {
+            secure.Dispose();
+            _starting = null;
+            ShowIdleButtons();
+        }
+    }
+
+    private async Task<bool> SecureAsync(Action<string> report, CancellationToken cancel)
     {
         foreach (var (person, profile) in People.Load(People.DefaultPath).All.SelectMany(p => AndroidProfile.All.Select(a => (p, a))))
         {
@@ -116,7 +138,7 @@ public partial class MainWindow
             try
             {
                 await backups.CreateAsync(BackupKind.BeforeUpdate, DateTime.Now,
-                    new Progress<double>(part => report(F($"{profile.Name} wird vorher gesichert… {part * 100:0} %"))));
+                    new Progress<double>(part => report(F($"{profile.Name} wird vorher gesichert… {part * 100:0} %"))), cancel);
             }
             catch (Exception error) when (error is PlayException or IOException or UnauthorizedAccessException)
             {

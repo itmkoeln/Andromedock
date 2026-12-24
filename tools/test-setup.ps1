@@ -163,6 +163,12 @@ Select-Choice 'spielstand-Works'
 Start-Sleep 1
 if ((Get-Content "$data\testrunde.json" -Raw | ConvertFrom-Json).Results.spielstand.Verdict -ne 'Works') { throw 'Die Antwort der Testrunde wurde nicht gespeichert.' }
 Remove-Item "$data\testrunde.json"
+# Beim Spielstart geht das Hauptfenster in die Taskleiste, die Testrunde muss stehen bleiben.
+$main = [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)) | Where-Object { $_.Current.Name -eq $brand }
+$main.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Minimized')
+Start-Sleep 2
+if ((Wait-Element 'spielstand-Works').Current.IsOffscreen) { throw 'Die Testrunde verschwindet mit dem Hauptfenster.' }
+Save-Screen testrunde-allein
 'Testrunde in Ordnung.'
 $process | Stop-Process -Force
 $process.WaitForExit()
