@@ -1,0 +1,25 @@
+map $uri $haltbar {
+    default                     "no-cache"; # Texte sind nach einem Update sofort da
+    ~^/(en/)?(bilder|schrift)/  "public, max-age=86400";
+}
+
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+    server_tokens off;
+    absolute_redirect off; # sonst führt /en auf den Port im Container
+    access_log off;        # so steht es in der Datenschutzerklärung
+
+    gzip on;
+    gzip_types text/css;
+
+    add_header Cache-Control $haltbar;
+    add_header X-Content-Type-Options nosniff;
+    add_header Referrer-Policy no-referrer;
+    add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+    # Suchmaschinen und Vorschaubilder brauchen die volle Adresse der Seite.
+    sub_filter 'https://itmkoeln.github.io/Andromedock/' '${ADRESSE}';
+    sub_filter_once off;
+    sub_filter_last_modified on;
+}

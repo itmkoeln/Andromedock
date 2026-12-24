@@ -1,0 +1,50 @@
+name: Webseite
+
+# Baut und prüft das Docker-Image der Webseite. Veröffentlicht wird es nur von master.
+on:
+  push:
+    branches: ["**"]
+    paths: ["docs/**", "webseite/**", ".github/workflows/webseite.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: webseite-${{ github.ref }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/itmkoeln/andromedock-webseite
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - run: docker buildx build --load -f webseite/Dockerfile -t $IMAGE:latest .
+      - name: Mit der Datei für Portainer starten und prüfen
+        run: |
+          sed 's#ADRESSE: /$#ADRESSE: https://beispiel.test/#' webseite/compose.yml > /tmp/compose.yml
+          grep -q beispiel.test /tmp/compose.yml
+          docker compose -f /tmp/compose.yml up -d --pull never --wait
+          url=http://localhost:4590
+          for path in / /en/ /datenschutz.html /en/privacy.html /stil.css /schrift/rubik.woff2 /bilder/logo.png /bilder/bibliothek-de-dark.webp; do
+            echo "$path $(curl -sf -o /dev/null -w '%{http_code} %{content_type}' $url$path)"
+          done
+          curl -s $url/ | grep -q 'rel="canonical" href="https://beispiel.test/"'
+          ! curl -s $url/en/ | grep -q itmkoeln.github.io
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' $url/en)" = "$url/en/"
+          test "$(curl -s -o /dev/null -w '%{http_code}' $url/gibt-es-nicht)" = 404
+          test "$(docker exec andromedock-webseite id -u)" != 0
+          test -z "$(docker logs andromedock-webseite 2>&1 | grep 'GET /')"
+          docker compose -f /tmp/compose.yml down
+          echo 'Webseite im Container in Ordnung.'
+      - name: Veröffentlichen
+        if: github.ref == 'refs/heads/master'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker buildx build --push --platform linux/amd64,linux/arm64 -f webseite/Dockerfile -t $IMAGE:latest \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --label org.opencontainers.image.licenses=MIT .

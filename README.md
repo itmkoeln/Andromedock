@@ -64,7 +64,7 @@ Im Code steht immer der deutsche Text: `T("Fertig")`, mit Werten `F($"{name} lä
 
 ## Webseite
 
-Der Ordner `docs` ist die Webseite für GitHub Pages. Die Texte beider Sprachen stehen in `tools/webseite.py`, nach einer Änderung `python tools/webseite.py` ausführen. Die Bilder zeichnet der Lauf „Bilder“ aus der echten Oberfläche: einen Zweig `bilder-…` pushen, sie landen dort in `docs/bilder`.
+Der Ordner `docs` ist die Webseite. Jede Änderung auf `master` baut daraus das Image `ghcr.io/itmkoeln/andromedock-webseite`. Den Stack für Portainer enthält `webseite/compose.yml` (Port 4590). Die Texte beider Sprachen stehen in `tools/webseite.py`, nach einer Änderung `python tools/webseite.py` ausführen. Die Bilder zeichnet der Lauf „Bilder“ aus der echten Oberfläche: einen Zweig `bilder-…` pushen, sie landen dort in `docs/bilder`.
 
 ## Neue Version veröffentlichen
 

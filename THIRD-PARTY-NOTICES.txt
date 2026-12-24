@@ -204,6 +204,15 @@ SIL Open Font License 1.1, siehe / see docs/schrift/OFL.txt
 
 
 --------------------------------------------------------------------------------
+nginx (https://nginx.org/) und Alpine Linux (https://alpinelinux.org/)
+Nur im Docker-Image der Webseite, nicht Teil der App. / Only in the website's Docker image, not part of the app.
+Grundlage / Based on: https://hub.docker.com/r/nginxinc/nginx-unprivileged
+
+Copyright (C) 2002-2021 Igor Sysoev, Copyright (C) 2011-2026 Nginx, Inc. (BSD-2-Clause, https://nginx.org/LICENSE)
+Die Lizenzen der Alpine-Pakete nennt / The licences of the Alpine packages are listed by: apk info --license
+
+
+--------------------------------------------------------------------------------
 Inno Setup (https://jrsoftware.org/)
 Steckt nur im Installer, nicht im installierten Programm.
 Only part of the installer, not of the installed program.

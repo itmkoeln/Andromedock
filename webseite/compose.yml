@@ -1,0 +1,14 @@
+# Portainer: Stacks → Add stack → Web editor, diesen Inhalt einfügen, „Deploy the stack“.
+# Neue Fassung holen: Stack öffnen → Editor → „Update the stack“ mit „Re-pull image“.
+services:
+  webseite:
+    image: ghcr.io/itmkoeln/andromedock-webseite:latest
+    container_name: andromedock-webseite
+    ports:
+      - "4590:8080"
+    environment:
+      # Mit eigener Domain hier die volle Adresse eintragen, mit / am Ende, etwa https://andromedock.example.de/
+      ADRESSE: /
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
