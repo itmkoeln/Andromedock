@@ -629,17 +629,22 @@ Test("Sicherung als Datei: auf einem anderen PC einlesen und zurückspielen", ()
     there.RestoreAsync(imported, DateTime.Now).Wait();
     Equal("zwei", File.ReadAllText(Path.Combine(target, "config.ini")));
     Equal("tief", File.ReadAllText(Path.Combine(target, "data", "misc", "a.txt")));
-    Equal(Path.Combine(target, "userdata-qemu.img"), Qcow2.BackingOf(Path.Combine(target, data)));
+    Equal("userdata-qemu.img", Qcow2.BackingOf(Path.Combine(target, data)));
     Equal(Path.Combine(second.PackagePath(profile.SystemImage), "vendor.img"), Qcow2.BackingOf(Path.Combine(target, "vendor.img.qcow2")));
     True(File.ReadAllBytes(Path.Combine(target, data))[^4..].SequenceEqual("ENDE"u8.ToArray()));
     True(there.List().Count(b => b.Kind == BackupKind.BeforeRestore) == 1);
+
+    // Beim gewöhnlichen Zurückspielen bleibt die Platte, wie der Emulator sie angelegt hat.
+    byte[] usual = File.ReadAllBytes(Path.Combine(target, data));
+    there.RestoreAsync(there.CreateAsync(BackupKind.Manual, new DateTime(2026, 12, 31)).Result, DateTime.Now).Wait();
+    True(usual.SequenceEqual(File.ReadAllBytes(Path.Combine(target, data))));
 
     // Eingelesene verdrängen keine eigenen.
     for (int day = 1; day <= 3; day++) there.CreateAsync(BackupKind.Manual, new DateTime(2027, 1, day)).Wait();
     there.ImportAsync(file, DateTime.Now).Wait();
     there.ImportAsync(file, DateTime.Now).Wait();
     there.CreateAsync(BackupKind.Weekly, new DateTime(2027, 1, 4)).Wait();
-    Equal("BeforeRestore 1, Imported 2, Manual 2, Weekly 1", string.Join(", ", there.List().GroupBy(b => b.Kind).OrderBy(g => $"{g.Key}").Select(g => $"{g.Key} {g.Count()}")));
+    Equal("BeforeRestore 2, Imported 2, Manual 2, Weekly 1", string.Join(", ", there.List().GroupBy(b => b.Kind).OrderBy(g => $"{g.Key}").Select(g => $"{g.Key} {g.Count()}")));
 
     // Fremde oder beschädigte Dateien richten nichts an.
     int before = there.List().Count;
