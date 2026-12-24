@@ -1,0 +1,33 @@
+name: Audit-Probe
+on: { push: { branches: [audit-probe] } }
+permissions: { contents: read }
+jobs:
+  p:
+    runs-on: windows-latest
+    steps:
+      - shell: pwsh
+        run: |
+          # A: Ordner umbenennen, in dem ein Programm laeuft
+          $r = "$env:TEMP\umzug"; mkdir "$r\sdk\platform-tools" | Out-Null
+          copy $env:SystemRoot\System32\ping.exe "$r\sdk\platform-tools\adb.exe"
+          $p = Start-Process "$r\sdk\platform-tools\adb.exe" '-t','127.0.0.1' -WindowStyle Hidden -WorkingDirectory $env:TEMP -PassThru
+          Start-Sleep 2
+          try { [IO.Directory]::Move("$r\sdk", "$r\sdk.umzug-alt"); "A: Umbenennen klappt trotz laufendem Programm" } catch { "A: Umbenennen scheitert: $($_.Exception.InnerException.Message)" }
+          try { [IO.Directory]::Delete("$r\sdk.umzug-alt", $true); 'A: Loeschen klappt' } catch { "A: Loeschen scheitert: $($_.Exception.InnerException.Message)" }
+          $p | Stop-Process
+          # B: Verschieben von einer Junction auf ein anderes Laufwerk
+          @("create vdisk file=$env:TEMP\t.vhdx maximum=200 type=expandable","select vdisk file=$env:TEMP\t.vhdx","attach vdisk","create partition primary","format fs=ntfs quick","assign letter=T") | Set-Content dp.txt
+          diskpart /s dp.txt | Out-Null
+          mkdir T:\avd\geraet | Out-Null; mkdir "$r\backups" | Out-Null
+          cmd /c mklink /J "$r\avd" T:\avd | Out-Null
+          try { [IO.Directory]::Move("$r\avd\geraet", "$r\backups\stand"); 'B: klappt' } catch { "B: scheitert: $($_.Exception.InnerException.Message)" }
+          # C: Fenster mit Besitzer, wenn der Besitzer minimiert wird
+          Add-Type -AssemblyName PresentationFramework
+          Add-Type 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr h);}'
+          $m = [Windows.Window]@{ Width = 300; Height = 200 }; $m.Show()
+          $t = [Windows.Window]@{ Width = 300; Height = 200; Owner = $m }; $t.Show()
+          $h = [Windows.Interop.WindowInteropHelper]::new($t).Handle
+          "C: sichtbar vorher $([W]::IsWindowVisible($h))"
+          $m.WindowState = 'Minimized'; Start-Sleep 1
+          $m.Dispatcher.Invoke([Action]{}, 'ApplicationIdle')
+          "C: sichtbar nach dem Minimieren des Hauptfensters $([W]::IsWindowVisible($h))"
