@@ -196,6 +196,16 @@ SOFTWARE.
 
 
 --------------------------------------------------------------------------------
+Inno Setup (https://jrsoftware.org/)
+Steckt nur im Installer Andromedock-Setup.exe, nicht im installierten Programm.
+Only part of the installer Andromedock-Setup.exe, not of the installed program.
+
+Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+Lizenz / License: https://jrsoftware.org/files/is/license.txt
+
+
+--------------------------------------------------------------------------------
 Nicht enthalten / Not included
 
 Android, der Android Emulator und die Android SDK Platform-Tools gehören nicht zu Andromedock. Sie werden beim Einrichten direkt von

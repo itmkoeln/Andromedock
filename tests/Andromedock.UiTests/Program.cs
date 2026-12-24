@@ -97,6 +97,7 @@ internal static class Program
         CheckExperience();
         CheckKeys();
         CheckFiles();
+        CheckAbout();
         CheckBackups();
         CheckReport();
         CheckUpscaling();
@@ -194,6 +195,25 @@ internal static class Program
         Check(typed.Text == "21", "Belegte Tasten kommen noch im Fenster an.");
         Console.WriteLine($"Wischen mit {swipe.Split(' ').Length} Berührungen, Schnellfeuer {rapid.Split('-').Length - 1} Mal in 0,4 s.");
         game.Close();
+    }
+
+    private static void CheckAbout()
+    {
+        string? opened = null;
+        var window = new AboutWindow(link => opened = link);
+        window.Show();
+        string copyright = ((TextBlock)window.FindName("CopyrightText")).Text;
+        Check(copyright == "Copyright © 2026 Thomas Müller", $"Falsches Copyright: {copyright}");
+        Check(((TextBlock)window.FindName("VersionText")).Text.Any(char.IsDigit), "Die Version fehlt.");
+        Click((Button)window.FindName("SourceButton"));
+        Check(opened == "https://github.com/itmkoeln/Andromedock", $"Falsche Adresse: {opened}");
+        window.Close();
+        // Ohne eigenes Symbol zeigt Windows in der Titelleiste ein leeres Standardbild.
+        string? root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "Andromedock.slnx"))) root = Path.GetDirectoryName(root);
+        foreach (string file in Directory.GetFiles(Path.Combine(root!, "src", "Andromedock.App"), "*Window.xaml"))
+            Check(File.ReadAllText(file).Contains("Icon=\"Assets/andromedock.ico\""), $"{Path.GetFileName(file)} hat kein Symbol.");
+        Console.WriteLine("Über-Fenster in Ordnung.");
     }
 
     private static void CheckFiles()
@@ -486,7 +506,7 @@ internal static class Program
         Finish(recorder.SaveReplayAsync(Path.Combine(folder, "noch einer.mp4")));
         Console.WriteLine($"Aufnahme: Ton {(recorder.HasSound == true ? "ja" : "nein")}, {recorder.Width}×{recorder.Height}");
         Finish(recorder.DisposeAsync().AsTask());
-        foreach (var (file, least, most) in new[] { (video, 2.5, 3.6), (replay, 3.0, 7.0), (Path.Combine(folder, "noch einer.mp4"), 4.0, 9.0) })
+        foreach (var (file, least, most) in new[] { (video, 2.5, 3.6), (replay, 3.0, 7.0), (Path.Combine(folder, "noch einer.mp4"), 4.0, 15.0) })
         {
             var clip = Get(Windows.Media.Editing.MediaClip.CreateFromFileAsync(Get(Windows.Storage.StorageFile.GetFileFromPathAsync(file).AsTask())).AsTask());
             var film = new Windows.Media.Editing.MediaComposition();

@@ -85,6 +85,8 @@ public partial class HelpWindow : Window
         PlaceText.Text = result + "\n" + PlaceText.Text;
     }
 
+    private void OnAboutClick(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
     private void OnLicensesClick(object sender, RoutedEventArgs e) => ReportWindow.OpenLink(System.IO.Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt"));
 
     private void OnReportClick(object sender, RoutedEventArgs e)
