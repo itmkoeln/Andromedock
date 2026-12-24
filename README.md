@@ -56,7 +56,7 @@ Im Code steht immer der deutsche Text: `T("Fertig")`, mit Werten `F($"{name} lä
 
 1. Versionsnummer in `Directory.Build.props` erhöhen, `NEUIGKEITEN.md` anpassen und mergen. Der Text erscheint öffentlich beim Release.
 2. Unter [Actions → Veröffentlichen](https://github.com/itmkoeln/Andromedock/actions/workflows/release.yml) auf „Run workflow“ klicken und **Vorschau** wählen. Die Nummer vergibt der Lauf selbst.
-3. Mit einem echten Spiel testen. Danach denselben Knopf mit **Stabil** drücken, dann bekommen es alle. Ohne vorherige Vorschau geht das nicht.
+3. Mit einem echten Spiel testen. Danach denselben Knopf mit **Stabil** drücken, dann bekommen es alle. Das geht frühestens 24 Stunden nach der Vorschau. Für dringende Korrekturen gibt es das Häkchen „Notfall“.
 
 **Alle Nutzer warnen:** `hinweis.json` in `Andromedock-Releases` anlegen. Leeren oder löschen beendet die Warnung.
 

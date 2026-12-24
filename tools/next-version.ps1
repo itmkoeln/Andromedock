@@ -2,7 +2,9 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Vorschau', 'Stabil')][string]$Channel,
     [string]$Releases,
-    [string[]]$Existing # für Tests, sonst wird das Release-Repo gefragt
+    [string[]]$Existing, # für Tests, sonst wird das Release-Repo gefragt
+    [Nullable[datetimeoffset]]$PreviewPublished, # ebenso
+    [switch]$Emergency # Stabil ohne Wartezeit
 )
 $ErrorActionPreference = 'Stop'
 $version = ([xml](Get-Content "$(Split-Path $PSScriptRoot)/Directory.Build.props")).Project.PropertyGroup.Version
@@ -20,4 +22,16 @@ $pattern = "^v$([regex]::Escape($version))-preview\.(\d+)$"
 $last = $Existing | Where-Object { $_ -match $pattern } | ForEach-Object { [int]$Matches[1] } | Sort-Object | Select-Object -Last 1
 if ($Channel -eq 'Vorschau') { return "v$version-preview.$([int]$last + 1)" }
 if ($null -eq $last) { throw "Version $version gab es noch nie als Vorschau. Veröffentliche sie zuerst als Vorschau und teste sie mit einem echten Spiel." }
+$wait = [timespan]::FromHours(24)
+if (-not $Emergency) {
+    if (-not $PreviewPublished) {
+        $repository = ([uri]$Releases).AbsolutePath.Trim('/')
+        $headers = if ($env:TOKEN) { @{ Authorization = "Bearer $env:TOKEN" } } else { @{} }
+        $PreviewPublished = [datetimeoffset](Invoke-RestMethod "https://api.github.com/repos/$repository/releases/tags/v$version-preview.$last" -Headers $headers).published_at
+    }
+    $left = $wait - ([datetimeoffset]::UtcNow - $PreviewPublished)
+    if ($left -gt [timespan]::Zero) {
+        throw "Die Vorschau $version ist noch keine 24 Stunden alt, es fehlen $([Math]::Ceiling($left.TotalHours)). Spiel sie so lange selbst. Bei einem dringenden Fehler hilft das Häkchen Notfall."
+    }
+}
 "v$version"
