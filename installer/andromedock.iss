@@ -39,7 +39,7 @@ ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.19041
 ; Ein laufendes Spiel soll nie mitten im Speichern beendet werden.
 AppMutex=Andromedock.SingleInstance,Andromedock.SingleInstance.2
-OutputDir=..\Installer
+OutputDir=..\build\installer
 OutputBaseFilename=Andromedock-Setup
 Compression=none
 ShowLanguageDialog=auto

@@ -10,7 +10,7 @@ Andromedock liest Android-Pakete, richtet Android ein, startet Spiele in einem a
 
 ## Installieren
 
-`itmkoeln.Andromedock-win-Setup.exe` aus [Andromedock-Releases](https://github.com/itmkoeln/Andromedock-Releases/releases) ausführen. Beim ersten Spielstart bietet Andromedock an, Android einzurichten. Fehlt die Windows-Hypervisor-Plattform (WHPX), aktiviert die App sie auf Knopfdruck.
+`Andromedock-Setup.exe` aus [Andromedock-Releases](https://github.com/itmkoeln/Andromedock-Releases/releases) ausführen. Beim ersten Spielstart bietet Andromedock an, Android einzurichten. Fehlt die Windows-Hypervisor-Plattform (WHPX), aktiviert die App sie auf Knopfdruck.
 
 Android und Spielstände liegen in `%LocalAppData%\Andromedock`. Der Ordner bleibt bei einer Deinstallation erhalten.
 
@@ -57,6 +57,10 @@ Der zweite Befehl zeigt, was Andromedock in einer App erkennt, der dritte prüft
 ## Texte und Sprachen
 
 Im Code steht immer der deutsche Text: `T("Fertig")`, mit Werten `F($"{name} läuft")`, in XAML `{t:T 'Fertig'}`. Die englische Fassung kommt nach `src/Andromedock.Core/Language/English.cs`. Fehlt sie, schlägt der Test fehl.
+
+## Installer
+
+`installer/andromedock.iss` (Inno Setup) ist der Installer für die Nutzer. Er führt das darin enthaltene Setup von Velopack aus, das auch die Updates und die Deinstallation übernimmt. `tools/pack.ps1` baut beides, lokal braucht es dafür `winget install JRSoftware.InnoSetup`. Nach einer Änderung am Logo die Bilder mit `installer/make-images.py` neu zeichnen.
 
 ## Neue Version veröffentlichen
 

@@ -49,10 +49,50 @@ function Push-Button($id) {
     (Wait-Element $id).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
-Start-Process (Get-Item Releases/*Setup.exe) '--silent' -Wait
-if (-not (Test-Path "$app\current\Andromedock.exe")) { throw 'Die App wurde nicht installiert.' }
+$setup = Get-Item build/installer/Andromedock-Setup.exe
+$about = $setup.VersionInfo
+if ($about.LegalCopyright.Trim() -ne 'Copyright © 2026 Thomas Müller' -or $about.CompanyName.Trim() -ne 'Thomas Müller') { throw "Falsche Angaben im Installer: $($about.LegalCopyright), $($about.CompanyName)" }
+
+# Den Installer einmal zeigen und wieder schließen.
+$shown = Start-Process $setup -PassThru
+Start-Sleep 8
+Save-Screen installer
+Get-Process Andromedock-Setup* | Stop-Process -Force
+$shown.WaitForExit()
+
+function Install($tasks) {
+    $run = Start-Process $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/MERGETASKS=`"$tasks`"", "/LOG=`"$PWD\Releases\installer.log`"" -PassThru -Wait
+    if ($run.ExitCode -ne 0 -or -not (Test-Path "$app\current\Andromedock.exe")) {
+        Get-Content Releases/installer.log -Tail 25
+        throw "Die App wurde nicht installiert, der Installer endete mit $($run.ExitCode)."
+    }
+}
+# Erst ohne Verknüpfung auf dem Desktop, dann noch einmal darüber mit.
+$desktop = "$([Environment]::GetFolderPath('Desktop'))\Andromedock.lnk"
+Install '!desktop'
+if (Test-Path $desktop) { throw 'Die Verknüpfung auf dem Desktop entstand trotz Abwahl.' }
+Install 'desktop'
+if (-not (Test-Path $desktop)) { throw 'Die Verknüpfung auf dem Desktop fehlt.' }
 $links = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'Andromedock*.lnk'
 if (-not $links) { throw 'Der Startmenü-Eintrag fehlt.' }
+
+# Überall unser Symbol und genau ein Eintrag unter "Installierte Apps".
+function Get-Look($file) {
+    $image = [System.Drawing.Icon]::ExtractAssociatedIcon($file).ToBitmap()
+    -join (0..31 | ForEach-Object { $image.GetPixel($_, 16).ToArgb().ToString('x8') })
+}
+$wanted = [System.Drawing.Icon]::new("$PWD\src\Andromedock.App\Assets\andromedock.ico", 32, 32).ToBitmap()
+$wanted = -join (0..31 | ForEach-Object { $wanted.GetPixel($_, 16).ToArgb().ToString('x8') })
+$entries = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'Andromedock*' })
+if ($entries.Count -ne 1) { throw "Einträge unter Installierte Apps: $($entries.Count)" }
+$shell = New-Object -ComObject WScript.Shell
+$places = [ordered]@{ Installer = $setup.FullName; Programm = "$app\current\Andromedock.exe"; 'Installierte Apps' = $entries[0].DisplayIcon.Trim('"') }
+foreach ($link in @($desktop) + @($links.FullName)) {
+    $icon = $shell.CreateShortcut($link).IconLocation -replace ',-?\d+$'
+    $places[$link] = if ($icon) { $icon } else { $shell.CreateShortcut($link).TargetPath }
+}
+foreach ($place in $places.Keys) { if ((Get-Look $places[$place]) -ne $wanted) { throw "Falsches Symbol: $place ($($places[$place]))" } }
+"Installer in Ordnung. Eintrag: $($entries[0].DisplayName), $($entries[0].Publisher). Symbol geprüft: $($places.Keys -join ', ')"
 
 Get-Process Andromedock -ErrorAction SilentlyContinue | Stop-Process -Force
 $process = Start-Process "$app\current\Andromedock.exe" -PassThru
@@ -105,6 +145,10 @@ Start-Sleep 5
 "Suche: $((Wait-Element 'CheckText').Current.Name)"
 $ours = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
 Save-Screen hilfe
+Push-Button 'AboutButton'
+"Über: $((Wait-Element 'VersionText').Current.Name), $((Wait-Element 'CopyrightText').Current.Name)"
+Assert-English Über
+Save-Screen ueber
 $process | Stop-Process -Force
 $process.WaitForExit()
 
@@ -242,6 +286,7 @@ Set-Content "$data\avd\spielstand.txt" 'bleibt'
 Start-Process "$app\Update.exe" '--uninstall', '--silent' -Wait
 Start-Sleep 5
 if (Test-Path 'HKCU:\Software\Classes\.andromap') { throw 'Die Dateiendung ist nach der Deinstallation noch eingetragen.' }
+if (Test-Path $desktop) { throw 'Die Verknüpfung auf dem Desktop ist nach der Deinstallation noch da.' }
 if (Test-Path "$app\current\Andromedock.exe") { throw 'Die App ist nach der Deinstallation noch da.' }
 if (-not (Test-Path "$data\avd\spielstand.txt")) { throw 'Die Deinstallation hat Spielstände gelöscht.' }
 'Setup in Ordnung.'

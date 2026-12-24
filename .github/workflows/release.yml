@@ -47,6 +47,10 @@ jobs:
       - run: dotnet build Andromedock.slnx -c Release
       - run: dotnet run --project tests/Andromedock.Tests -c Release --no-build
       - run: dotnet run --project tests/Andromedock.UiTests -c Release --no-build
+      - name: Inno Setup bereitstellen
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe")) { choco install innosetup -y --no-progress }
       - run: ./tools/pack.ps1 -Previous $env:RELEASES -Version $env:TAG.Substring(1)
         shell: pwsh
       - run: ./tools/check-licenses.ps1
@@ -62,6 +66,13 @@ jobs:
           if ($preview) { $upload += '--pre' }
           vpk @upload
           if ($LASTEXITCODE -ne 0) { throw 'Das Hochladen ist fehlgeschlagen.' }
+          # Nutzer sollen nur einen Installer sehen. Das Setup von Velopack steckt darin, für Updates zählen allein die Pakete.
+          $env:GH_TOKEN = $env:TOKEN
+          $repo = 'itmkoeln/Andromedock-Releases'
+          gh release upload $env:TAG build/installer/Andromedock-Setup.exe --repo $repo --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Der Installer ließ sich nicht hochladen. Das Update selbst ist schon veröffentlicht.' }
+          gh release delete-asset $env:TAG itmkoeln.Andromedock-win-Setup.exe --repo $repo --yes
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::Das Setup von Velopack ließ sich nicht entfernen.'; $global:LASTEXITCODE = 0 }
           "[Zum Download]($env:RELEASES/releases/tag/$env:TAG)" >> $env:GITHUB_STEP_SUMMARY
       - name: Stand markieren
         shell: pwsh

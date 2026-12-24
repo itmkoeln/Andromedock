@@ -33,7 +33,16 @@ if ($Previous) {
 # Eigene Kennung statt "Andromedock": Der gleichnamige Ordner in LocalAppData gehört Android und den Spielständen
 # und würde sonst bei einer Deinstallation gelöscht.
 vpk pack --packId itmkoeln.Andromedock --packVersion $Version --packDir publish --runtime win-x64 --mainExe Andromedock.exe `
-    --packTitle Andromedock --packAuthors 'Thomas Müller (itm)' --icon src/Andromedock.App/Assets/andromedock.ico `
+    --packTitle Andromedock --packAuthors 'Thomas Müller' --icon src/Andromedock.App/Assets/andromedock.ico `
     --releaseNotes NEUIGKEITEN.md
 Assert-Exit 'vpk pack'
+
+# Der Installer, den die Nutzer sehen. Er enthält das Setup von Velopack.
+$iscc = Get-Item "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue |
+    Sort-Object { [int]($_.Directory.Name -replace '\D') } | Select-Object -Last 1
+if (-not $iscc) { throw 'Inno Setup fehlt. Installiere es mit: winget install JRSoftware.InnoSetup' }
+Remove-Item build/installer -Recurse -Force -ErrorAction SilentlyContinue
+& $iscc.FullName /Qp "/DAppVersion=$Version" "/DNumber=$($Version.Split('-')[0])" "/DVelopackSetup=$PWD\Releases\itmkoeln.Andromedock-win-Setup.exe" installer/andromedock.iss
+Assert-Exit 'Inno Setup'
+Get-Item build/installer/Andromedock-Setup.exe | Format-Table Name, Length
 Get-ChildItem Releases | Format-Table Name, Length

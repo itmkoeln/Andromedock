@@ -24,6 +24,10 @@ jobs:
         continue-on-error: true
       - run: ./tools/test-next-version.ps1
         shell: pwsh
+      - name: Inno Setup bereitstellen
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe")) { choco install innosetup -y --no-progress }
       # Als Vorschau mit der Nummer 0: So bekommt ein Tester später jede richtige Vorschau und Version als Update.
       - run: ./tools/pack.ps1 -Version "$(([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version)-preview.0"
         shell: pwsh
@@ -36,6 +40,6 @@ jobs:
         with:
           name: Andromedock-Setup
           path: |
-            Releases/*Setup.exe
+            build/installer/*.exe
             Releases/*.png
           retention-days: 14
