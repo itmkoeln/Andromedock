@@ -125,8 +125,10 @@ public sealed partial class DeviceBackup
     [GeneratedRegex(@"\A[A-Za-z0-9_\-][A-Za-z0-9_\-.]*(/[A-Za-z0-9_\-][A-Za-z0-9_\-.]*)*(?<!\.)\z")]
     private static partial Regex SafeName();
 
-    /// <summary>Trägt in alle Platten ein, wo ihre Vorlagen auf diesem PC liegen.</summary>
-    /// <param name="folder">Hier liegen sie noch, gelten soll der Ort dieses Androids.</param>
+    /// <summary>
+    /// Trägt in alle Platten ein, wo ihre Vorlagen auf diesem PC liegen. Meist nennt der Emulator nur den Dateinamen, das passt überall.
+    /// Nur was einen ganzen Pfad enthält, muss sich ändern.
+    /// </summary>
     /// <param name="foreign">Von einem anderen PC. Dann darf keine Platte auf etwas anderes als Teile von Android zeigen.</param>
     private void Relocate(string folder, bool foreign)
     {
@@ -138,11 +140,12 @@ public sealed partial class DeviceBackup
             try { old = Qcow2.BackingOf(disk.FullName); }
             catch (InvalidDataException) when (!foreign) { } // eine eigene Sicherung im Zweifel unverändert zurückspielen
             if (old is null) continue;
-            if (!foreign && File.Exists(old)) continue;
+            if (!foreign && Path.IsPathRooted(old) && File.Exists(old)) continue;
             string name = old[(old.LastIndexOfAny(['/', '\\']) + 1)..];
             string? path = !SafeName().IsMatch(name) || name == disk.Name ? null
-                : File.Exists(Path.Combine(folder, name)) ? Path.Combine(Device, name)
+                : File.Exists(Path.Combine(folder, name)) ? name
                 : File.Exists(Path.Combine(images, name)) ? Path.Combine(images, name) : null;
+            if (path == old) continue;
             if (path is not null) Qcow2.SetBacking(disk.FullName, path);
             else if (foreign) throw new InvalidDataException(disk.Name);
         }
