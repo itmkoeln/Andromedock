@@ -6,6 +6,7 @@ map $uri $haltbar {
 server {
     listen 8080;
     root /usr/share/nginx/html;
+    charset utf-8;
     server_tokens off;
     absolute_redirect off; # sonst führt /en auf den Port im Container
     access_log off;        # so steht es in der Datenschutzerklärung

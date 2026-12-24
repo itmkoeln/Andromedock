@@ -28,6 +28,7 @@ jobs:
           grep -q beispiel.test /tmp/compose.yml
           docker compose -f /tmp/compose.yml up -d --pull never --wait
           url=http://localhost:4590
+          trap 'echo "Gescheitert in Zeile $LINENO"; docker logs andromedock-webseite; curl -si $url/ | head -40; curl -si $url/en | head -12' ERR
           for path in / /en/ /datenschutz.html /en/privacy.html /stil.css /schrift/rubik.woff2 /bilder/logo.png /bilder/bibliothek-de-dark.webp; do
             echo "$path $(curl -sf -o /dev/null -w '%{http_code} %{content_type}' $url$path)"
           done
