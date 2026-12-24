@@ -38,10 +38,7 @@ public sealed class LibraryStore(string directory)
     {
         try
         {
-            Directory.CreateDirectory(directory);
-            string path = EntryPath(entry.App.PackageName), temp = path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(entry));
-            File.Move(temp, path, overwrite: true);
+            if (!SettingsFile.TryWrite(EntryPath(entry.App.PackageName), JsonSerializer.Serialize(entry))) return false;
             File.Delete(HiddenPath(entry.App.PackageName));
             return true;
         }

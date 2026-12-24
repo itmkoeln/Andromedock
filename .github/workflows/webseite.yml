@@ -6,6 +6,8 @@ on:
     branches: ["**"]
     paths: ["docs/**", "webseite/**", ".github/workflows/webseite.yml"]
   workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1" # jeden Montag, damit Sicherheitsupdates von nginx ankommen
 
 permissions:
   contents: read
@@ -20,8 +22,7 @@ jobs:
       IMAGE: ghcr.io/itmkoeln/andromedock-webseite
     steps:
       - uses: actions/checkout@v5
-      - uses: docker/setup-buildx-action@v3
-      - run: docker buildx build --load -f webseite/Dockerfile -t $IMAGE:latest .
+      - run: docker buildx build --load --pull -f webseite/Dockerfile -t $IMAGE:latest .
       - name: Mit der Datei für Portainer starten und prüfen
         run: |
           sed 's#ADRESSE: /$#ADRESSE: https://beispiel.test/#' webseite/compose.yml > /tmp/compose.yml
@@ -46,6 +47,7 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          docker buildx build --push --platform linux/amd64,linux/arm64 -f webseite/Dockerfile -t $IMAGE:latest \
+          docker buildx create --use # der eingebaute baut nicht für ARM
+          docker buildx build --push --pull --platform linux/amd64,linux/arm64 -f webseite/Dockerfile -t $IMAGE:latest \
             --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
             --label org.opencontainers.image.licenses=MIT .

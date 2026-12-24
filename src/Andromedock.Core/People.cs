@@ -16,6 +16,13 @@ public sealed partial record Person(string Id, string Name, bool IsChild = false
 
     internal bool IsValid => Id is not null && IdPattern().IsMatch(Id) && Name is { Length: > 0 and <= MaxName } && MinutesPerDay is >= 0 and <= MaxMinutes && !(Id.Length == 0 && IsChild);
 
+    /// <summary>Ein unbrauchbarer Name oder eine unmögliche Spielzeit darf niemanden samt seinen Spielständen verschwinden lassen.</summary>
+    internal Person Repaired() => this with
+    {
+        Name = Name is not { Length: > 0 } ? $"{T("Profil")} {Id}".Trim() : Name.Length > MaxName ? Name[..MaxName] : Name,
+        MinutesPerDay = Math.Clamp(MinutesPerDay, 0, MaxMinutes),
+    };
+
     [GeneratedRegex(@"\A([a-z0-9]{1,16})?\z")]
     private static partial Regex IdPattern();
 }
@@ -86,7 +93,7 @@ public sealed record People
     /// <summary>Die erste Person gibt es immer, und zwar vorn.</summary>
     private People Clean()
     {
-        var valid = (All ?? []).Where(p => p is { IsValid: true }).DistinctBy(p => p.Id).ToList();
+        var valid = (All ?? []).Where(p => p is not null).Select(p => p.Repaired()).Where(p => p.IsValid).DistinctBy(p => p.Id).ToList();
         var first = valid.Find(p => p.Id.Length == 0) ?? new Person("", T("Ich"));
         return this with { All = [first, .. valid.Where(p => p.Id.Length > 0)] };
     }

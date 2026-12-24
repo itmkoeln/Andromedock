@@ -49,8 +49,7 @@ jobs:
       - run: dotnet run --project tests/Andromedock.UiTests -c Release --no-build
       - name: Inno Setup bereitstellen
         shell: pwsh
-        run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe")) { choco install innosetup -y --no-progress }
+        run: ./tools/get-inno.ps1
       - run: ./tools/pack.ps1 -Previous $env:RELEASES -Version $env:TAG.Substring(1)
         shell: pwsh
       - run: ./tools/check-licenses.ps1

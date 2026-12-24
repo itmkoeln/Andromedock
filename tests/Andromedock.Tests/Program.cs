@@ -843,6 +843,141 @@ Test("PlayStation-Gamepads: USB und Bluetooth, Sticks, Steuerkreuz, Schultertast
     True(PlayStationPad.Parse(Report(64, (0, 2)), ds4, 64) is null && PlayStationPad.Parse(Report(5, (0, 1)), ds4, 64) is null && PlayStationPad.Parse([], ds5, 64) is null);
 });
 
+Test("Zurückspielen, wenn Android und Sicherungen auf verschiedenen Laufwerken liegen", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName;
+    string? other = SecondDrive(home);
+    string away = Directory.CreateDirectory(Path.Combine(other ?? home, "umzug-" + Path.GetRandomFileName())).FullName;
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+    string device = Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!, data = Path.Combine(device, "userdata-qemu.img.qcow2");
+    Directory.CreateDirectory(device);
+    File.WriteAllText(data, "Level 1");
+    // Noch keine Sicherung: Der Ordner muss trotzdem mit umziehen.
+    new AndroidMove(home).RunAsync(away).Wait();
+    string link = Path.Combine(home, "backups");
+    True(new DirectoryInfo(link).LinkTarget is not null);
+
+    // So sah es nach einem Umzug mit einer älteren Version aus.
+    Directory.Delete(link);
+    var backups = new DeviceBackup(sdk, AndroidProfile.Android14);
+    var first = backups.CreateAsync(BackupKind.Manual, new DateTime(2026, 12, 1)).Result;
+    File.WriteAllText(data, "Level 2");
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        try { backups.RestoreAsync(first, new DateTime(2026, 12, 2), cancel: cancelled.Token).Wait(); throw new Exception("Abbruch erwartet"); }
+        catch (AggregateException e) when (e.InnerException is OperationCanceledException) { }
+        True(File.ReadAllText(data) == "Level 2" && backups.List().Count == 1);
+    }
+    backups.RestoreAsync(first, new DateTime(2026, 12, 3)).Wait();
+    Equal("Level 1", File.ReadAllText(data));
+    True(backups.List()[0] is { Kind: BackupKind.BeforeRestore } before && File.ReadAllText(Path.Combine(before.Folder, "userdata-qemu.img.qcow2")) == "Level 2");
+    Equal(1, Directory.GetDirectories(sdk.AvdHome).Length); // keine Reste neben dem Gerät
+    True(!File.Exists(Path.Combine(device, "sicherung.json")));
+    Console.WriteLine($"          {(other is null ? "nur ein Laufwerk da" : $"über Laufwerke hinweg, {other}")}");
+    foreach (string part in new[] { "sdk", "avd" }) Directory.Delete(Path.Combine(home, part));
+    Directory.Delete(away, true);
+});
+
+Test("Umzug: der alte Stand bleibt bis zum ersten Start am neuen Ort", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, places = Directory.CreateDirectory(home + "-ziele").FullName;
+    string Place(string name) => Directory.CreateDirectory(Path.Combine(places, name)).FullName;
+    Directory.CreateDirectory(Path.Combine(home, "avd"));
+    File.WriteAllText(Path.Combine(home, "avd", "stand"), "alt");
+    var move = new AndroidMove(home);
+    move.RunAsync(Place("eins")).Wait();
+    string aside = Path.Combine(home, "avd.umzug-alt"), one = Path.Combine(places, "eins", AndroidMove.FolderName, "avd");
+    try { move.RunAsync(Place("zwei"), cancel: new CancellationToken(true)).Wait(); throw new Exception("Abbruch erwartet"); }
+    catch (AggregateException e) when (e.InnerException is OperationCanceledException) { }
+    True(Directory.Exists(aside) && move.HasOld);
+    move.RunAsync(Place("drei")).Wait();
+    True(Directory.Exists(aside) && Directory.Exists(one));
+    move.CleanUp();
+    True(!Directory.Exists(aside) && !Directory.Exists(one) && !move.HasOld);
+    Equal("alt", File.ReadAllText(Path.Combine(home, "avd", "stand")));
+    foreach (string part in new[] { "sdk", "avd", "backups" }) Directory.Delete(Path.Combine(home, part));
+});
+
+Test("Sicherungen: alte Stände häufen sich nicht, Löschen verschweigt kein fehlendes Laufwerk", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, other = Directory.CreateDirectory(Path.Combine(home, "usb")).FullName;
+    var sdk = new AndroidSdk(Path.Combine(home, "sdk"), Path.Combine(home, "avd"));
+    string device = Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android14))!, data = Path.Combine(device, "userdata-qemu.img.qcow2");
+    Directory.CreateDirectory(device);
+    File.WriteAllText(data, "x");
+    foreach (string? target in new[] { other, null })
+    {
+        var backups = new DeviceBackup(sdk, AndroidProfile.Android14, target);
+        var day = new DateTime(2026, 12, target is null ? 20 : 1);
+        var source = backups.CreateAsync(BackupKind.Manual, day).Result;
+        for (int i = 1; i <= 5; i++) backups.RestoreAsync(source, day.AddDays(i)).Wait();
+        Equal(2, backups.List().Count(b => b.Kind == BackupKind.BeforeRestore));
+        True(backups.List().Any(b => b.Folder == source.Folder));
+    }
+    var away = new DeviceBackup(sdk, AndroidProfile.Android14, other);
+    Directory.Move(other, other + "-weg");
+    try { away.DeleteEverything(); throw new Exception("Fehler erwartet"); }
+    catch (PlayException e) when (e.Message.Contains("Google-Anmeldung")) { }
+    True(File.Exists(data)); // noch nichts gelöscht
+    Directory.Move(other + "-weg", other);
+    away.DeleteEverything();
+    True(!Directory.Exists(device) && away.List().Count == 0);
+
+    // Nach einem Absturz mitten im Tausch
+    Directory.CreateDirectory(device);
+    Directory.CreateDirectory(device + ".neu");
+    Directory.CreateDirectory(device + ".alt");
+    away.Repair();
+    Equal(1, Directory.GetDirectories(sdk.AvdHome).Length);
+});
+
+Test("Beschädigte Dateien: nur der kaputte Wert geht verloren, sonst bleibt eine Kopie", () =>
+{
+    string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, path = Path.Combine(home, "people.json");
+    True(People.TryUpdate(path, p => p.WithPin("4711").With(new Person("mia", "Mia", true, 60)).With(new Person("papa", "Papa"))));
+    string good = File.ReadAllText(path);
+    foreach (string change in new[] { "\"MinutesPerDay\": 60|\"MinutesPerDay\": 60.5", "\"Name\": \"Mia\"|\"Name\": 7", "\"MinutesPerDay\": 60|\"MinutesPerDay\": -3", $"\"Name\": \"Mia\"|\"Name\": \"{new string('x', 99)}\"" })
+    {
+        string[] parts = change.Split('|');
+        True(good.Contains(parts[0]));
+        File.WriteAllText(path, good.Replace(parts[0], parts[1]));
+        True(People.TryUpdate(path, p => p));
+        var people = People.Load(path);
+        Equal("|mia|papa", string.Join("|", people.All.Select(p => p.Id)));
+        True(people.Find("mia") is { IsChild: true, Name.Length: > 0 and <= 30 } && people.Matches("4711"));
+    }
+    File.WriteAllText(path, good[..^20]);
+    True(People.TryUpdate(path, p => p) && File.ReadAllText(path + ".defekt") == good[..^20]);
+
+    var controls = new ControlStore(home);
+    File.WriteAllText(Path.Combine(home, "a.b.json"), "[{\"Neu\":");
+    True(controls.TrySave("a.b", controls.Load("a.b")) && File.Exists(Path.Combine(home, "a.b.json.defekt")));
+});
+
+Test("Einstellungen aus zwei Fenstern zugleich: keine geht verloren", () =>
+{
+    string path = Path.Combine(temp, Path.GetRandomFileName(), "settings.json");
+    int failed = 0;
+    Task.WaitAll([.. Enumerable.Range(0, 2).Select(window => Task.Run(() =>
+    {
+        for (int i = 1; i <= 150; i++)
+            if (!AppSettings.TryUpdate(path, s => window == 0 ? s with { LastAndroid = s.LastAndroid + 1 } : s with { DismissedNotices = s.DismissedNotices + "x" })) Interlocked.Increment(ref failed);
+    }))]);
+    var end = AppSettings.Load(path);
+    Equal("0 150 150", $"{failed} {end.LastAndroid - new AppSettings().LastAndroid} {end.DismissedNotices.Length}");
+});
+
+Test("Unerwartete Fehler: gemerkt, begrenzt, die letzten im Bericht", () =>
+{
+    string path = Path.Combine(temp, "fehler.txt");
+    Equal("", ErrorLog.Describe(path));
+    for (int i = 1; i <= 8; i++) ErrorLog.Add(path, "1.0", new DateTime(2026, 12, 24, 18, i, 0), new InvalidOperationException($"Nummer {i} " + new string('x', i == 7 ? 9000 : 1)));
+    string text = ErrorLog.Describe(path);
+    True(text.StartsWith("2026-12-24 18:07 Andromedock 1.0\n") && text.Contains("Nummer 8") && !text.Contains("Nummer 6") && text.Length < 5000);
+    Equal(5, File.ReadAllText(path).Split("----").Length);
+});
+
 Test("Sicherung auf ein anderes Laufwerk", () =>
 {
     string home = Directory.CreateDirectory(Path.Combine(temp, Path.GetRandomFileName())).FullName, other = Path.Combine(home, "usb");
@@ -1386,6 +1521,11 @@ ApkInfo Read(byte[] apk, string language = "de")
     File.WriteAllBytes(path, apk);
     return ApkReader.Read(path, [language]);
 }
+
+/// Ein anderes Laufwerk, soweit der Rechner eins hat.
+static string? SecondDrive(string home) => OperatingSystem.IsWindows()
+    ? DriveInfo.GetDrives().FirstOrDefault(d => d is { DriveType: DriveType.Fixed, IsReady: true, DriveFormat: "NTFS" } && !home.StartsWith(d.Name, StringComparison.OrdinalIgnoreCase))?.Name
+    : Directory.Exists("/dev/shm") ? "/dev/shm" : null;
 
 void Test(string name, Action body)
 {

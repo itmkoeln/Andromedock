@@ -178,7 +178,7 @@ public partial class MainWindow
         }
         catch (OperationCanceledException) { SetStatus(T("Abgebrochen.")); }
         catch (Exception error) when (error is PlayException or IOException or UnauthorizedAccessException
-            or Win32Exception or InvalidDataException)
+            or Win32Exception or InvalidDataException or ApkFormatException)
         {
             _lastError = error.Message;
             SetStatus(error.Message);
@@ -332,6 +332,7 @@ public partial class MainWindow
             {_session.ReportLog}
             """;
         if (TestRound.Load(TestRound.DefaultPath).Describe(Updater.CurrentVersion) is { Length: > 0 } tested) report += $"\n\n{T("Testrunde")}:\n{tested}";
+        if (ErrorLog.Describe(ErrorLog.DefaultPath) is { Length: > 0 } unexpected) report += $"\n\n{T("Unerwartete Fehler")}:\n{unexpected}";
         return ProblemReport.Anonymize(report, Environment.UserName, Environment.MachineName);
     }
 

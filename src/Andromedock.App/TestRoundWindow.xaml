@@ -4,7 +4,7 @@
         xmlns:t="clr-namespace:Andromedock.App"
         Icon="Assets/andromedock.ico"
         Title="{t:T 'Testrunde'}" Width="560" Height="720" MinWidth="440" MinHeight="420"
-        WindowStartupLocation="CenterOwner" UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
         Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
     <DockPanel Margin="28,24,16,24">

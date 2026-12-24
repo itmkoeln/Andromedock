@@ -23,7 +23,11 @@ public partial class MainWindow : Window
         Title = Updater.AppName;
         InitializePlay();
         InitializePeople();
-        Closed += (_, _) => _room?.Close();
+        Closed += (_, _) =>
+        {
+            _room?.Close();
+            _testRound?.Close();
+        };
         RefreshShortcuts();
         ShowHome();
         ApplyLock();

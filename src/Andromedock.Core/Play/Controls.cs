@@ -91,17 +91,20 @@ public sealed class ControlStore(string directory)
         return result;
     }
 
+    private static bool IsBroken(string file)
+    {
+        try { return File.Exists(file) && JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(file)).ValueKind != JsonValueKind.Array; }
+        catch (JsonException) { return true; }
+    }
+
     public bool TrySave(string package, IReadOnlyList<TouchBinding> bindings)
     {
         if (!ApkReader.IsValidPackageName(package)) return false;
         try
         {
+            if (IsBroken(FileOf(package))) SettingsFile.KeepCopy(FileOf(package));
             if (bindings.Count == 0) { File.Delete(FileOf(package)); return true; }
-            Directory.CreateDirectory(directory);
-            string temp = FileOf(package) + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(bindings, Json));
-            File.Move(temp, FileOf(package), overwrite: true);
-            return true;
+            return SettingsFile.TryWrite(FileOf(package), JsonSerializer.Serialize(bindings, Json));
         }
         catch (DirectoryNotFoundException) when (bindings.Count == 0) { return true; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }

@@ -54,6 +54,7 @@ public partial class App : Application
 
     private void OnStartup(object sender, StartupEventArgs e)
     {
+        ErrorGuard.Attach(this, ErrorLog.DefaultPath, text => MessageBox.Show(text, "Andromedock", MessageBoxButton.OK, MessageBoxImage.Error));
         string? second = e.Args is [SecondOption, var id, ..] ? id : null;
         if (!SingleInstance.TryStart(e.Args, second is not null))
         {
