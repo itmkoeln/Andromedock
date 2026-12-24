@@ -50,9 +50,9 @@ function Push-Button($id) {
 }
 
 $setup = Get-Item build/installer/Andromedock*.exe
-$name = $setup.BaseName # etwa "Andromedock 0.28.0-preview.0"
-if ($name -notmatch '^Andromedock \d+\.\d+\.\d+-preview\.0$') { throw "Falscher Name des Installers: $name" }
-$exe = "$app\current\$name.exe"
+$brand = $setup.BaseName # etwa "Andromedock 0.28.0-preview.0"
+if ($brand -notmatch '^Andromedock \d+\.\d+\.\d+-preview\.0$') { throw "Falscher Name des Installers: $brand" }
+$exe = "$app\current\$brand.exe"
 $about = $setup.VersionInfo
 if ($about.LegalCopyright.Trim() -ne 'Copyright © 2026 Thomas Müller' -or $about.CompanyName.Trim() -ne 'Thomas Müller') { throw "Falsche Angaben im Installer: $($about.LegalCopyright), $($about.CompanyName)" }
 
@@ -71,13 +71,13 @@ function Install($tasks) {
     }
 }
 # Erst ohne Verknüpfung auf dem Desktop, dann noch einmal darüber mit.
-$desktop = "$([Environment]::GetFolderPath('Desktop'))\$name.lnk"
+$desktop = "$([Environment]::GetFolderPath('Desktop'))\$brand.lnk"
 Install '!desktop'
 if (Test-Path $desktop) { throw 'Die Verknüpfung auf dem Desktop entstand trotz Abwahl.' }
 Install 'desktop'
 if (-not (Test-Path $desktop)) { throw 'Die Verknüpfung auf dem Desktop fehlt.' }
 $links = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter 'Andromedock*.lnk'
-if ($links.Name -ne "$name.lnk") { throw "Im Startmenü steht: $($links.Name -join ', ')" }
+if ($links.Name -ne "$brand.lnk") { throw "Im Startmenü steht: $($links.Name -join ', ')" }
 
 # Überall unser Symbol und genau ein Eintrag unter "Installierte Apps".
 function Get-Look($file) {
@@ -87,7 +87,7 @@ function Get-Look($file) {
 $wanted = [System.Drawing.Icon]::new("$PWD\src\Andromedock.App\Assets\andromedock.ico", 32, 32).ToBitmap()
 $wanted = -join (0..31 | ForEach-Object { $wanted.GetPixel($_, 16).ToArgb().ToString('x8') })
 $entries = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'Andromedock*' })
-if ($entries.DisplayName -ne $name) { throw "Unter Installierte Apps steht: $($entries.DisplayName -join ', ')" }
+if ($entries.DisplayName -ne $brand) { throw "Unter Installierte Apps steht: $($entries.DisplayName -join ', ')" }
 if ($entries.Count -ne 1) { throw "Einträge unter Installierte Apps: $($entries.Count)" }
 $shell = New-Object -ComObject WScript.Shell
 $places = [ordered]@{ Installer = $setup.FullName; Programm = $exe; 'Installierte Apps' = $entries[0].DisplayIcon.Trim('"') }
@@ -104,7 +104,7 @@ Start-Sleep 15
 $process.Refresh()
 if ($process.HasExited) { throw "Die App hat sich beim Start beendet (Code $($process.ExitCode))." }
 if ($process.MainWindowHandle -eq 0) { throw 'Die App zeigt kein Fenster.' }
-if ($process.MainWindowTitle -ne $name) { throw "Das Fenster heißt $($process.MainWindowTitle)." }
+if ($process.MainWindowTitle -ne $brand) { throw "Das Fenster heißt $($process.MainWindowTitle)." }
 Assert-English Startseite
 Save-Screen start
 
@@ -285,9 +285,9 @@ $process | Stop-Process -Force
 $process.WaitForExit()
 
 # Ein Update ändert den Namen der Exe. Alles, was auf sie zeigt, muss mitkommen, auch die Verknüpfung eines Spiels.
-$next = $name -replace '0$', '1'
+$next = $brand -replace '0$', '1'
 Copy-Item publish build/next -Recurse
-Rename-Item "build/next/$name.exe" "$next.exe"
+Rename-Item "build/next/$brand.exe" "$next.exe"
 vpk pack --packId itmkoeln.Andromedock --packVersion $next.Split(' ')[1] --packDir build/next --runtime win-x64 --mainExe "$next.exe" `
     --packTitle $next --packAuthors 'Thomas Müller' --outputDir build/update --delta None --noInst --noPortable
 if ($LASTEXITCODE -ne 0) { throw 'Das Update zum Testen ließ sich nicht bauen.' }
@@ -298,13 +298,13 @@ $game.Save()
 Start-Process "$app\Update.exe" 'apply', '--silent', '--norestart', '--package', "`"$((Get-Item build/update/*-full.nupkg).FullName)`"" -Wait
 $old, $exe = $exe, "$app\current\$next.exe"
 if ((Test-Path $old) -or -not (Test-Path $exe)) { throw "Nach dem Update liegen dort: $((Get-ChildItem "$app\current\*.exe").Name -join ', ')" }
-$desktop = $desktop.Replace($name, $next)
+$desktop = $desktop.Replace($brand, $next)
 foreach ($link in $desktop, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$next.lnk", $game.FullName) {
     if (-not (Test-Path $link)) { throw "Nach dem Update fehlt $link." }
     if ($shell.CreateShortcut($link).TargetPath -ne $exe) { throw "$link zeigt auf $($shell.CreateShortcut($link).TargetPath)." }
 }
 if ($shell.CreateShortcut($game.FullName).Arguments -ne '--play beispiel.spiel') { throw 'Die Verknüpfung des Spiels hat ihr Spiel verloren.' }
-if (Test-Path $desktop.Replace($next, $name)) { throw 'Die alte Verknüpfung liegt noch auf dem Desktop.' }
+if (Test-Path $desktop.Replace($next, $brand)) { throw 'Die alte Verknüpfung liegt noch auf dem Desktop.' }
 $entries = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'Andromedock*' })
 if ($entries.Count -ne 1 -or $entries[0].DisplayName -ne $next) { throw "Nach dem Update steht unter Installierte Apps: $($entries.DisplayName -join ', ')" }
 $process = Start-Process $exe -PassThru
@@ -316,7 +316,7 @@ $starters = (Get-ChildItem "$app\Andromedock*.exe").Name
 if ($starters -and $starters -ne "$next.exe") { throw "Alte Starter liegen noch da: $($starters -join ', ')" }
 $process | Stop-Process -Force
 $process.WaitForExit()
-"Update mit neuem Namen in Ordnung: $name wurde $next."
+"Update mit neuem Namen in Ordnung: $brand wurde $next."
 
 # Android und Spielstände müssen eine Deinstallation überstehen.
 New-Item "$data\avd" -ItemType Directory -Force | Out-Null
