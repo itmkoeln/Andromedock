@@ -658,7 +658,7 @@ internal static class Program
     {
         string home = Directory.CreateTempSubdirectory("andromedock-").FullName;
         var (games, today) = (new GameStore(Path.Combine(home, "games")), new DateOnly(2026, 12, 24));
-        games.TryUpdate("a.b", g => g.Add(3600, today).Add(1800, today.AddDays(-1)));
+        games.TryUpdate("a.b", g => g.Add(1800, today.AddDays(-1)).Add(3600, today));
         var window = new PlayTimeWindow(games, new LibraryStore(Path.Combine(home, "library")), today);
         window.Show();
         window.UpdateLayout();
