@@ -1,7 +1,7 @@
 """Schreibt die Webseite nach docs/, auf Deutsch und Englisch aus denselben Bausteinen. Nach einer Textänderung: python tools/webseite.py"""
 import pathlib
 
-HOME = "https://itmkoeln.github.io/Andromedock/"
+HOME = "https://itmkoeln.github.io/Andromedock/"  # der Container setzt hier seine eigene Adresse ein, siehe webseite/nginx.conf.template
 RELEASES = "https://github.com/itmkoeln/Andromedock-Releases/releases"
 SOURCE = "https://github.com/itmkoeln/Andromedock"
 DISCORD = "https://itm.ovh/discord-andromedock"
@@ -46,7 +46,7 @@ DE = dict(
     privacy="Datenschutz", privacy_file="datenschutz.html",
     legal="Andromedock ist ein unabhängiges Projekt und basiert auf ApkStart. Android und Google Play sind Marken von Google LLC. Windows und Xbox sind Marken von Microsoft, DualShock und DualSense von Sony Interactive Entertainment, FidelityFX von AMD.",
     privacy_body=[("Diese Webseite", "Sie setzt keine Cookies, zählt keine Besuche und lädt nichts von fremden Servern nach. Auch die Schrift liegt hier."),
-                  ("Hosting", 'Die Seite liegt bei GitHub Pages. GitHub, Inc. verarbeitet beim Aufruf technisch nötige Daten wie deine IP-Adresse, auch in den USA. Näheres steht in der <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.'),
+                  ("Hosting", "Die Seite läuft auf einem eigenen Server. Beim Aufruf verarbeitet er technisch nötige Daten wie deine IP-Adresse, um dir die Seite zu schicken. Aufrufe zeichnet der Webserver nicht auf."),
                   ("Die App", "Andromedock hat keine Konten, keine Werbung und keine Statistik. Es verbindet sich mit GitHub für Updates, Hinweise und die Listen der Belegungen und Erfahrungen und mit Google, um Android herunterzuladen."),
                   ("Berichte", "Ein Fehlerbericht verlässt deinen PC erst, wenn du ihn selbst abschickst. Du siehst vorher den ganzen Text. Auf GitHub ist er danach öffentlich."),
                   ("Android und Spiele", "Für Android, den Play Store und die Spiele gelten die Bestimmungen ihrer Anbieter.")],
@@ -92,7 +92,7 @@ EN = dict(
     privacy="Privacy", privacy_file="privacy.html",
     legal="Andromedock is an independent project based on ApkStart. Android and Google Play are trademarks of Google LLC. Windows and Xbox are trademarks of Microsoft, DualShock and DualSense of Sony Interactive Entertainment, FidelityFX of AMD.",
     privacy_body=[("This website", "It sets no cookies, doesn’t count visits and loads nothing from other servers. The font is stored here too."),
-                  ("Hosting", 'The site is hosted on GitHub Pages. When you open it, GitHub, Inc. processes technically necessary data such as your IP address, including in the USA. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.'),
+                  ("Hosting", "The site runs on its own server. When you open it, the server processes technically necessary data such as your IP address in order to send you the page. The web server keeps no record of visits."),
                   ("The app", "Andromedock has no accounts, no ads and no statistics. It connects to GitHub for updates, notices and the lists of key mappings and reports, and to Google to download Android."),
                   ("Reports", "A problem report only leaves your PC when you send it yourself. You see the whole text first. On GitHub it is public afterwards."),
                   ("Android and games", "Android, the Play Store and the games are subject to their providers’ terms.")],
