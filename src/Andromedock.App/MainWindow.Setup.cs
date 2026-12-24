@@ -156,7 +156,9 @@ public partial class MainWindow
         if (_starting is not null || _session.IsRunning) return T("Beende zuerst Android.");
         if (OtherWindow is { } other) return other;
         if (!await SecureAsync(report)) return T("Abgebrochen, es wurde nichts verändert.");
-        return await Updater.GoBackAsync(version, percent => Dispatcher.InvokeAsync(() => report(F($"Version {version} wird geladen… {percent} %"))));
+        _reserved = true; // gleich startet das Programm neu, ein Spiel darf dabei nicht laufen
+        try { return await Updater.GoBackAsync(version, percent => Dispatcher.InvokeAsync(() => report(F($"Version {version} wird geladen… {percent} %")))); }
+        finally { _reserved = false; }
     }
 
     /// <summary>Zeigt eine Warnung des Entwicklers. Ohne Internet oder ohne Hinweis passiert nichts.</summary>

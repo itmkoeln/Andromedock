@@ -30,13 +30,15 @@ public partial class BackupWindow : Window
     private readonly string _android;
     private readonly Func<bool> _isRunning;
     private readonly Func<Task> _stopAndroid;
+    private readonly Action<bool>? _busy;
     private CancellationTokenSource? _working;
 
+    /// <param name="busy">Erfährt, wann die Dateien von Android nicht angerührt werden dürfen.</param>
     /// <param name="open">Liefert die Sicherungen am gerade eingestellten Ort.</param>
-    public BackupWindow(Func<DeviceBackup> open, AndroidProfile profile, Func<bool> isRunning, Func<Task> stopAndroid)
+    public BackupWindow(Func<DeviceBackup> open, AndroidProfile profile, Func<bool> isRunning, Func<Task> stopAndroid, Action<bool>? busy = null)
     {
         InitializeComponent();
-        (_open, _backups, _android, _isRunning, _stopAndroid) = (open, open(), profile.Name, isRunning, stopAndroid);
+        (_open, _backups, _android, _isRunning, _stopAndroid, _busy) = (open, open(), profile.Name, isRunning, stopAndroid, busy);
         Title = Heading.Text = F($"Sicherungen von {profile.Name}");
         Weekly.IsChecked = AppSettings.Load(AppSettings.DefaultPath).WeeklyBackup;
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
@@ -84,6 +86,7 @@ public partial class BackupWindow : Window
     {
         if (_working is not null) return;
         _working = new CancellationTokenSource();
+        _busy?.Invoke(true);
         CreateButton.IsEnabled = Items.IsEnabled = PlaceButton.IsEnabled = false;
         CancelButton.Visibility = Visibility.Visible;
         FolderButton.Visibility = Visibility.Collapsed;
@@ -106,6 +109,7 @@ public partial class BackupWindow : Window
         {
             _working.Dispose();
             _working = null;
+            _busy?.Invoke(false);
             Items.IsEnabled = PlaceButton.IsEnabled = true;
             Progress.Visibility = Visibility.Hidden;
             CancelButton.Visibility = Visibility.Collapsed;

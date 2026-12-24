@@ -15,6 +15,7 @@ internal sealed class PlayStationReader : IDisposable
     private readonly SafeFileHandle _device;
     private readonly int _product, _length;
     private volatile bool _gone;
+    private volatile bool _hasReported;
     private PadState _state;
     private readonly Lock _lock = new();
 
@@ -23,6 +24,9 @@ internal sealed class PlayStationReader : IDisposable
         (_device, _product, _length) = (device, product, length);
         new Thread(Listen) { IsBackground = true, Name = "PlayStation-Gamepad" }.Start();
     }
+
+    /// <summary>Hat sich mindestens einmal gemeldet. Manche Programme sperren das Gamepad so, dass es sich öffnen, aber nicht lesen lässt.</summary>
+    public bool HasReported => _hasReported;
 
     /// <returns>false, sobald das Gamepad weg ist.</returns>
     public bool TryGet(out PadState state)
@@ -61,7 +65,10 @@ internal sealed class PlayStationReader : IDisposable
         {
             while (!_gone && ReadFile(_device, report, report.Length, out int read, 0))
                 if (PlayStationPad.Parse(report.AsSpan(0, read), _product, _length) is { } state)
+                {
                     lock (_lock) _state = state;
+                    _hasReported = true;
+                }
         }
         catch (ObjectDisposedException) { }
         _gone = true;

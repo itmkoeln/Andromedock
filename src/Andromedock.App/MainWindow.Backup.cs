@@ -9,6 +9,9 @@ namespace Andromedock.App;
 /// <summary>Sicherungen öffnen und die wöchentliche Sicherung nach dem Beenden von Android.</summary>
 public partial class MainWindow
 {
+    /// <summary>Die Dateien von Android werden gerade kopiert oder getauscht. Eine Verknüpfung auf dem Desktop käme sonst dazwischen, denn sie wartet auf kein Fenster.</summary>
+    private bool _reserved;
+
     private void RepairDevices()
     {
         // Spielt nebenan jemand, könnte dort gerade eine Sicherung zurückkommen.
@@ -26,7 +29,7 @@ public partial class MainWindow
         if (_starting is not null) return;
         CloseAfterGame = false; // sonst schlösse sich die App, wenn Android für die Sicherung endet
         new BackupWindow(() => BackupsOf(_desktop), _desktop, () => _session.IsRunning,
-            () => EndAsync(T("Android ist beendet."), mayBackup: false)) { Owner = this }.ShowDialog();
+            () => EndAsync(T("Android ist beendet."), mayBackup: false), busy => _reserved = busy) { Owner = this }.ShowDialog();
     }
 
     /// <summary>Scheitert sie, ist das kein Grund, den Nutzer aufzuhalten. Er erfährt es in der Statuszeile.</summary>

@@ -7,9 +7,10 @@ namespace Andromedock.Core;
 
 /// <param name="Id">Teil von Ordnernamen. Leer bei der ersten Person, ihr gehört alles, was es schon vor den Profilen gab.</param>
 /// <param name="MinutesPerDay">Nur bei Kindern, 0 = ohne Grenze.</param>
-public sealed partial record Person(string Id, string Name, bool IsChild = false, int MinutesPerDay = 0)
+public sealed partial record Person(string Id, string Name, [property: JsonConverter(typeof(Person.CarefulFlag))] bool IsChild = false,
+    [property: JsonConverter(typeof(Person.CarefulMinutes))] int MinutesPerDay = 0)
 {
-    public const int MaxName = 30, MaxMinutes = 12 * 60;
+    public const int MaxName = 30, MaxMinutes = 12 * 60, UsualMinutes = 60;
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; init; }
@@ -20,11 +21,38 @@ public sealed partial record Person(string Id, string Name, bool IsChild = false
     internal Person Repaired() => this with
     {
         Name = Name is not { Length: > 0 } ? $"{T("Profil")} {Id}".Trim() : Name.Length > MaxName ? Name[..MaxName] : Name,
-        MinutesPerDay = Math.Clamp(MinutesPerDay, 0, MaxMinutes),
+        MinutesPerDay = MinutesPerDay < 0 ? UsualMinutes : Math.Min(MinutesPerDay, MaxMinutes),
+        IsChild = IsChild && Id is not "", // die erste Person ist nie ein Kind
     };
 
     [GeneratedRegex(@"\A([a-z0-9]{1,16})?\z")]
     private static partial Regex IdPattern();
+
+    /// <summary>Ist die Angabe beschädigt, bleibt der Schutz lieber an.</summary>
+    internal sealed class CarefulFlag : JsonConverter<bool>
+    {
+        public override bool Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        {
+            bool isChild = reader.TokenType != JsonTokenType.False;
+            reader.Skip();
+            return isChild;
+        }
+
+        public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) => writer.WriteBooleanValue(value);
+    }
+
+    /// <summary>0 hieße ohne Grenze, das darf aus einer beschädigten Angabe nicht werden.</summary>
+    internal sealed class CarefulMinutes : JsonConverter<int>
+    {
+        public override int Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        {
+            int minutes = reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int value) ? value : UsualMinutes;
+            reader.Skip();
+            return minutes;
+        }
+
+        public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+    }
 }
 
 /// <summary>
@@ -54,8 +82,37 @@ public sealed record People
 
     public Person Find(string? id) => All.FirstOrDefault(p => p.Id == id) ?? All[0];
 
-    public static People Load(string path) => SettingsFile.Load<People>(path).Clean();
-    public static bool TryUpdate(string path, Func<People, People> change) => SettingsFile.TryUpdate<People>(path, p => change(p.Clean()));
+    private static string CopyOf(string path) => path + ".kopie";
+
+    /// <summary>Ist die Datei nicht zu lesen, gilt die letzte lesbare Fassung. Ohne sie wären alle Profile und der Schutz der Kinder weg.</summary>
+    public static People Load(string path)
+    {
+        if (!SettingsFile.TryLoad(path, out People people)) people = SettingsFile.Load<People>(CopyOf(path));
+        else Remember(path);
+        return people.Clean();
+    }
+
+    public static bool TryUpdate(string path, Func<People, People> change)
+    {
+        using var gate = new SettingsFile.Gate(path); // das zweite Fenster stellt vielleicht gerade dieselbe Datei wieder her
+        if (File.Exists(CopyOf(path)) && SettingsFile.IsBroken<People>(path) && SettingsFile.TryLoad(CopyOf(path), out People saved))
+        {
+            SettingsFile.KeepCopy(path);
+            if (!SettingsFile.TrySave(path, saved)) return false;
+        }
+        bool done = SettingsFile.TryUpdate<People>(path, p => change(p.Clean()));
+        if (done) Remember(path);
+        return done;
+    }
+
+    private static void Remember(string path)
+    {
+        try
+        {
+            if (File.Exists(path) && File.GetLastWriteTimeUtc(path) != File.GetLastWriteTimeUtc(CopyOf(path))) File.Copy(path, CopyOf(path), overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // beim nächsten Mal wieder
+    }
 
     /// <summary>Wer in diesem Programm spielt. Einmal beim Start gesetzt, denn ein zweites Fenster gehört jemand anderem.</summary>
     public static string? ActiveId { get; set; }

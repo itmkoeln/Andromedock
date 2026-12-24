@@ -136,9 +136,16 @@ internal sealed partial class AdbClient(AndroidSdk sdk, string serial)
         var state = await ShellAsync("dumpsys activity activities | grep mLockTaskModeState; dumpsys window | grep mCurrentFocus", cancel);
         if (!state.Ok) return false;
         if (state.Output.Contains("mLockTaskModeState=PINNED", StringComparison.Ordinal)
-            && !state.Output.Contains("launcher", StringComparison.OrdinalIgnoreCase)) return true;
+            && !IsAtHome(state.Output, package)) return true;
         return ParseTask((await ShellAsync("am stack list", cancel)).Output, package, onlyVisible) is { } task && (await ShellAsync($"am task lock {task}", cancel)).Ok;
     }
+
+    /// <summary>Es zählt nur das Paket: Viele Spiele nennen ihre eigene Startansicht "AndroidLauncher".</summary>
+    internal static bool IsAtHome(string windows, string package)
+        => FocusedPackage().Matches(windows).Any(m => m.Groups[1].Value != package && m.Groups[1].Value.Contains("launcher", StringComparison.OrdinalIgnoreCase));
+
+    [GeneratedRegex(@"mCurrentFocus=.*?([\w.]+)/")]
+    private static partial Regex FocusedPackage();
 
     public Task UnpinAsync(CancellationToken cancel) => ShellAsync("am task lock stop", cancel);
 

@@ -110,6 +110,7 @@ internal static class Program
         CheckAbout();
         CheckTestRound();
         CheckErrors();
+        CheckHotkeys();
         CheckBackups();
         CheckReport();
         CheckUpscaling();
@@ -207,6 +208,30 @@ internal static class Program
         Check(typed.Text == "21", "Belegte Tasten kommen noch im Fenster an.");
         Console.WriteLine($"Wischen mit {swipe.Split(' ').Length} Berührungen, Schnellfeuer {rapid.Split('-').Length - 1} Mal in 0,4 s.");
         game.Close();
+    }
+
+    private static void CheckHotkeys()
+    {
+        // Zwei Spiele nebeneinander, dazwischen wird gewechselt.
+        const int f7 = 0x76, f8 = 0x77;
+        var (one, two) = (new Window { Width = 100, Height = 100 }, new Window { Width = 100, Height = 100 });
+        one.Show();
+        two.Show();
+        Hotkeys first = new(new WindowInteropHelper(one).Handle, f7, f8), second = new(new WindowInteropHelper(two).Handle, f7, f8);
+        first.Update(true);
+        second.Update(true);
+        Check(second.Blocked.Count == 0, "Die Meldung über belegte Tasten kommt zu früh.");
+        first.Update(false);
+        second.Update(true);
+        for (int i = 0; i < 12; i++) first.Update(true);
+        Check(first.Blocked.SequenceEqual([f7, f8]), "Nach dem Wechsel hat das zweite Fenster die Tasten nicht bekommen.");
+        second.Update(false);
+        first.Update(true);
+        Check(first.Blocked.Count == 0, "Freie Tasten gelten noch als belegt.");
+        first.Update(false);
+        one.Close();
+        two.Close();
+        Console.WriteLine("Tasten bei zwei Fenstern in Ordnung.");
     }
 
     private static void CheckErrors()
@@ -474,6 +499,20 @@ internal static class Program
         game.Show();
         game.Activate();
         Wait(500);
+        // Ein gescheiterter Versuch darf nichts zurücklassen: Je Fenster erlaubt Windows nur eine Ausgabe, eine vergessene fiele hier auf.
+        var target = new Window { Width = 400, Height = 300 };
+        target.Show();
+        for (int i = 0; i < 2; i++)
+        {
+            string failure = "";
+            try { new Upscaler(1, new WindowInteropHelper(target).Handle, (400, 300), new PixelRect(0, 0, 400, 300)).Dispose(); }
+            catch (Exception e) { failure = e.Message; }
+            Check(failure.Length > 0, "Ein Fenster, das es nicht gibt, ließ sich abgreifen.");
+        }
+        new Upscaler(new WindowInteropHelper(game).Handle, new WindowInteropHelper(target).Handle, (400, 300), new PixelRect(0, 0, 400, 300)).Dispose();
+        target.Close();
+        game.Activate();
+        Wait(300);
         var touches = new List<Contact>();
         var monitor = new PixelRect(0, 0, 800, 600); // höher als das Spiel, oben und unten bleibt es schwarz
         using (var big = new UpscaleWindow(new WindowInteropHelper(game).Handle, monitor, (320, 180), t => { lock (touches) touches.AddRange(t); return Task.CompletedTask; }))

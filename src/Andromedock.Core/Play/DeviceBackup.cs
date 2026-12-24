@@ -53,6 +53,12 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; } // Laufwerk gerade abgezogen
     }
 
+    /// <summary>
+    /// Was vor einem Update oder dem Zurückspielen von selbst entsteht, zählt jeweils extra.
+    /// Sonst verdrängte es die Sicherungen, auf die sich der Nutzer verlässt.
+    /// </summary>
+    private static int LimitOf(BackupKind kind) => kind switch { BackupKind.BeforeUpdate => 1, BackupKind.BeforeRestore => KeepBeforeRestore, _ => Keep };
+
     public bool IsWeeklyDue(DateTime now) => HasData && !List().Any(b => b.Kind != BackupKind.BeforeRestore && now - b.Created < Week);
 
     /// <summary>Hat sich seit der letzten Sicherung etwas getan? Sonst wäre eine weitere nur doppelt.</summary>
@@ -72,9 +78,7 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
             var backup = new Backup(folder, now, bytes, kind);
             WriteInfo(temp, backup);
             Directory.Move(temp, folder);
-            // Sicherungen vor Updates zählen extra. Sonst verdrängten häufige Updates die wöchentlichen.
-            var kept = ListIn(Home).ToLookup(b => b.Kind == BackupKind.BeforeUpdate);
-            foreach (var old in kept[false].Skip(Keep).Concat(kept[true].Skip(1))) TryDelete(old.Folder);
+            foreach (var old in ListIn(Home).GroupBy(b => LimitOf(b.Kind)).SelectMany(g => g.Skip(g.Key))) TryDelete(old.Folder);
             CleanUp();
             return backup;
         }
@@ -146,7 +150,8 @@ public sealed class DeviceBackup(AndroidSdk sdk, AndroidProfile profile, string?
         Delete(Device);
         Delete(Replaced);
         Delete(Staging);
-        File.Delete(Path.ChangeExtension(Device, ".ini"));
+        // File.Delete scheitert, wenn schon der Ordner fehlt, etwa solange nie ein Android eingerichtet wurde.
+        if (File.Exists(Path.ChangeExtension(Device, ".ini"))) File.Delete(Path.ChangeExtension(Device, ".ini"));
         Delete(Local);
         Delete(Home);
     }
