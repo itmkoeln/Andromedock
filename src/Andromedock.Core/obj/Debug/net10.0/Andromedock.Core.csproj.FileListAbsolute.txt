@@ -1,0 +1,12 @@
+/home/claude/andromedock/src/Andromedock.Core/bin/Debug/net10.0/Andromedock.Core.deps.json
+/home/claude/andromedock/src/Andromedock.Core/bin/Debug/net10.0/Andromedock.Core.dll
+/home/claude/andromedock/src/Andromedock.Core/bin/Debug/net10.0/Andromedock.Core.pdb
+/home/claude/andromedock/src/Andromedock.Core/obj/Debug/net10.0/Andromedock.Core.GeneratedMSBuildEditorConfig.editorconfig
+/home/claude/andromedock/src/Andromedock.Core/obj/Debug/net10.0/Andromedock.Core.AssemblyInfoInputs.cache
+/home/claude/andromedock/src/Andromedock.Core/obj/Debug/net10.0/Andromedock.Core.AssemblyInfo.cs
+/home/claude/andromedock/src/Andromedock.Core/obj/Debug/net10.0/Andromedock.Core.csproj.CoreCompileInputs.cache
+/home/claude/andromedock/src/Andromedock.Core/obj/Debug/net10.0/Andromedock.Core.sourcelink.json
+/home/claude/andromedock/src/Andromedock.Core/obj/Debug/net10.0/Andromedock.Core.dll
+/home/claude/andromedock/src/Andromedock.Core/obj/Debug/net10.0/refint/Andromedock.Core.dll
+/home/claude/andromedock/src/Andromedock.Core/obj/Debug/net10.0/Andromedock.Core.pdb
+/home/claude/andromedock/src/Andromedock.Core/obj/Debug/net10.0/ref/Andromedock.Core.dll
