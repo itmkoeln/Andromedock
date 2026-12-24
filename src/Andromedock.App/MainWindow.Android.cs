@@ -70,6 +70,8 @@ public partial class MainWindow
         bar.CloseGame += CloseGame;
         bar.KioskChanged += kiosk => ChangeOptions(_current, o => o with { Kiosk = kiosk });
         bar.ControlsClicked += EditControls;
+        bar.KeysToggled += ShowKeys;
+        bar.KeysToggle.IsChecked = _showsKeys;
         bar.FullscreenToggled += ToggleFullscreen;
         bar.ScreenshotClicked += TakeScreenshot;
         bar.RecordToggled += ToggleRecording;

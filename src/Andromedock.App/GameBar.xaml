@@ -19,6 +19,8 @@
                           Style="{StaticResource BarToggle}" Click="OnKioskClick" />
             <Button x:Name="ControlsButton" Content="&#xE7FC;" ToolTip="{t:T 'Tasten und Gamepad belegen'}" AutomationProperties.Name="{t:T 'Tasten und Gamepad belegen'}"
                     Style="{StaticResource BarIcon}" Click="OnControlsClick" />
+            <ToggleButton x:Name="KeysToggle" Content="&#xE765;" ToolTip="{t:T 'Belegte Tasten im Spiel anzeigen'}" AutomationProperties.Name="{t:T 'Belegte Tasten im Spiel anzeigen'}"
+                          Style="{StaticResource BarToggle}" Click="OnKeysClick" />
             <Button x:Name="ScreenshotButton" Content="&#xE722;" ToolTip="{t:T 'Bildschirmfoto (F8)'}" AutomationProperties.Name="{t:T 'Bildschirmfoto (F8)'}"
                     Style="{StaticResource BarIcon}" Click="OnScreenshotClick" />
             <Button x:Name="RecordButton" ToolTip="{t:T 'Aufnehmen (F9)'}" AutomationProperties.Name="{t:T 'Aufnehmen (F9)'}"

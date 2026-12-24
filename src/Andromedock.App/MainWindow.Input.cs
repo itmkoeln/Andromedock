@@ -1,3 +1,4 @@
+using Andromedock.Core;
 using Andromedock.Core.Play;
 
 namespace Andromedock.App;
@@ -8,6 +9,8 @@ public partial class MainWindow
     private readonly ControlStore _controls = ControlStore.Default;
     private GameInput? _input;
     private ControlsWindow? _editor;
+    private KeyOverlay? _keys;
+    private bool _showsKeys;
 
     private void StartInput(nint emulator)
     {
@@ -34,7 +37,32 @@ public partial class MainWindow
         });
     }
 
-    private void UseControls() => _input?.Use(_current is { } app ? _controls.Load(app.PackageName) : []);
+    private void UseControls()
+    {
+        var bindings = _current is { } app ? _controls.Load(app.PackageName) : [];
+        _input?.Use(bindings);
+        _keys?.Use(bindings);
+    }
+
+    private void ShowKeys(bool show)
+    {
+        _showsKeys = show;
+        AppSettings.TryUpdate(AppSettings.DefaultPath, s => s with { ShowsKeys = show });
+        if (show && _current is { } app && _controls.Load(app.PackageName).Count == 0) _bar?.Say(T("Für dieses Spiel ist noch nichts belegt."));
+        UpdateKeys();
+    }
+
+    /// <summary>Regelmäßig aufrufen, solange das Spielfenster offen ist.</summary>
+    private void UpdateKeys()
+    {
+        bool wanted = _showsKeys && _run is not null && _starting is null;
+        if (wanted && _keys is null)
+        {
+            _keys = new KeyOverlay();
+            UseControls();
+        }
+        if (_game is { IsAlive: true } game) _keys?.Update(game.Screen, wanted && _editor is null && _padMenu is null && EmulatorWindow.IsForeground(game.Handle));
+    }
 
     private void EditControls()
     {
@@ -58,6 +86,8 @@ public partial class MainWindow
     private void StopInput()
     {
         _editor?.Close();
+        _keys?.Close();
+        _keys = null;
         _input?.Dispose();
         _input = null;
     }
