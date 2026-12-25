@@ -56,6 +56,8 @@ public partial class BackupWindow : Window
         Place.Text = F($"Gespeichert wird in {_backups.Home}");
         CreateButton.IsEnabled = _backups.HasData;
         FolderButton.IsEnabled = rows.Count > 0;
+        TakeOverButton.Visibility = _backups.Older is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_backups.Older is { } older) TakeOverButton.Content = F($"Aus {older.Name}");
     }
 
     private async void OnCreateClick(object sender, RoutedEventArgs e)
@@ -73,6 +75,19 @@ public partial class BackupWindow : Window
         await WorkAsync(T("Die Sicherung wird zurückgespielt…"), T("Zurückgespielt. Der nächste Start von Android dauert einmal länger."),
             (progress, cancel) => _backups.RestoreAsync(row.Backup, DateTime.Now, progress, cancel));
     }
+
+    private async void OnTakeOverClick(object sender, RoutedEventArgs e)
+    {
+        if (_backups.Older is not { } older
+            || !Ask(F($"Alles aus {older.Name} nach {_android} kopieren?\n\n")
+                    + F($"Anmeldung, Spiele und Spielstände aus {older.Name} ersetzen dann, was bisher in {_android} war. Das wird vorher als Sicherung abgelegt. {older.Name} selbst bleibt, wie es ist, und beide laufen danach getrennt weiter.\n\n")
+                    + T("Google kann verlangen, dass du dich neu anmeldest. Android wird beendet, falls es läuft."))) return;
+        await TakeOverAsync();
+    }
+
+    internal Task TakeOverAsync()
+        => WorkAsync(T("Die Daten werden übernommen…"), F($"Übernommen. Wähle auf der Seite eines Spiels {_android}, um dort weiterzuspielen. Der erste Start dauert länger."),
+            (progress, cancel) => _backups.TakeOverAsync(DateTime.Now, progress, cancel));
 
     private async void OnExportClick(object sender, RoutedEventArgs e)
     {
@@ -112,7 +127,7 @@ public partial class BackupWindow : Window
         if (_working is not null) return;
         _working = new CancellationTokenSource();
         _busy?.Invoke(true);
-        CreateButton.IsEnabled = ImportButton.IsEnabled = Items.IsEnabled = PlaceButton.IsEnabled = false;
+        CreateButton.IsEnabled = ImportButton.IsEnabled = TakeOverButton.IsEnabled = Items.IsEnabled = PlaceButton.IsEnabled = false;
         CancelButton.Visibility = Visibility.Visible;
         FolderButton.Visibility = Visibility.Collapsed;
         try
@@ -135,7 +150,7 @@ public partial class BackupWindow : Window
             _working.Dispose();
             _working = null;
             _busy?.Invoke(false);
-            ImportButton.IsEnabled = Items.IsEnabled = PlaceButton.IsEnabled = true;
+            ImportButton.IsEnabled = TakeOverButton.IsEnabled = Items.IsEnabled = PlaceButton.IsEnabled = true;
             Progress.Visibility = Visibility.Hidden;
             CancelButton.Visibility = Visibility.Collapsed;
             FolderButton.Visibility = Visibility.Visible;

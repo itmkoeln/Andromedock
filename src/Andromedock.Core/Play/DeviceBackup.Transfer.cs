@@ -12,7 +12,7 @@ public sealed partial class DeviceBackup
     private const string Format = "andromedock-sicherung", ContentsFile = "andromedock.json";
     private const int FormatVersion = 1, MaxContentsBytes = 4 * 1024 * 1024, MaxFiles = 5000;
     /// <summary>Beschreiben diesen PC. Der andere hat seine eigene config.ini, die übrigen legt der Emulator neu an.</summary>
-    private static readonly string[] LocalFiles = [InfoFile, "config.ini", "hardware-qemu.ini", "hardware-qemu.ini.lock", "emu-launch-params.txt"];
+    private static readonly string[] LocalFiles = [InfoFile, LastRun.FileName, "config.ini", "hardware-qemu.ini", "hardware-qemu.ini.lock", "emu-launch-params.txt"];
 
     private sealed record PackedFile(string Name, long Bytes, string Sha256);
     private sealed record Contents(string Format, int Version, int ApiLevel, DateTime Created, PackedFile[] Files);
@@ -27,6 +27,8 @@ public sealed partial class DeviceBackup
         long total = files.Sum(f => f.Length);
         CheckSpace(Path.GetDirectoryName(Path.GetFullPath(file))!, total, total);
         string temp = file + Unfinished;
+        // Hält die Sicherung fest: Solange diese Datei offen ist, kann sie auch das zweite Fenster nicht aufräumen.
+        await using var hold = new FileStream(Path.Combine(backup.Folder, DataFile), FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
             await using (var output = new FileStream(temp, FileMode.Create, FileAccess.ReadWrite, FileShare.None))

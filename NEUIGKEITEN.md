@@ -28,6 +28,7 @@
 - Bildschirmfoto (F8), Video mit Spielton (F9), auf Wunsch die letzten 30 Sekunden nachträglich (F10)
 - Play Store und Android-Desktop, installierte Spiele erscheinen von selbst in der Bibliothek
 - Sicherungen mit allen Spielständen, von selbst vor jedem Update, auch auf ein anderes Laufwerk oder als Datei für einen anderen PC (Testfunktion)
+- Alles aus Android 14 nach Android 16 übernehmen (Testfunktion)
 - Updates auf Knopfdruck, wahlweise stabil oder als Vorschau
 - Oberfläche auf Deutsch und Englisch
 
@@ -72,6 +73,7 @@ Basiert in Konzept und Teilen auf [ApkStart](https://github.com/RoutineMiku/apks
 - Screenshot (F8), video with game sound (F9), optionally the last 30 seconds after the fact (F10)
 - Play Store and Android desktop, installed games appear in the library automatically
 - Backups including all saved progress, automatic before every update, also to another drive or as a file for another PC (experimental)
+- Take everything from Android 14 to Android 16 (experimental)
 - One-click updates, stable or preview
 - German and English interface
 

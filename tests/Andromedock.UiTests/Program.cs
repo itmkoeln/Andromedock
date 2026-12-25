@@ -703,6 +703,18 @@ internal static class Program
         Wait(500);
         Check(status().Contains("beschädigt"), $"Eine falsche Datei fällt nicht auf: {status()}");
         running = false;
+        Check(((UIElement)window.FindName("TakeOverButton")).Visibility == Visibility.Collapsed, "Android 14 bietet eine Übernahme an.");
+        window.Close();
+
+        Directory.CreateDirectory(Path.GetDirectoryName(sdk.AvdConfig(AndroidProfile.Android16))!);
+        File.WriteAllText(sdk.AvdConfig(AndroidProfile.Android16), "");
+        var newer = new DeviceBackup(sdk, AndroidProfile.Android16);
+        window = new BackupWindow(() => newer, AndroidProfile.Android16, () => false, () => Task.CompletedTask);
+        window.Show();
+        Check(window.FindName("TakeOverButton") is Button { IsVisible: true, Content: "Aus Android 14" }, "Die Übernahme aus Android 14 fehlt.");
+        window.Dispatcher.InvokeAsync(window.TakeOverAsync);
+        Wait(1000);
+        Check(newer.HasData && status().StartsWith("Übernommen"), $"Die Übernahme klappt nicht: {status()}");
         window.Close();
         Directory.Delete(home, true);
     }

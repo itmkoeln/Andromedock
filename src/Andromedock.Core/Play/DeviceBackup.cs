@@ -78,7 +78,7 @@ public sealed partial class DeviceBackup(AndroidSdk sdk, AndroidProfile profile,
             var backup = new Backup(folder, now, bytes, kind);
             WriteInfo(temp, backup);
             Directory.Move(temp, folder);
-            foreach (var old in ListIn(Home).GroupBy(b => b.Kind == BackupKind.Weekly ? BackupKind.Manual : b.Kind).SelectMany(g => g.Skip(LimitOf(g.Key)))) TryDelete(old.Folder);
+            foreach (var old in ListIn(Home).GroupBy(b => b.Kind == BackupKind.Weekly ? BackupKind.Manual : b.Kind).SelectMany(g => g.Skip(LimitOf(g.Key)))) TryRemove(old);
             CleanUp();
             return backup;
         }
@@ -99,7 +99,12 @@ public sealed partial class DeviceBackup(AndroidSdk sdk, AndroidProfile profile,
             Relocate(Staging, foreign: false); // die Sicherung liegt vielleicht auf einem Laufwerk, das zwei PCs benutzen
         }
         catch { TryDelete(Staging); throw; }
+        await SwapInAsync(now, progress, cancel);
+    }
 
+    /// <summary>Setzt den fertig vorbereiteten Stand ein. Der bisherige wird zur Sicherung.</summary>
+    private async Task SwapInAsync(DateTime now, IProgress<double>? progress, CancellationToken cancel)
+    {
         // Ab hier nur noch Umbenennen. Bricht es dazwischen ab, bringt Repair den neuen Stand an seinen Platz.
         if (Directory.Exists(Device))
         {
@@ -119,7 +124,7 @@ public sealed partial class DeviceBackup(AndroidSdk sdk, AndroidProfile profile,
         Directory.Move(Staging, Device);
         TryDelete(Replaced);
         // Jeder ist so groß wie das ganze Android. Einer mehr als nötig, falls das Zurückspielen selbst ein Irrtum war.
-        foreach (var old in ListIn(Local).Where(b => b.Kind == BackupKind.BeforeRestore).Skip(KeepBeforeRestore)) TryDelete(old.Folder);
+        foreach (var old in ListIn(Local).Where(b => b.Kind == BackupKind.BeforeRestore).Skip(KeepBeforeRestore)) TryRemove(old);
     }
 
     /// <summary>Liegen Android und seine Sicherungen auf verschiedenen Laufwerken, genügt Umbenennen nicht.</summary>
@@ -157,7 +162,20 @@ public sealed partial class DeviceBackup(AndroidSdk sdk, AndroidProfile profile,
         Delete(Home);
     }
 
-    public void Remove(Backup backup) => Delete(backup.Folder);
+    /// <summary>Erst umbenennen: Ist noch eine Datei offen, bleibt die Sicherung ganz, statt halb gelöscht in der Liste zu stehen.</summary>
+    public void Remove(Backup backup)
+    {
+        string gone = backup.Folder + Unfinished;
+        Delete(gone);
+        Directory.Move(backup.Folder, gone);
+        Delete(gone);
+    }
+
+    private void TryRemove(Backup backup)
+    {
+        try { Remove(backup); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 
     /// <summary>Beim Programmstart aufrufen: beendet ein Zurückspielen, das mitten im Tausch unterbrochen wurde.</summary>
     public void Repair()
@@ -197,9 +215,9 @@ public sealed partial class DeviceBackup(AndroidSdk sdk, AndroidProfile profile,
         }
     }
 
-    private static async Task<long> CopyAsync(string from, string to, IProgress<double>? progress, CancellationToken cancel)
+    private static async Task<long> CopyAsync(string from, string to, IProgress<double>? progress, CancellationToken cancel, Func<string, bool>? only = null)
     {
-        var files = Files(from).ToList();
+        var files = Files(from).Where(f => only is null || only(Path.GetRelativePath(from, f.FullName))).ToList();
         long total = files.Sum(f => f.Length), done = 0;
         Directory.CreateDirectory(to);
         CheckSpace(to, total, files.Count == 0 ? 0 : files.Max(f => f.Length));
@@ -277,7 +295,8 @@ public sealed partial class DeviceBackup(AndroidSdk sdk, AndroidProfile profile,
     /// <summary>Reste abgebrochener Sicherungen, etwa nach einem Stromausfall.</summary>
     private void CleanUp()
     {
-        foreach (string folder in Directory.EnumerateDirectories(Home, "*" + Unfinished)) TryDelete(folder);
+        foreach (string home in new[] { Home, Local }.Distinct().Where(Directory.Exists))
+            foreach (string folder in Directory.EnumerateDirectories(home, "*" + Unfinished)) TryDelete(folder);
     }
 
     private static void Delete(string folder)

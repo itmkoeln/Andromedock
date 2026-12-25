@@ -75,10 +75,16 @@ public partial class MainWindow
 
     private void ShowComparison()
     {
-        string text = _app is null ? "" : Comparison.Describe(_runs, _app.PackageName);
+        string text = _app is null ? "" : DescribeRuns(_app);
         if (_app is not null && _games.Load(_app.PackageName).Played is { Length: > 0 } played) text = F($"Gespielt: {played}") + (text.Length > 0 ? "\n" + text : "");
         ComparisonText.Text = text;
         ComparisonText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private string DescribeRuns(ApkInfo app)
+    {
+        string text = Comparison.Describe(_runs, app.PackageName), advice = _runs.LastOrDefault(r => r.Package == app.PackageName)?.Advice() ?? "";
+        return advice.Length > 0 ? $"{text}\n{advice}" : text;
     }
 
     private static string MissingDrive => T("Das Laufwerk mit Android ist nicht da. Schließ es an und versuche es noch einmal.");
@@ -169,7 +175,8 @@ public partial class MainWindow
             if (status is null) return;
             if (app is not null)
             {
-                _run = new TestRun(app.PackageName, profile.Name, _session.RenderLabel, _session.Sound ?? _active.Sound);
+                _run = new TestRun(app.PackageName, profile.Name, _session.RenderLabel, _session.Sound ?? _active.Sound,
+                    Math.Min(_session.ScreenSize.Width, _session.ScreenSize.Height), _session.RefreshRate);
                 _runs.Add(_run);
             }
             _fpsTimer.Start();
@@ -314,7 +321,7 @@ public partial class MainWindow
         string screen;
         try { screen = await _session.DescribeScreenAsync(); }
         catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception) { screen = T("nicht abfragbar"); }
-        string measured = _app is null ? "" : Comparison.Describe(_runs, _app.PackageName);
+        string measured = _app is null ? "" : DescribeRuns(_app);
         if (_runs.LastOrDefault(r => r.Package == _app?.PackageName) is { } last) measured += "\n" + last.DescribeCircumstances();
         string report = $"""
             Andromedock {Updater.CurrentVersion}
