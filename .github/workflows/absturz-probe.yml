@@ -1,0 +1,53 @@
+name: Absturzprobe
+on:
+  push:
+    branches: [absturz-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: KVM freigeben
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Schnellstart nach Absturz
+        shell: bash
+        run: |
+          set -e
+          SDK=$ANDROID_HOME; BIN=$SDK/cmdline-tools/latest/bin
+          IMG='system-images;android-34;google_apis_playstore;x86_64'
+          export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
+          D=$ANDROID_AVD_HOME/a.avd
+          yes 2>/dev/null | $BIN/sdkmanager --licenses >/dev/null || true
+          $BIN/sdkmanager emulator platform-tools "$IMG" | tail -1
+          ADB="$SDK/platform-tools/adb -s emulator-5580"
+          echo no | $BIN/avdmanager create avd -n a -k "$IMG" -p $D >/dev/null
+          printf 'disk.dataPartition.size=8G\nhw.ramSize=2048\n' >> $D/config.ini
+          boot() {
+            $SDK/platform-tools/adb start-server; sleep 2
+            $SDK/emulator/emulator -avd a -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -port 5580 $1 > /tmp/emu.log 2>&1 &
+            EMU=$!; T0=$(date +%s)
+            for i in $(seq 120); do [ "$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 1; done
+            echo "bereit nach $(( $(date +%s) - T0 )) s"; sleep 20
+            grep -iE "snapshot|from scratch|full startup" /tmp/emu.log || true
+          }
+          stop() { $ADB shell sync; $ADB emu kill || true; wait $EMU || true; grep -iE "saving snapshot" /tmp/emu.log || true; sleep 3; }
+          crash() { pkill -9 qemu-system || true; kill -9 $EMU 2>/dev/null || true; wait $EMU 2>/dev/null || true; sleep 5; rm -rf $D/*.lock; }
+          facts() { echo "$1: Einstellung=$($ADB shell settings get global probe) Datei=$($ADB shell cat /sdcard/stand.txt)"; }
+          put() { $ADB shell settings put global probe $1; $ADB shell "echo $1 > /sdcard/stand.txt"; }
+          echo "### 1. Lauf: Stand 1, sauber beendet"
+          boot; put 1; facts A; stop
+          echo "### 2. Lauf: Stand 2, hart beendet"
+          boot; facts B; put 2; sleep 30; $ADB shell sync; facts C; crash
+          cp -a --sparse=always $D $HOME/kopie
+          echo "### 3a. Schnellstart nach dem Absturz (bisher)"
+          boot; facts ERGEBNIS_SCHNELL; crash
+          mv $D $HOME/erste; mv $HOME/kopie $D
+          echo "### 3b. Ganz neu nach dem Absturz (0.31)"
+          boot -no-snapshot-load; facts ERGEBNIS_NEU; stop
+          echo "### 4. Danach wieder Schnellstart"
+          boot; facts ERGEBNIS_DANACH; stop
